@@ -1,40 +1,25 @@
-using System.Collections.ObjectModel;
-using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class TypingWorkspaceViewModel : ViewModelBase
+public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 {
-    private readonly TypingWorkspaceLibrary _library = new();
-    private readonly TypingWorkspaceMutations _mutations;
     private TypingTextEditorViewModel? _editor;
     private TypingCatalogSettingsViewModel? _catalog;
-    private bool _suppressSelection;
+    private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
 
     public TypingWorkspaceViewModel(MainViewModel shell)
+        : base(shell)
     {
-        Shell = shell;
-        _mutations = new TypingWorkspaceMutations(this);
     }
-
-    public MainViewModel Shell { get; }
 
     internal TypingTextEditorViewModel? Editor => _editor;
 
-    internal Func<string, string, string, string, Task<string?>> PromptTextAsync { get; set; } =
-        ShellDialogs.PromptTextAsync;
-
-    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
-
     internal Func<Task<string?>>? PickOpenTxtPathAsync { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSearchText))]
-    public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial TypingLanguage? SelectedLanguageFilter { get; set; }
@@ -48,28 +33,6 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     [ObservableProperty]
     public partial ViewModelBase? SelectedRightPane { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomTextSelected))]
-    [NotifyPropertyChangedFor(nameof(IsBuiltInTextSelected))]
-    [NotifyPropertyChangedFor(nameof(IsFolderSelected))]
-    [NotifyPropertyChangedFor(nameof(SelectedCustomNode))]
-    [NotifyPropertyChangedFor(nameof(SelectedBuiltInNode))]
-    public partial TypingTreeNodeViewModel? SelectedNode { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsCustomSectionExpanded { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool IsBuiltInSectionExpanded { get; set; } = true;
-
-    [ObservableProperty]
-    public partial int CustomItemCount { get; private set; }
-
-    [ObservableProperty]
-    public partial int BuiltInItemCount { get; private set; }
-
-    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
-
     public bool IsFilterAll => SelectedLanguageFilter is null;
 
     public bool IsFilterRu => SelectedLanguageFilter == TypingLanguage.Ru;
@@ -78,71 +41,42 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
 
     public bool IsFilterBe => SelectedLanguageFilter == TypingLanguage.Be;
 
-    public bool IsCustomTextSelected => SelectedNode is TypingCustomTextNodeViewModel;
+    protected override string ItemKindSingular => "текст";
 
-    public bool IsBuiltInTextSelected => SelectedNode is TypingBuiltInTextNodeViewModel;
+    protected override string ItemKindPlural => "тексты";
 
-    public bool IsFolderSelected => SelectedNode is TypingFolderNodeViewModel;
+    public override string CustomSectionTitle => "МОИ ТЕКСТЫ";
 
-    public bool HasCustomNodes => CustomNodes.Count > 0;
+    public override string EmptyCustomText => "Пока нет своих текстов";
 
-    public bool HasBuiltInNodes => BuiltInNodes.Count > 0;
+    public override bool HasBuiltInCatalog => true;
 
-    public bool HasNoSearchResults => HasSearchText && !HasCustomNodes && !HasBuiltInNodes;
+    protected override Guid? OpenedItemId => _editor is { IsCustom: true } editor ? editor.Id : null;
 
-    public bool ShowCustomEmptyState => !HasSearchText && !HasCustomNodes;
+    protected override string? OpenedBuiltInId => _editor is { IsBuiltIn: true } editor ? editor.BuiltInId : null;
 
-    public bool ShowCustomSection => !HasNoSearchResults && (!HasSearchText || HasCustomNodes);
-
-    public bool ShowBuiltInSection => !HasNoSearchResults && (!HasSearchText || HasBuiltInNodes);
-
-    public bool ShowSectionDivider => ShowCustomSection && ShowBuiltInSection;
-
-    public TypingTreeNodeViewModel? SelectedCustomNode =>
-        SelectedNode is TypingCustomTextNodeViewModel or TypingFolderNodeViewModel ? SelectedNode : null;
-
-    public TypingTreeNodeViewModel? SelectedBuiltInNode =>
-        SelectedNode is TypingBuiltInTextNodeViewModel ? SelectedNode : null;
-
-    public ObservableCollection<TypingTreeNodeViewModel> CustomNodes { get; } = [];
-
-    public ObservableCollection<TypingTreeNodeViewModel> BuiltInNodes { get; } = [];
-
-    public ObservableCollection<TypingFolderSummary> Folders { get; } = [];
-
-    public TypingCustomTextNodeViewModel? FindCustomNode(Guid id) =>
-        TypingWorkspaceLibrary.FindCustom(CustomNodes, id);
-
-    public TypingBuiltInTextNodeViewModel? FindBuiltInNode(string id) =>
-        TypingWorkspaceLibrary.FindBuiltIn(BuiltInNodes, id);
-
-    public TypingFolderNodeViewModel? FindFolderNode(Guid id) =>
-        TypingWorkspaceLibrary.FindFolder(CustomNodes, id);
-
-    internal int CountTextsInFolder(Guid folderId) =>
-        _library.Custom.Count(item => item.FolderId == folderId);
-
-    public async Task LoadAsync()
+    public TypingTextNodeViewModel? FindCustomNode(Guid id)
     {
-        try
+        foreach (var root in TreeRoots)
         {
-            await Shell.EnsureTreePaneWidthLoadedAsync();
-            var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
-            CatalogCode = settings.Code;
-            _library.Replace(
-                await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.List()),
-                await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary()),
-                await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All)));
-            _library.RefreshMoveTargets(Folders);
-            RebuildLists();
+            if (root is TypingTextNodeViewModel item && item.Id == id)
+            {
+                return item;
+            }
+
+            if (root is ILibraryGroupNode group
+                && group.Items.OfType<TypingTextNodeViewModel>().FirstOrDefault(node => node.Id == id) is { } nested)
+            {
+                return nested;
+            }
         }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
+
+        return null;
     }
 
-    public async Task EnsureCurrentSavedAsync()
+    public new LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => base.FindFolderNode(folderId);
+
+    public override async Task EnsureCurrentSavedAsync()
     {
         if (_editor is not null)
         {
@@ -155,50 +89,138 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         }
     }
 
-    public void NotifySuccess(string message) =>
-        Shell.Notifier.Show(message, NotificationType.Success);
+    protected override async Task<IReadOnlyList<(Guid Id, string Name)>> ListFoldersAsync()
+    {
+        var folders = await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.List());
+        return folders.Select(folder => (folder.Id, folder.Name)).ToList();
+    }
 
-    public void NotifyWarning(string message) =>
-        Shell.Notifier.Show(message, NotificationType.Warning);
+    protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
+    {
+        var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
+        CatalogCode = settings.Code;
+        _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All));
+        var items = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
+        return items.Select(item => (LibraryItemNodeViewModel)new TypingTextNodeViewModel(item)).ToList();
+    }
 
-    public void NotifyError(string message) =>
-        Shell.Notifier.Show(message, NotificationType.Error);
+    protected override Task MoveItemCoreAsync(Guid itemId, Guid? folderId) =>
+        Shell.Services.For<ITypingTextService>().UseAsync(service => service.MoveToFolder(itemId, folderId));
 
-    public void NotifyCaughtError(Exception ex) => Shell.NotifyCaughtError(ex);
+    protected override Task<Guid> CreateFolderCoreAsync(string name) =>
+        Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Create(name));
+
+    protected override Task RenameFolderCoreAsync(Guid folderId, string name) =>
+        Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Rename(folderId, name));
+
+    protected override Task DeleteFolderCoreAsync(Guid folderId) =>
+        Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Delete(folderId));
+
+    protected override Task DeleteItemCoreAsync(Guid itemId) =>
+        Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
+
+    protected override Task OpenItemAsync(Guid itemId) => OpenCustomAsync(itemId);
+
+    protected override async Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item)
+    {
+        if (item is not TypingBuiltInItemNodeViewModel builtIn)
+        {
+            return;
+        }
+
+        DetachEditor();
+        IsCatalogSelected = false;
+        var text = new BuiltInTypingText(builtIn.Id, builtIn.Code, builtIn.Title, builtIn.Language, builtIn.Category, builtIn.Body);
+        _editor = new TypingTextEditorViewModel(Shell, this, text);
+        SelectedRightPane = _editor;
+        await Task.CompletedTask;
+    }
+
+    protected override void ClearOpenedItem()
+    {
+        DetachEditor();
+        SelectedRightPane = null;
+        IsCatalogSelected = false;
+        Shell.ResetSaveStatus();
+    }
+
+    protected override void CancelOpenedItemPendingSave() => _editor?.Detach();
+
+    protected override void ResumeOpenedItemPendingSave() => _editor?.ResumeAutosave();
+
+    protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
+        preferences.TypingCollapsedFolderIds ?? [];
+
+    protected override UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids) =>
+        current with { TypingCollapsedFolderIds = ids };
+
+    protected override LibrarySortOrder ReadSortOrder(UiPreferences preferences) => preferences.TypingSortOrder;
+
+    protected override UiPreferences WithSortOrder(UiPreferences current, LibrarySortOrder order) =>
+        current with { TypingSortOrder = order };
+
+    protected override bool MatchesAdditionalFilter(LibraryItemNodeViewModel item) =>
+        item is not TypingTextNodeViewModel text
+        || SelectedLanguageFilter is null
+        || text.Language == SelectedLanguageFilter;
+
+    protected override void OnItemsSnapshotReady(IReadOnlyList<LibraryItemNodeViewModel> items)
+    {
+        var showBadge = SelectedLanguageFilter is null;
+        foreach (var item in items.OfType<TypingTextNodeViewModel>())
+        {
+            item.SetShowLanguageBadge(showBadge);
+        }
+    }
+
+    protected override (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
+        IReadOnlyDictionary<string, bool> groupExpanded,
+        bool isSearching,
+        string searchText) =>
+        TypingBuiltInProjection.Build(_builtInTexts, SelectedLanguageFilter, searchText, groupExpanded, isSearching);
+
+    protected override string DeleteConfirmMessage()
+    {
+        if (GetSingleSelectedFolder() is { } folder)
+        {
+            var hidden = AllItems.Count(item => item.FolderId == folder.Id) - folder.ItemCount;
+            if (hidden > 0)
+            {
+                return $"В папке «{folder.Name}» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?";
+            }
+        }
+
+        return base.DeleteConfirmMessage();
+    }
 
     internal void MarkTextSaved(Guid textId)
     {
         Shell.MarkSaved();
-        if (_editor is null)
+        if (_editor is null || FindItemNode(textId) is not TypingTextNodeViewModel node)
         {
             return;
         }
 
-        var updated = _library.MarkSaved(textId, _editor);
-        if (updated is null)
+        ApplyEditorToNode(node, _editor);
+        MarkItemUpdated(node);
+        if (HasSearchText || SelectedLanguageFilter is not null)
         {
-            return;
+            _ = ReprojectKeepingSelectionAsync();
         }
-
-        if (!HasSearchText
-            && (SelectedLanguageFilter is null || SelectedLanguageFilter == updated.Language)
-            && FindCustomNode(textId) is { } existingNode)
-        {
-            existingNode.Apply(updated);
-            return;
-        }
-
-        RebuildCustomList();
     }
 
-    internal void SyncEditorRow(TypingTextEditorViewModel editor) =>
-        _library.SyncEditorRow(CustomNodes, editor);
-
-    internal void ClearEditorPane()
+    internal void SyncEditorRow(TypingTextEditorViewModel editor)
     {
-        DetachEditor();
-        SelectedRightPane = null;
-        Shell.ResetSaveStatus();
+        if (FindItemNode(editor.Id) is not TypingTextNodeViewModel node)
+        {
+            return;
+        }
+
+        ApplyEditorToNode(node, editor);
+        if (HasSearchText || (SelectedLanguageFilter is { } filter && editor.Language != filter))
+        {
+            _ = ReprojectKeepingSelectionAsync();
+        }
     }
 
     [RelayCommand]
@@ -209,9 +231,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
             await EnsureCurrentSavedAsync();
             DetachEditor();
             IsCatalogSelected = true;
-            _suppressSelection = true;
-            SelectedNode = null;
-            _suppressSelection = false;
+            ClearAllTreeSelection();
             _catalog ??= new TypingCatalogSettingsViewModel(Shell, this);
             await _catalog.LoadAsync();
             SelectedRightPane = _catalog;
@@ -235,32 +255,59 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     private void FilterBe() => SetFilter(TypingLanguage.Be);
 
     [RelayCommand]
-    private void ClearSearch() => SearchText = string.Empty;
+    private async Task NewTextAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var language = SelectedLanguageFilter ?? TypingLanguage.Ru;
+            var folderId = ResolveTargetFolderId();
+            var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.Create(string.Empty, language, string.Empty, folderId));
+            IsCustomSectionExpanded = true;
+            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
+            await OpenCustomAsync(id);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
 
     [RelayCommand]
-    private Task NewTextAsync() => RunMutationAsync(_mutations.NewTextAsync);
+    private async Task ImportTxtAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var path = PickOpenTxtPathAsync is not null
+                ? await PickOpenTxtPathAsync()
+                : await ShellDialogs.PickOpenTxtPathAsync();
+            if (path is null)
+            {
+                return;
+            }
 
-    [RelayCommand]
-    private Task NewFolderAsync() => RunMutationAsync(_mutations.NewFolderAsync);
+            var body = await ReadImportTextAsync(path);
+            var title = Path.GetFileNameWithoutExtension(path).Trim();
+            if (title.Length > TypingLimits.MaxTitleLength)
+            {
+                title = title[..TypingLimits.MaxTitleLength].TrimEnd();
+            }
 
-    [RelayCommand]
-    private Task ImportTxtAsync() => RunMutationAsync(_mutations.ImportTxtAsync);
-
-    [RelayCommand]
-    private Task RenameFolderAsync() => RunMutationAsync(_mutations.RenameFolderAsync);
-
-    [RelayCommand]
-    private Task DeleteSelectedAsync() => RunMutationAsync(_mutations.DeleteSelectedAsync);
-
-    [RelayCommand]
-    internal Task DuplicateSelectedAsync() => RunMutationAsync(_mutations.DuplicateSelectedAsync);
-
-    [RelayCommand]
-    private Task MoveSelectedToRootAsync() => RunMutationAsync(() => _mutations.MoveSelectedAsync(null));
-
-    [RelayCommand]
-    private Task MoveSelectedToFolderAsync(Guid folderId) =>
-        RunMutationAsync(() => _mutations.MoveSelectedAsync(folderId));
+            var language = SelectedLanguageFilter ?? TypingLanguage.Ru;
+            var folderId = ResolveTargetFolderId();
+            var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.Create(title, language, body, folderId));
+            IsCustomSectionExpanded = true;
+            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
+            await OpenCustomAsync(id);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
 
     [RelayCommand]
     private async Task ExportSelectedAsync()
@@ -272,15 +319,36 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task CopySelectedCodeAsync()
+    private async Task DuplicateBuiltInAsync()
     {
-        if (_editor is not null)
+        try
         {
-            await _editor.CopyCodeCommand.ExecuteAsync(null);
+            await EnsureCurrentSavedAsync();
+            var builtInId = SelectedBuiltInId() ?? EditorBuiltInId();
+            if (builtInId is null)
+            {
+                return;
+            }
+
+            var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.DuplicateBuiltIn(builtInId, folderId: null));
+            IsCustomSectionExpanded = true;
+            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
+            await OpenCustomAsync(id);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
         }
     }
 
-    partial void OnSearchTextChanged(string value) => RebuildLists();
+    private string? SelectedBuiltInId() =>
+        SelectedBuiltInNode is TypingBuiltInItemNodeViewModel selected ? selected.Id : null;
+
+    private string? EditorBuiltInId() =>
+        _editor is { IsBuiltIn: true, BuiltInId: { } editorId } ? editorId : null;
+
+    private void SetFilter(TypingLanguage? language) => SelectedLanguageFilter = language;
 
     partial void OnSelectedLanguageFilterChanged(TypingLanguage? value)
     {
@@ -288,120 +356,75 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsFilterRu));
         OnPropertyChanged(nameof(IsFilterEn));
         OnPropertyChanged(nameof(IsFilterBe));
-        RebuildLists();
-    }
-
-    partial void OnSelectedNodeChanged(TypingTreeNodeViewModel? value)
-    {
-        if (_suppressSelection)
-        {
-            return;
-        }
-
-        RevealSelection(value);
-        if (value is TypingCustomTextNodeViewModel custom)
-        {
-            _ = OpenCustomAsync(custom.Id);
-        }
-        else if (value is TypingBuiltInTextNodeViewModel builtIn)
-        {
-            _ = OpenBuiltInAsync(builtIn);
-        }
-    }
-
-    internal void SelectFolder(Guid id)
-    {
-        if (FindFolderNode(id) is null && HasSearchText)
-        {
-            SearchText = string.Empty;
-        }
-
-        if (FindFolderNode(id) is { } folder)
-        {
-            SelectedNode = folder;
-        }
+        OnItemsSnapshotReady(AllItems);
+        _ = ReprojectKeepingSelectionAsync();
+        RebuildBuiltInTree(revealSelected: OpenedBuiltInId is not null);
     }
 
     internal async Task OpenCustomAsync(Guid id)
     {
+        if (_editor is { IsCustom: true } current && current.Id == id)
+        {
+            SelectCustomNode(id);
+            return;
+        }
+
         try
         {
             await EnsureCurrentSavedAsync();
-            var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
-            DetachEditor();
-            IsCatalogSelected = false;
-            _editor = new TypingTextEditorViewModel(Shell, this, details);
-            SelectedRightPane = _editor;
-            _suppressSelection = true;
-            SelectedNode = FindCustomNode(id);
-            _suppressSelection = false;
-            RevealSelection(SelectedNode);
         }
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
-            RestoreSelectionToOpenEditor();
+            RestoreSelectionToOpenedItem();
+            return;
         }
+
+        var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
+        DetachEditor();
+        IsCatalogSelected = false;
+        ClearBuiltInSelection();
+        _editor = new TypingTextEditorViewModel(Shell, this, details);
+        SelectedRightPane = _editor;
+        SelectCustomNode(id);
     }
 
-    private void SetFilter(TypingLanguage? language) => SelectedLanguageFilter = language;
-
-    private async Task RunMutationAsync(Func<Task> action)
+    private void SelectCustomNode(Guid id)
     {
-        try
-        {
-            await action();
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    private async Task OpenBuiltInAsync(TypingBuiltInTextNodeViewModel node)
-    {
-        try
-        {
-            await EnsureCurrentSavedAsync();
-            DetachEditor();
-            IsCatalogSelected = false;
-            var text = new BuiltInTypingText(node.Id, node.Code, node.Title, node.Language, node.Category, node.Body);
-            _editor = new TypingTextEditorViewModel(Shell, this, text);
-            SelectedRightPane = _editor;
-            RevealSelection(node);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-            RestoreSelectionToOpenEditor();
-        }
-    }
-
-    private void RestoreSelectionToOpenEditor()
-    {
-        if (_editor is null)
+        if (FindCustomNode(id) is not { } node)
         {
             return;
         }
 
-        _suppressSelection = true;
-        SelectedNode = _editor.IsCustom
-            ? FindCustomNode(_editor.Id)
-            : FindBuiltInNode(_editor.BuiltInId ?? string.Empty);
-        _suppressSelection = false;
-        RevealSelection(SelectedNode);
+        SuppressSelectionHandler = true;
+        try
+        {
+            SelectedNode = node;
+        }
+        finally
+        {
+            SuppressSelectionHandler = false;
+        }
     }
 
-    private void RevealSelection(TypingTreeNodeViewModel? node)
+    private void ApplyEditorToNode(TypingTextNodeViewModel node, TypingTextEditorViewModel editor)
     {
-        TypingWorkspaceLibrary.Reveal(CustomNodes, BuiltInNodes, node);
-        if (node is TypingCustomTextNodeViewModel or TypingFolderNodeViewModel)
+        var stats = TypingTextNormalizer.ComputeStats(editor.Body);
+        node.Apply(new TypingTextLibraryEntry(
+            editor.Id,
+            editor.Title,
+            editor.Language,
+            editor.Code,
+            node.FolderId,
+            stats.CharCount,
+            stats.WordCount,
+            editor.IsReady,
+            node.CreatedAt ?? DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        node.SetShowLanguageBadge(SelectedLanguageFilter is null);
+        if (SortOrder == LibrarySortOrder.Title)
         {
-            IsCustomSectionExpanded = true;
-        }
-        else if (node is TypingBuiltInTextNodeViewModel)
-        {
-            IsBuiltInSectionExpanded = true;
+            UpdateItemTitleAndReorder(node.Id, editor.Title);
         }
     }
 
@@ -411,42 +434,14 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         _editor = null;
     }
 
-    private void RebuildLists()
+    private static async Task<string> ReadImportTextAsync(string path)
     {
-        var leavingSearch = _library.WasSearching && string.IsNullOrWhiteSpace(SearchText);
-        _suppressSelection = true;
-        SelectedNode = _library.Rebuild(
-            CustomNodes, BuiltInNodes, SelectedLanguageFilter, SearchText, SelectedNode);
-        _suppressSelection = false;
-        if (leavingSearch)
+        var info = new FileInfo(path);
+        if (info.Length > TypingLimits.MaxTextFileBytes)
         {
-            RevealSelection(SelectedNode);
+            throw new InvalidTypingTextException("Файл не должен превышать 256 КБ.");
         }
-        CustomItemCount = _library.LastCounts.CustomTextCount;
-        BuiltInItemCount = _library.LastCounts.BuiltInTextCount;
-        NotifyListStateChanged();
-    }
 
-    private void RebuildCustomList()
-    {
-        _suppressSelection = true;
-        SelectedNode = _library.RebuildCustom(
-            CustomNodes, BuiltInNodes, SelectedLanguageFilter, SearchText, SelectedNode);
-        _suppressSelection = false;
-        CustomItemCount = _library.LastCounts.CustomTextCount;
-        NotifyListStateChanged();
-    }
-
-    private void NotifyListStateChanged()
-    {
-        OnPropertyChanged(nameof(HasCustomNodes));
-        OnPropertyChanged(nameof(HasBuiltInNodes));
-        OnPropertyChanged(nameof(HasNoSearchResults));
-        OnPropertyChanged(nameof(ShowCustomEmptyState));
-        OnPropertyChanged(nameof(ShowCustomSection));
-        OnPropertyChanged(nameof(ShowBuiltInSection));
-        OnPropertyChanged(nameof(ShowSectionDivider));
-        OnPropertyChanged(nameof(SelectedCustomNode));
-        OnPropertyChanged(nameof(SelectedBuiltInNode));
+        return await File.ReadAllTextAsync(path);
     }
 }

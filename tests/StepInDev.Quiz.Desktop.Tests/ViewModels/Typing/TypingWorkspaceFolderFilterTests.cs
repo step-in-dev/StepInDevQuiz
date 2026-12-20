@@ -50,9 +50,9 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         workspace.FilterEnCommand.Execute(null);
 
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingFolderNodeViewModel>());
-        Assert.That(((TypingFolderNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(schoolId));
-        Assert.That(workspace.IsFolderSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<LibraryFolderNodeViewModel>());
+        Assert.That(((LibraryFolderNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(schoolId));
+        Assert.That(workspace.IsSingleFolderSelected, Is.True);
     }
 
     [Test]
@@ -131,7 +131,7 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         workspace.SearchText = "house";
 
-        Assert.That(workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Select(node => node.Name), Is.Empty);
+        Assert.That(workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Select(node => node.Name), Is.Empty);
 
         workspace.ClearSearchCommand.Execute(null);
 
@@ -218,7 +218,7 @@ public sealed class TypingWorkspaceFolderFilterTests
             confirmMessage,
             Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
         Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
-        Assert.That(workspace.CustomNodes.OfType<TypingFolderNodeViewModel>(), Is.Empty);
+        Assert.That(workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
         Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
     }
 
@@ -300,11 +300,34 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
     }
 
-    private static TypingFolderNodeViewModel Folder(TypingWorkspaceViewModel workspace, string name) =>
-        workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single(node => node.Name == name);
 
-    private static IEnumerable<TypingCustomTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>
-        TypingWorkspaceLibrary.EnumerateAll(workspace.CustomNodes).OfType<TypingCustomTextNodeViewModel>();
+    private static IEnumerable<ViewModelBase> EnumerateLibrary(IEnumerable<ViewModelBase> roots)
+    {
+        foreach (var node in roots)
+        {
+            yield return node;
+            if (node is LibraryBuiltInGroupNodeViewModel group)
+            {
+                foreach (var child in EnumerateLibrary(group.Items))
+                {
+                    yield return child;
+                }
+            }
+            else if (node is ILibraryGroupNode folder)
+            {
+                foreach (var child in folder.Items)
+                {
+                    yield return child;
+                }
+            }
+        }
+    }
+
+    private static LibraryFolderNodeViewModel Folder(TypingWorkspaceViewModel workspace, string name) =>
+        workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(node => node.Name == name);
+
+    private static IEnumerable<TypingTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>
+        EnumerateLibrary(workspace.TreeRoots).OfType<TypingTextNodeViewModel>();
 
     private static TypingTextDetails Details(
         Guid id,

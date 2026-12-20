@@ -53,8 +53,8 @@ public sealed class TypingTextEditorViewModelTests
         await editor.SaveQuietAsync();
         Assert.That(host.TypingTexts.UpdateCallCount, Is.EqualTo(0));
 
-        workspace.SelectedNode = workspace.FindBuiltInNode("ru-warmup-01");
-        await workspace.DuplicateSelectedAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
 
         Assert.That(host.TypingTexts.Items, Has.Count.EqualTo(1));
         Assert.That(host.TypingTexts.Items.Values.Single().Title, Is.EqualTo(builtIn.Title));

@@ -18,6 +18,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override string ItemKindPlural => "кроссворды";
 
+    public override string CustomSectionTitle => "МОИ КРОССВОРДЫ";
+
+    public override string EmptyCustomText => "Пока нет своих кроссвордов";
+
     protected override Guid? OpenedItemId => SelectedDetails?.Id;
 
     public CrosswordDetailsViewModel? SelectedDetails
@@ -169,6 +173,8 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
             {
                 return;
             }
+
+            IsCustomSectionExpanded = true;
 
             await RebuildTreeAsync(selectItemId: crosswordId, expandSelectedParent: true);
             await OpenCrosswordAsync(crosswordId);

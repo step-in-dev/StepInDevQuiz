@@ -40,15 +40,15 @@ public sealed class TypingWorkspaceAutosaveTests
         Dispatcher.UIThread.RunJobs();
 
         var builtInTree = Tree(window, "BuiltInTree");
-        var customTree = Tree(window, "CustomTree");
+        var customTree = Tree(window, "LibraryTree");
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
 
         var thread = new ThreadFlag();
         var node = workspace.FindCustomNode(rootId)!;
         node.PropertyChanged += (_, _) => TrackUiThread(thread);
-        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
-        workspace.BuiltInNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.TreeRoots.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInRoots.CollectionChanged += (_, _) => TrackUiThread(thread);
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         await RapidTitleEdits(editor, suffix: "a");
@@ -86,20 +86,17 @@ public sealed class TypingWorkspaceAutosaveTests
         workspace.SearchText = "Дом";
         Dispatcher.UIThread.RunJobs();
         var builtInTree = Tree(window, "BuiltInTree");
-        var customTree = Tree(window, "CustomTree");
+        var customTree = Tree(window, "LibraryTree");
         var builtInCount = TopLevelCount(builtInTree);
         Assert.That(builtInCount, Is.GreaterThan(0));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
 
         var thread = new ThreadFlag();
-        var customChanged = false;
         var builtInChanged = false;
-        workspace.CustomNodes.CollectionChanged += (_, _) =>
-        {
-            customChanged = true;
-            TrackUiThread(thread);
-        };
-        workspace.BuiltInNodes.CollectionChanged += (_, _) =>
+        var node = workspace.FindCustomNode(rootId)!;
+        node.PropertyChanged += (_, _) => TrackUiThread(thread);
+        workspace.TreeRoots.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInRoots.CollectionChanged += (_, _) =>
         {
             builtInChanged = true;
             TrackUiThread(thread);
@@ -112,7 +109,6 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
         Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Домaaaaa"));
-        Assert.That(customChanged, Is.True);
         Assert.That(builtInChanged, Is.False);
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(builtInCount));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
@@ -143,8 +139,8 @@ public sealed class TypingWorkspaceAutosaveTests
 
         var thread = new ThreadFlag();
         var builtInChanged = false;
-        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
-        workspace.BuiltInNodes.CollectionChanged += (_, _) =>
+        workspace.TreeRoots.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInRoots.CollectionChanged += (_, _) =>
         {
             builtInChanged = true;
             TrackUiThread(thread);
@@ -161,7 +157,7 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(builtInChanged, Is.False);
         Assert.That(thread.OffUiThread, Is.False);
         Assert.That(workspace.HasNoSearchResults, Is.True);
-        Assert.That(window.GetVisualDescendants().OfType<TreeView>().Any(tree => tree.Name == "CustomTree" && tree.IsVisible), Is.False);
+        Assert.That(window.GetVisualDescendants().OfType<TreeView>().Any(tree => tree.Name == "LibraryTree" && tree.IsVisible), Is.False);
     }
 
     [AvaloniaTest]

@@ -3,6 +3,7 @@
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.TypingWorkspaceView"
              x:DataType="vm:TypingWorkspaceViewModel">
@@ -21,362 +22,102 @@
                 <ColumnDefinition Width="*" MinWidth="240" />
             </Grid.ColumnDefinitions>
 
-            <Border Background="{StaticResource AppCardBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="6">
-                <DockPanel>
-                    <Button DockPanel.Dock="Top"
-                            Classes="typing-catalog-tile"
-                            Classes.active="{Binding IsCatalogSelected}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            Margin="0,0,0,6"
-                            Command="{Binding SelectCatalogCommand}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <PathIcon Data="{StaticResource BookOpenIcon}"
-                                      Width="16"
-                                      Height="16"
-                                      Margin="0,0,8,0"
-                                      Foreground="{StaticResource AppAccentBrush}" />
-                            <TextBlock Grid.Column="1"
-                                       Text="Свободный тренажёр"
-                                       FontWeight="Medium"
-                                       VerticalAlignment="Center" />
-                            <Border Grid.Column="2"
-                                    Classes="typing-code-pill"
-                                    Margin="8,0,0,0">
-                                <TextBlock Text="{Binding CatalogCode}"
-                                           FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
+            <views:LibraryTreeView ItemIcon="{StaticResource TextDescriptionIcon}"
+                                   DragFormat="x-stepindev-typing-id"
+                                   CreateItemCommand="{Binding NewTextCommand}">
+                <views:LibraryTreeView.HeaderContent>
+                    <StackPanel>
+                        <Button Classes="typing-catalog-tile"
+                                Classes.active="{Binding IsCatalogSelected}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Margin="0,0,0,6"
+                                Command="{Binding SelectCatalogCommand}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <PathIcon Data="{StaticResource BookOpenIcon}"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="0,0,8,0"
+                                          Foreground="{StaticResource AppAccentBrush}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="Свободный тренажёр"
+                                           FontWeight="Medium"
                                            VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </Button>
-
-                    <Border DockPanel.Dock="Top"
-                            Classes="typing-segment-track"
-                            Margin="0,0,0,6">
-                        <UniformGrid Columns="4">
-                            <Button Content="Все"
-                                    Classes="typing-segment"
-                                    Classes.active="{Binding IsFilterAll}"
-                                    Command="{Binding FilterAllCommand}" />
-                            <Button Content="RU"
-                                    Classes="typing-segment"
-                                    Classes.active="{Binding IsFilterRu}"
-                                    Command="{Binding FilterRuCommand}" />
-                            <Button Content="EN"
-                                    Classes="typing-segment"
-                                    Classes.active="{Binding IsFilterEn}"
-                                    Command="{Binding FilterEnCommand}" />
-                            <Button Content="BE"
-                                    Classes="typing-segment"
-                                    Classes.active="{Binding IsFilterBe}"
-                                    Command="{Binding FilterBeCommand}" />
-                        </UniformGrid>
-                    </Border>
-
-                    <TextBox x:Name="SearchBox"
-                             DockPanel.Dock="Top"
-                             Classes="library-search"
-                             Text="{Binding SearchText}"
-                             PlaceholderText="Поиск…"
-                             Margin="0,0,0,6"
-                             VerticalContentAlignment="Center">
-                        <TextBox.InnerLeftContent>
-                            <PathIcon Data="{StaticResource SearchIcon}"
-                                      Width="13"
-                                      Height="13"
-                                      Margin="8,0,0,0"
-                                      Opacity="0.6"
-                                      IsHitTestVisible="False" />
-                        </TextBox.InnerLeftContent>
-                        <TextBox.InnerRightContent>
-                            <Button Classes="icon quiet"
-                                    Width="24"
-                                    Height="24"
-                                    MinWidth="24"
-                                    Padding="0"
-                                    IsVisible="{Binding HasSearchText}"
-                                    ToolTip.Tip="Очистить поиск"
-                                    Command="{Binding ClearSearchCommand}">
-                                <PathIcon Data="{StaticResource DismissIcon}"
-                                          Width="12"
-                                          Height="12" />
-                            </Button>
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-
-                    <StackPanel x:Name="EmptySearchState"
-                                DockPanel.Dock="Top"
-                                IsVisible="{Binding HasNoSearchResults}"
-                                HorizontalAlignment="Center"
-                                Margin="8,24,8,0"
-                                Spacing="8">
-                        <TextBlock Text="Ничего не найдено"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Center" />
-                        <Button Classes="clear-search"
-                                HorizontalAlignment="Center"
-                                Content="Сбросить поиск"
-                                Command="{Binding ClearSearchCommand}" />
+                                <Border Grid.Column="2"
+                                        Classes="typing-code-pill"
+                                        Margin="8,0,0,0">
+                                    <TextBlock Text="{Binding CatalogCode}"
+                                               FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Button>
+                        <Border Classes="typing-segment-track"
+                                Margin="0,0,0,6">
+                            <UniformGrid Columns="4">
+                                <Button Content="Все"
+                                        Classes="typing-segment"
+                                        Classes.active="{Binding IsFilterAll}"
+                                        Command="{Binding FilterAllCommand}" />
+                                <Button Content="RU"
+                                        Classes="typing-segment"
+                                        Classes.active="{Binding IsFilterRu}"
+                                        Command="{Binding FilterRuCommand}" />
+                                <Button Content="EN"
+                                        Classes="typing-segment"
+                                        Classes.active="{Binding IsFilterEn}"
+                                        Command="{Binding FilterEnCommand}" />
+                                <Button Content="BE"
+                                        Classes="typing-segment"
+                                        Classes.active="{Binding IsFilterBe}"
+                                        Command="{Binding FilterBeCommand}" />
+                            </UniformGrid>
+                        </Border>
                     </StackPanel>
-
-                    <Grid DockPanel.Dock="Top"
-                          ColumnDefinitions="*,Auto"
-                          IsVisible="{Binding ShowCustomSection}">
-                        <ToggleButton Classes="typing-section-toggle"
-                                      IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                          Width="10"
-                                          Height="10"
-                                          IsVisible="{Binding IsCustomSectionExpanded}" />
-                                <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                          Width="10"
-                                          Height="10"
-                                          IsVisible="{Binding !IsCustomSectionExpanded}" />
-                                <TextBlock Text="МОИ ТЕКСТЫ"
-                                           Classes="typing-section-label"
-                                           LetterSpacing="0.4"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding CustomItemCount}"
-                                           Classes="tree-group-count"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="2"
-                                    VerticalAlignment="Center">
-                            <Button Classes="typing-section-action"
-                                    ToolTip.Tip="Новый текст"
-                                    Command="{Binding NewTextCommand}">
-                                <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
-                            </Button>
-                            <Button Classes="typing-section-action"
-                                    ToolTip.Tip="Новая папка"
-                                    Command="{Binding NewFolderCommand}">
-                                <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
-                            </Button>
-                            <Button Classes="typing-section-action"
-                                    ToolTip.Tip="Импорт .txt"
-                                    Command="{Binding ImportTxtCommand}">
-                                <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <StackPanel DockPanel.Dock="Top"
-                                Spacing="4"
-                                IsVisible="{Binding ShowCustomSection}">
-                        <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="6"
-                                        Margin="10,4,6,4"
-                                        IsVisible="{Binding ShowCustomEmptyState}">
-                                <TextBlock Text="Пока нет своих текстов"
-                                           FontSize="12"
-                                           Opacity="0.65"
-                                           VerticalAlignment="Center" />
-                                <Button Classes="typing-empty-action"
-                                        Content="Создать"
-                                        Command="{Binding NewTextCommand}" />
-                            </StackPanel>
-                            <ScrollViewer MaxHeight="240"
-                                          IsVisible="{Binding HasCustomNodes}"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                    <TreeView x:Name="CustomTree"
-                                              Classes="library-tree"
-                                              IsVisible="{Binding HasCustomNodes}"
-                                              ItemsSource="{Binding CustomNodes}"
-                                              SelectedItem="{Binding SelectedCustomNode, Mode=OneWay}"
-                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                              ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                                        <TreeView.Styles>
-                                            <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
-                                        </TreeView.Styles>
-                                        <TreeView.DataTemplates>
-                                            <TreeDataTemplate DataType="vm:TypingFolderNodeViewModel"
-                                                              ItemsSource="{Binding Items}">
-                                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                                    <PathIcon Grid.Column="0"
-                                                              Data="{StaticResource FolderIcon}"
-                                                              Width="16"
-                                                              Height="16"
-                                                              Margin="0,0,8,0"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="#3D4F5F" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding Name}"
-                                                               FontWeight="SemiBold"
-                                                               TextWrapping="NoWrap"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center"
-                                                               controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding ItemCount}"
-                                                               Classes="tree-group-count"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </TreeDataTemplate>
-                                            <DataTemplate DataType="vm:TypingCustomTextNodeViewModel">
-                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto"
-                                                      Background="Transparent"
-                                                      ToolTip.Tip="{Binding ToolTipText}">
-                                                    <PathIcon Grid.Column="0"
-                                                              Classes="typing-text-icon"
-                                                              Classes.not-ready="{Binding ShowNotReadyIndicator}"
-                                                              Data="{StaticResource TextDescriptionIcon}"
-                                                              Width="15"
-                                                              Height="15"
-                                                              Margin="0,0,8,0"
-                                                              VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding DisplayTitle}"
-                                                               TextWrapping="NoWrap"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center" />
-                                                    <Ellipse Grid.Column="2"
-                                                             Width="7"
-                                                             Height="7"
-                                                             Margin="6,0,0,0"
-                                                             VerticalAlignment="Center"
-                                                             Fill="{StaticResource AppWarningBrush}"
-                                                             IsVisible="{Binding ShowNotReadyIndicator}" />
-                                                    <Border Grid.Column="3"
-                                                            Classes="typing-lang-badge"
-                                                            IsVisible="{Binding ShowLanguageBadge}">
-                                                        <TextBlock Text="{Binding LanguageBadge}" />
-                                                    </Border>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </TreeView.DataTemplates>
-                                        <TreeView.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="Переименовать…"
-                                                          Command="{Binding RenameFolderCommand}"
-                                                          IsVisible="{Binding IsFolderSelected}" />
-                                                <MenuItem Header="Дублировать"
-                                                          Command="{Binding DuplicateSelectedCommand}"
-                                                          IsVisible="{Binding IsCustomTextSelected}" />
-                                                <MenuItem Header="Переместить в корень"
-                                                          Command="{Binding MoveSelectedToRootCommand}"
-                                                          IsVisible="{Binding IsCustomTextSelected}" />
-                                                <MenuItem x:Name="MoveToFolderMenu"
-                                                          Header="Переместить в папку"
-                                                          IsVisible="{Binding IsCustomTextSelected}" />
-                                                <MenuItem Header="Экспорт в .txt…"
-                                                          Command="{Binding ExportSelectedCommand}"
-                                                          IsVisible="{Binding IsCustomTextSelected}" />
-                                                <MenuItem Header="Удалить…"
-                                                          Command="{Binding DeleteSelectedCommand}"
-                                                          IsVisible="{Binding IsCustomTextSelected}" />
-                                                <MenuItem Header="Удалить…"
-                                                          Command="{Binding DeleteSelectedCommand}"
-                                                          IsVisible="{Binding IsFolderSelected}" />
-                                            </ContextMenu>
-                                        </TreeView.ContextMenu>
-                                    </TreeView>
-                            </ScrollViewer>
-                        </StackPanel>
+                </views:LibraryTreeView.HeaderContent>
+                <views:LibraryTreeView.Toolbar>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="2"
+                                VerticalAlignment="Center">
+                        <Button Classes="library-section-action"
+                                ToolTip.Tip="Новый текст"
+                                Command="{Binding NewTextCommand}">
+                            <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
+                        </Button>
+                        <Button Classes="library-section-action"
+                                ToolTip.Tip="Новая папка"
+                                Command="{Binding NewFolderCommand}">
+                            <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
+                        </Button>
+                        <Button Classes="library-section-action"
+                                ToolTip.Tip="Импорт .txt"
+                                Command="{Binding ImportTxtCommand}">
+                            <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
+                        </Button>
                     </StackPanel>
-
-                    <ScrollViewer IsVisible="{Binding !HasNoSearchResults}">
-                        <StackPanel Spacing="4">
-                            <Border Height="1"
-                                    Background="{StaticResource AppBorderSubtleBrush}"
-                                    Margin="4,4"
-                                    IsVisible="{Binding ShowSectionDivider}" />
-
-                            <StackPanel IsVisible="{Binding ShowBuiltInSection}">
-                                <ToggleButton Classes="typing-section-toggle"
-                                              IsChecked="{Binding IsBuiltInSectionExpanded, Mode=TwoWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  IsVisible="{Binding IsBuiltInSectionExpanded}" />
-                                        <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  IsVisible="{Binding !IsBuiltInSectionExpanded}" />
-                                        <TextBlock Text="ВСТРОЕННЫЕ"
-                                                   Classes="typing-section-label"
-                                                   LetterSpacing="0.4"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding BuiltInItemCount}"
-                                                   Classes="tree-group-count"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </ToggleButton>
-                                <TreeView x:Name="BuiltInTree"
-                                          Classes="library-tree"
-                                          IsVisible="{Binding IsBuiltInSectionExpanded}"
-                                          ItemsSource="{Binding BuiltInNodes}"
-                                          SelectedItem="{Binding SelectedBuiltInNode, Mode=OneWay}"
-                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                                    <TreeView.Styles>
-                                        <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
-                                    </TreeView.Styles>
-                                    <TreeView.DataTemplates>
-                                        <TreeDataTemplate DataType="vm:TypingBuiltInGroupNodeViewModel"
-                                                          ItemsSource="{Binding Items}">
-                                            <Grid ColumnDefinitions="*,Auto" Background="Transparent">
-                                                <TextBlock Grid.Column="0"
-                                                           Text="{Binding Title}"
-                                                           FontWeight="SemiBold"
-                                                           Classes="typing-group-label"
-                                                           Classes.language-group="{Binding IsLanguageGroup}"
-                                                           TextWrapping="NoWrap"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center"
-                                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding LeafCount}"
-                                                           Classes="tree-group-count"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </TreeDataTemplate>
-                                        <DataTemplate DataType="vm:TypingBuiltInTextNodeViewModel">
-                                            <Grid ColumnDefinitions="Auto,*"
-                                                  Background="Transparent"
-                                                  ToolTip.Tip="{Binding ToolTipText}">
-                                                <PathIcon Grid.Column="0"
-                                                          Data="{StaticResource TextDescriptionIcon}"
-                                                          Width="15"
-                                                          Height="15"
-                                                          Margin="0,0,8,0"
-                                                          VerticalAlignment="Center"
-                                                          Foreground="#5B6B7A" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding DisplayTitle}"
-                                                           TextWrapping="NoWrap"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </TreeView.DataTemplates>
-                                    <TreeView.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="Дублировать в мои тексты"
-                                                      Command="{Binding DuplicateSelectedCommand}"
-                                                      IsVisible="{Binding IsBuiltInTextSelected}" />
-                                            <MenuItem Header="Копировать код"
-                                                      Command="{Binding CopySelectedCodeCommand}"
-                                                      IsVisible="{Binding IsBuiltInTextSelected}" />
-                                        </ContextMenu>
-                                    </TreeView.ContextMenu>
-                                </TreeView>
-                            </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
+                </views:LibraryTreeView.Toolbar>
+                <views:LibraryTreeView.TreeContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Переименовать…"
+                                  Command="{Binding RenameFolderCommand}"
+                                  IsVisible="{Binding IsSingleFolderSelected}" />
+                        <MenuItem Header="Экспорт в .txt…"
+                                  Command="{Binding ExportSelectedCommand}"
+                                  IsVisible="{Binding IsSingleItemSelected}" />
+                        <MenuItem Header="Удалить…"
+                                  Command="{Binding DeleteSelectedCommand}" />
+                    </ContextMenu>
+                </views:LibraryTreeView.TreeContextMenu>
+                <views:LibraryTreeView.BuiltInContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Дублировать в мои тексты"
+                                  Command="{Binding DuplicateBuiltInCommand}"
+                                  IsVisible="{Binding IsBuiltInItemSelected}" />
+                    </ContextMenu>
+                </views:LibraryTreeView.BuiltInContextMenu>
+            </views:LibraryTreeView>
 
             <GridSplitter Grid.Column="1"
                           Classes="pane"

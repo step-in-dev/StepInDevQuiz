@@ -48,9 +48,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
 
     [ObservableProperty]
-    public partial bool HasNoSearchResults { get; private set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSortByTitle))]
     [NotifyPropertyChangedFor(nameof(IsSortByUpdatedNewest))]
     [NotifyPropertyChangedFor(nameof(IsSortByLastAttemptNewest))]
@@ -108,19 +105,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> ItemIds) GetDeleteSet() =>
         ResolveDeleteSet();
-
-    public async Task LoadAsync()
-    {
-        try
-        {
-            await LoadWorkspacePreferencesAsync();
-            await RebuildTreeAsync(selectItemId: OpenedItemId);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
 
     public void NotifySuccess(string message) =>
         Shell.Notifier.Show(message, NotificationType.Success);
@@ -218,14 +202,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         RenameFolderCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task LoadWorkspacePreferencesAsync()
-    {
-        var preferences = await _preferences.LoadAsync();
-        Shell.ApplyLoadedTreePaneWidthIfUnset(preferences);
-        _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
-        _preferences.RunWithoutSortSave(() => SortOrder = ReadSortOrder(preferences));
-    }
-
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
 
@@ -237,6 +213,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         if (!_suppressSearchProjection)
         {
             _ = ReprojectKeepingSelectionAsync();
+            if (HasBuiltInCatalog)
+            {
+                RebuildBuiltInTree(revealSelected: !HasSearchText);
+            }
         }
     }
 
@@ -270,6 +250,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             if (value is LibraryItemNodeViewModel itemNode)
             {
+                ClearBuiltInSelection();
                 if (OpenedItemId == itemNode.Id)
                 {
                     return;
@@ -285,7 +266,13 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 return;
             }
 
-            if (OpenedItemId is not null)
+            if (value is LibraryFolderNodeViewModel)
+            {
+                ClearBuiltInSelection();
+                return;
+            }
+
+            if (OpenedItemId is not null || OpenedBuiltInId is not null)
             {
                 await EnsureCurrentSavedAsync();
             }
@@ -312,6 +299,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             }
 
             var id = await CreateFolderCoreAsync(name);
+            IsCustomSectionExpanded = true;
             if (IsDateGrouped)
             {
                 _preferences.RunWithoutSortSave(() => SortOrder = LibrarySortOrder.Title);
@@ -321,7 +309,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 return;
             }
 
-            await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: id);
+            await RebuildTreeAsync(selectFolderId: id);
         }
         catch (Exception ex)
         {
@@ -365,9 +353,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await ConfirmAsync(
-                "Удалить",
-                LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural));
+            var confirmed = await ConfirmAsync("Удалить", DeleteConfirmMessage());
             if (!confirmed)
             {
                 return;
@@ -434,6 +420,9 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             NotifyCaughtError(ex);
         }
     }
+
+    protected virtual string DeleteConfirmMessage() =>
+        LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural);
 
     private bool CanRenameFolder() => IsSingleFolderSelected;
 

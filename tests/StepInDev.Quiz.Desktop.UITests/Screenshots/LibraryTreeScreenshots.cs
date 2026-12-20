@@ -139,6 +139,7 @@ public sealed class LibraryTreeScreenshots
         Seed(host, "Окружности", Now.AddDays(-1), GeometryId, QuizMode.Practice);
         Seed(host, "Квадраты", Now.AddDays(-5), GeometryId);
         Seed(host, "Многоугольники", Now.AddDays(-19), GeometryId);
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Черновик") with { UpdatedAt = Now.AddDays(-3) }, null);
         host.QuizService.SeedLastAttemptAt(lesson1, Now.AddDays(-1));
         host.QuizService.SeedLastAttemptAt(lesson10, Now.AddDays(-2));
         return host;

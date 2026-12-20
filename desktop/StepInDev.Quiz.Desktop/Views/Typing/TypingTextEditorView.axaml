@@ -103,7 +103,8 @@
                                 <MenuItem Header="Экспорт в .txt…"
                                           Command="{Binding ExportTxtCommand}" />
                                 <MenuItem Header="Дублировать в мои тексты"
-                                          Command="{Binding DuplicateToMyTextsCommand}" />
+                                          Command="{Binding DuplicateToMyTextsCommand}"
+                                          IsVisible="{Binding IsBuiltIn}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>

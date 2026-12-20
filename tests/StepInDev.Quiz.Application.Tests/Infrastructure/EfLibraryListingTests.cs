@@ -54,6 +54,39 @@ public sealed class EfLibraryListingTests
         var practiceEntry = library.Single(entry => entry.Id == practice.Id);
         Assert.That(practiceEntry.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(practiceEntry.LastAttemptAt, Is.Null);
+        Assert.That(takenEntry.IsReady, Is.False, "Empty prompts are not ready.");
+        Assert.That(practiceEntry.IsReady, Is.False, "A quiz with no questions is not ready.");
+    }
+
+    [Test]
+    public async Task QuizListLibrary_MarksReadyQuizzesOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = await CreateDbAsync(connection);
+
+        var time = new StubTimeProvider(Start);
+        var quiz = QuizAggregate.Create(time, code: "RDY234");
+        var questionId = Guid.NewGuid();
+        quiz.ReplaceContent(
+            "Готовый",
+            [
+                Question.Create(
+                    questionId,
+                    "Столица?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        Choice.Create(Guid.NewGuid(), "Минск", true),
+                        Choice.Create(Guid.NewGuid(), "Брест", false)
+                    ])
+            ],
+            Start.AddHours(1));
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+
+        var entry = (await new EfQuizRepository(db).ListLibrary()).Single();
+        Assert.That(entry.IsReady, Is.True);
     }
 
     [Test]

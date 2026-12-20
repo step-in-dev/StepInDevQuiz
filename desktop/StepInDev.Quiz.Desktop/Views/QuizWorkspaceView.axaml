@@ -18,38 +18,39 @@
             </Grid.ColumnDefinitions>
 
             <views:LibraryTreeView ItemIcon="{StaticResource DocumentIcon}"
-                                   DragFormat="x-stepindev-quiz-id">
+                                   DragFormat="x-stepindev-quiz-id"
+                                   CreateItemCommand="{Binding NewQuizCommand}">
                 <views:LibraryTreeView.Toolbar>
                     <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Center"
-                                Spacing="4">
-                        <Button Classes="icon quiet"
+                                Spacing="1"
+                                VerticalAlignment="Center">
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Создать"
                                 Command="{Binding NewQuizCommand}">
                             <PathIcon Data="{StaticResource DocumentAddIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
-                        <Button Classes="icon quiet"
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Сгенерировать"
                                 Command="{Binding GenerateQuizCommand}">
                             <PathIcon Data="{StaticResource SparkleIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
-                        <Button Classes="icon quiet"
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Новая папка"
                                 Command="{Binding NewFolderCommand}">
                             <PathIcon Data="{StaticResource FolderAddIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
-                        <Button Classes="icon quiet"
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Импорт"
                                 Command="{Binding ImportPackageCommand}">
                             <PathIcon Data="{StaticResource ArrowImportIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
                     </StackPanel>
                 </views:LibraryTreeView.Toolbar>

@@ -13,7 +13,9 @@ public sealed record UiPreferences(
     IReadOnlyList<Guid>? QuizCollapsedFolderIds = null,
     IReadOnlyList<Guid>? CrosswordCollapsedFolderIds = null,
     LibrarySortOrder QuizSortOrder = LibrarySortOrder.Title,
-    LibrarySortOrder CrosswordSortOrder = LibrarySortOrder.Title)
+    LibrarySortOrder CrosswordSortOrder = LibrarySortOrder.Title,
+    IReadOnlyList<Guid>? TypingCollapsedFolderIds = null,
+    LibrarySortOrder TypingSortOrder = LibrarySortOrder.Title)
 {
     private static readonly IReadOnlyList<Guid> NoCollapsedFolders = [];
 
@@ -50,7 +52,8 @@ public sealed record UiPreferences(
         DefaultPort,
         DefaultStartWebServerOnLaunch,
         QuizCollapsedFolderIds: NoCollapsedFolders,
-        CrosswordCollapsedFolderIds: NoCollapsedFolders);
+        CrosswordCollapsedFolderIds: NoCollapsedFolders,
+        TypingCollapsedFolderIds: NoCollapsedFolders);
 
     public UiPreferences Normalized()
     {
@@ -83,6 +86,10 @@ public sealed record UiPreferences(
             Enum.IsDefined(QuizSortOrder) ? QuizSortOrder : LibrarySortOrder.Title,
             CrosswordSortOrder is LibrarySortOrder.UpdatedNewest
                 ? LibrarySortOrder.UpdatedNewest
+                : LibrarySortOrder.Title,
+            NormalizeFolderIds(TypingCollapsedFolderIds),
+            TypingSortOrder is LibrarySortOrder.UpdatedNewest
+                ? LibrarySortOrder.UpdatedNewest
                 : LibrarySortOrder.Title);
     }
 
@@ -104,8 +111,10 @@ public sealed record UiPreferences(
             && EqualityComparer<double>.Default.Equals(AttemptsNameColumnWidth, other.AttemptsNameColumnWidth)
             && FolderIdsEqual(QuizCollapsedFolderIds, other.QuizCollapsedFolderIds)
             && FolderIdsEqual(CrosswordCollapsedFolderIds, other.CrosswordCollapsedFolderIds)
+            && FolderIdsEqual(TypingCollapsedFolderIds, other.TypingCollapsedFolderIds)
             && QuizSortOrder == other.QuizSortOrder
-            && CrosswordSortOrder == other.CrosswordSortOrder;
+            && CrosswordSortOrder == other.CrosswordSortOrder
+            && TypingSortOrder == other.TypingSortOrder;
     }
 
     public override int GetHashCode()
@@ -122,8 +131,10 @@ public sealed record UiPreferences(
         hash.Add(AttemptsNameColumnWidth);
         AddFolderIds(ref hash, QuizCollapsedFolderIds);
         AddFolderIds(ref hash, CrosswordCollapsedFolderIds);
+        AddFolderIds(ref hash, TypingCollapsedFolderIds);
         hash.Add(QuizSortOrder);
         hash.Add(CrosswordSortOrder);
+        hash.Add(TypingSortOrder);
         return hash.ToHashCode();
     }
 

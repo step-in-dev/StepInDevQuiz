@@ -56,7 +56,7 @@ public sealed class QuizTreeTrimmedToolTipTests
             .OfType<Border>()
             .Where(border => border.Name == "VariantBadge" && border.IsEffectivelyVisible)
             .ToList();
-        var tree = window.GetVisualDescendants().OfType<TreeView>().Single();
+        var tree = window.GetVisualDescendants().OfType<TreeView>().Single(view => view.Name == "LibraryTree");
         var treeRight = tree.TranslatePoint(new Point(tree.Bounds.Width, 0), window)!.Value.X;
 
         Assert.That(

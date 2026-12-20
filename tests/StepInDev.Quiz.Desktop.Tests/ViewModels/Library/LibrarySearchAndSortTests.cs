@@ -371,6 +371,25 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(tree.IsHiddenTarget(projection, quiz.Id, folderId: null), Is.False);
     }
 
+    [Test]
+    public async Task FolderItemCount_TracksAddMoveAndFilter()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        var folder = Folder(host.Workspace);
+        Assert.That(folder.ItemCount, Is.EqualTo(2));
+
+        var movedId = Id(host, "Урок 1");
+        await host.Workspace.MoveItemByDragAsync(movedId, GeometryId);
+        Assert.That(Folder(host.Workspace).ItemCount, Is.EqualTo(3));
+
+        host.Workspace.SearchText = "треуг";
+        Assert.That(Folder(host.Workspace).ItemCount, Is.EqualTo(1));
+
+        host.Workspace.ClearSearchCommand.Execute(null);
+        Assert.That(Folder(host.Workspace).ItemCount, Is.EqualTo(3));
+    }
+
     private static EditorTestHost CreateHost()
     {
         var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));

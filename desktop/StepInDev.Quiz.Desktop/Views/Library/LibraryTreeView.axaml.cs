@@ -1,7 +1,10 @@
+using System.ComponentModel;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -12,8 +15,17 @@ public partial class LibraryTreeView : UserControl
     public static readonly StyledProperty<object?> ToolbarProperty =
         AvaloniaProperty.Register<LibraryTreeView, object?>(nameof(Toolbar));
 
+    public static readonly StyledProperty<object?> HeaderContentProperty =
+        AvaloniaProperty.Register<LibraryTreeView, object?>(nameof(HeaderContent));
+
     public static readonly StyledProperty<ContextMenu?> TreeContextMenuProperty =
         AvaloniaProperty.Register<LibraryTreeView, ContextMenu?>(nameof(TreeContextMenu));
+
+    public static readonly StyledProperty<ContextMenu?> BuiltInContextMenuProperty =
+        AvaloniaProperty.Register<LibraryTreeView, ContextMenu?>(nameof(BuiltInContextMenu));
+
+    public static readonly StyledProperty<ICommand?> CreateItemCommandProperty =
+        AvaloniaProperty.Register<LibraryTreeView, ICommand?>(nameof(CreateItemCommand));
 
     public static readonly StyledProperty<Geometry?> ItemIconProperty =
         AvaloniaProperty.Register<LibraryTreeView, Geometry?>(nameof(ItemIcon));
@@ -21,68 +33,44 @@ public partial class LibraryTreeView : UserControl
     public static readonly StyledProperty<string> DragFormatProperty =
         AvaloniaProperty.Register<LibraryTreeView, string>(nameof(DragFormat), "x-stepindev-library-id");
 
+    private readonly LibraryTreeDragController _drag;
     private DataFormat<string>? _itemIdFormat;
     private string? _itemIdFormatKey;
-    private Point? _dragStart;
-    private LibraryItemNodeViewModel? _dragItem;
-    private PointerPressedEventArgs? _dragPress;
-    private string? _activeDragTitle;
-    private Guid? _activeDragFolderId;
-    private DropTarget? _lastDropTarget;
+    private LibraryWorkspaceViewModel? _workspace;
 
     public LibraryTreeView()
     {
         InitializeComponent();
+        _drag = new LibraryTreeDragController(this);
         LibraryTree.SelectionMode = SelectionMode.Multiple;
         LibraryTree.SelectionChanged += OnTreeSelectionChanged;
         LibraryTree.AddHandler(InputElement.PointerPressedEvent, OnTreePointerPressed, handledEventsToo: true);
         LibraryTree.AddHandler(InputElement.PointerMovedEvent, OnTreePointerMoved, handledEventsToo: true);
         LibraryTree.AddHandler(InputElement.PointerReleasedEvent, OnTreePointerReleased, handledEventsToo: true);
         LibraryTree.AddHandler(InputElement.DoubleTappedEvent, OnTreeDoubleTapped);
-        // Gaps between items hit this host, not a TreeViewItem; handle enter too (target changes).
+        BuiltInTree.SelectionChanged += OnBuiltInTreeSelectionChanged;
+        BuiltInTree.AddHandler(InputElement.PointerPressedEvent, OnBuiltInTreePointerPressed, handledEventsToo: true);
+        BuiltInTree.AddHandler(InputElement.DoubleTappedEvent, OnBuiltInTreeDoubleTapped);
         DropHost.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
         DropHost.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
         DropHost.AddHandler(DragDrop.DropEvent, OnTreeDrop);
         SearchBox.KeyDown += OnSearchBoxKeyDown;
+        DataContextChanged += OnDataContextChanged;
     }
 
-    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e) =>
-        TreeViewInteractionHelper.HandleSearchEscape(
-            e,
-            () => DataContext is LibraryWorkspaceViewModel { HasSearchText: true },
-            () =>
-            {
-                if (DataContext is LibraryWorkspaceViewModel workspace)
-                {
-                    workspace.SearchText = string.Empty;
-                }
-            });
+    internal TreeView LibraryTreeControl => LibraryTree;
 
-    public object? Toolbar
-    {
-        get => GetValue(ToolbarProperty);
-        set => SetValue(ToolbarProperty, value);
-    }
+    internal Border RootDropZoneControl => RootDropZone;
 
-    public ContextMenu? TreeContextMenu
-    {
-        get => GetValue(TreeContextMenuProperty);
-        set => SetValue(TreeContextMenuProperty, value);
-    }
+    internal Panel DragOverlayHostControl => DragOverlayHost;
 
-    public Geometry? ItemIcon
-    {
-        get => GetValue(ItemIconProperty);
-        set => SetValue(ItemIconProperty, value);
-    }
+    internal Controls.DragTooltipOverlay DragTooltipOverlayControl => DragTooltipOverlay;
 
-    public string DragFormat
-    {
-        get => GetValue(DragFormatProperty);
-        set => SetValue(DragFormatProperty, value);
-    }
+    internal TreeView BuiltInTreeControl => BuiltInTree;
 
-    private DataFormat<string> ItemIdFormat
+    internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
+
+    internal DataFormat<string> ItemIdFormat
     {
         get
         {
@@ -98,6 +86,115 @@ public partial class LibraryTreeView : UserControl
         }
     }
 
+    public object? Toolbar
+    {
+        get => GetValue(ToolbarProperty);
+        set => SetValue(ToolbarProperty, value);
+    }
+
+    public object? HeaderContent
+    {
+        get => GetValue(HeaderContentProperty);
+        set => SetValue(HeaderContentProperty, value);
+    }
+
+    public ContextMenu? TreeContextMenu
+    {
+        get => GetValue(TreeContextMenuProperty);
+        set => SetValue(TreeContextMenuProperty, value);
+    }
+
+    public ContextMenu? BuiltInContextMenu
+    {
+        get => GetValue(BuiltInContextMenuProperty);
+        set => SetValue(BuiltInContextMenuProperty, value);
+    }
+
+    public ICommand? CreateItemCommand
+    {
+        get => GetValue(CreateItemCommandProperty);
+        set => SetValue(CreateItemCommandProperty, value);
+    }
+
+    public Geometry? ItemIcon
+    {
+        get => GetValue(ItemIconProperty);
+        set => SetValue(ItemIconProperty, value);
+    }
+
+    public string DragFormat
+    {
+        get => GetValue(DragFormatProperty);
+        set => SetValue(DragFormatProperty, value);
+    }
+
+    internal bool TryGetDraggedItemId(IDataTransfer? data, out Guid itemId)
+    {
+        itemId = Guid.Empty;
+        var format = ItemIdFormat;
+        if (data is null || !data.Contains(format))
+        {
+            return false;
+        }
+
+        var raw = data.TryGetValue(format);
+        return Guid.TryParseExact(raw, "N", out itemId) || Guid.TryParse(raw, out itemId);
+    }
+
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e) =>
+        TreeViewInteractionHelper.HandleSearchEscape(
+            e,
+            () => DataContext is LibraryWorkspaceViewModel { HasSearchText: true },
+            () =>
+            {
+                if (DataContext is LibraryWorkspaceViewModel workspace)
+                {
+                    workspace.SearchText = string.Empty;
+                }
+            });
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_workspace is not null)
+        {
+            _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        }
+
+        _workspace = DataContext as LibraryWorkspaceViewModel;
+        if (_workspace is not null)
+        {
+            _workspace.PropertyChanged += OnWorkspacePropertyChanged;
+        }
+    }
+
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LibraryWorkspaceViewModel.SelectedBuiltInNode)
+            && _workspace?.SelectedBuiltInNode is { } builtIn)
+        {
+            Dispatcher.UIThread.Post(() => RevealBuiltInRow(builtIn), DispatcherPriority.Loaded);
+            return;
+        }
+
+        if (e.PropertyName != nameof(LibraryWorkspaceViewModel.SelectedNode) || _workspace?.SelectedNode is not null)
+        {
+            return;
+        }
+
+        if (LibraryTree.SelectedItems.Count > 0)
+        {
+            LibraryTree.SelectedItems.Clear();
+        }
+    }
+
+    private void RevealBuiltInRow(LibraryBuiltInItemNodeViewModel node)
+    {
+        var row = BuiltInTree.GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .FirstOrDefault(item => ReferenceEquals(item.DataContext, node));
+        row?.BringIntoView();
+    }
+
     private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is not LibraryWorkspaceViewModel workspace)
@@ -105,16 +202,11 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        var selected = LibraryTree.SelectedItems
-            .OfType<ViewModelBase>()
-            .ToList();
-        workspace.SetSelectedNodes(selected);
+        workspace.SetSelectedNodes(LibraryTree.SelectedItems.OfType<ViewModelBase>().ToList());
     }
 
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        ClearDragState();
-
         var point = e.GetCurrentPoint(LibraryTree);
         if (point.Properties.IsRightButtonPressed)
         {
@@ -122,31 +214,7 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        if (!point.Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true })
-        {
-            return;
-        }
-
-        var modifiers = e.KeyModifiers;
-        if (modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Shift))
-        {
-            return;
-        }
-
-        if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(LibraryTree, e.GetPosition(LibraryTree))
-            is not LibraryItemNodeViewModel item)
-        {
-            return;
-        }
-
-        _dragStart = e.GetPosition(LibraryTree);
-        _dragItem = item;
-        _dragPress = e;
+        _drag.OnPointerPressed(e);
     }
 
     private void EnsureContextMenuSelection(Point position)
@@ -165,191 +233,56 @@ public partial class LibraryTreeView : UserControl
         LibraryTree.SelectedItem = node;
     }
 
-    private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_dragStart is null || _dragItem is null || _dragPress is null)
-        {
-            return;
-        }
+    private void OnTreePointerMoved(object? sender, PointerEventArgs e) => _drag.OnPointerMoved(e);
 
-        if (!e.GetCurrentPoint(LibraryTree).Properties.IsLeftButtonPressed)
-        {
-            ClearDragState();
-            return;
-        }
-
-        var delta = e.GetPosition(LibraryTree) - _dragStart.Value;
-        if (Math.Abs(delta.X) < 4 && Math.Abs(delta.Y) < 4)
-        {
-            return;
-        }
-
-        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true })
-        {
-            ClearDragState();
-            return;
-        }
-
-        var item = _dragItem;
-        var press = _dragPress;
-        ClearDragState();
-
-        _activeDragTitle = item.DisplayTitle;
-        _activeDragFolderId = item.FolderId;
-        RootDropZone.IsVisible = item.FolderId is not null;
-        DragTooltipOverlay.Show(
-            item.DisplayTitle, string.Empty, e.GetPosition(DragOverlayHost), DragOverlayHost.Bounds.Size, forceMeasure: true);
-
-        var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.Create(ItemIdFormat, item.Id.ToString("N")));
-        try
-        {
-            await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
-        }
-        finally
-        {
-            EndActiveDrag();
-        }
-    }
-
-    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e) => ClearDragState();
+    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e) => _drag.OnPointerReleased();
 
     private static void OnTreeDoubleTapped(object? sender, TappedEventArgs e) =>
-        // Avalonia only toggles on PART_HeaderPresenter. Double-tap on the rest of the
-        // selected row (padding, chevron column) still selects, but would not expand.
         TreeViewInteractionHelper.TryToggleOnDoubleTap(
             e,
             node => node is ILibraryGroupNode { Items.Count: > 0 });
 
-    private void ClearDragState()
-    {
-        _dragStart = null;
-        _dragItem = null;
-        _dragPress = null;
-    }
+    private void OnTreeDragOver(object? sender, DragEventArgs e) => _drag.OnDragOver(e);
 
-    private void OnTreeDragOver(object? sender, DragEventArgs e)
+    private void OnTreeDrop(object? sender, DragEventArgs e) => _drag.OnDrop(e);
+
+    private void OnBuiltInTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
-            || !TryGetDraggedItemId(e.DataTransfer, out _)
-            || _activeDragTitle is null)
+        if (DataContext is not LibraryWorkspaceViewModel workspace || !BuiltInTree.IsVisible)
         {
-            e.DragEffects = DragDropEffects.None;
-            e.Handled = true;
-            DragTooltipOverlay.Hide();
             return;
         }
 
-        var target = ResolveDropTarget(e);
-        var allowed = target.FolderId != _activeDragFolderId;
-        var subtitle = allowed
-            ? target.DestinationLabel
-            : "Уже в этой папке";
-
-        DragTooltipOverlay.Show(
-            _activeDragTitle, subtitle, e.GetPosition(DragOverlayHost), DragOverlayHost.Bounds.Size);
-
-        e.DragEffects = allowed ? DragDropEffects.Move : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private async void OnTreeDrop(object? sender, DragEventArgs e)
-    {
-        e.Handled = true;
-
-        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
-            || !TryGetDraggedItemId(e.DataTransfer, out var itemId)
-            || DataContext is not LibraryWorkspaceViewModel workspace)
+        if (BuiltInTree.SelectedItem is LibraryBuiltInItemNodeViewModel item)
         {
-            DragTooltipOverlay.Hide();
+            _ = workspace.SelectBuiltInNodeAsync(item);
             return;
         }
 
-        var target = ResolveDropTarget(e);
-        await workspace.MoveItemByDragAsync(itemId, target.FolderId);
+        if (BuiltInTree.SelectedItem is LibraryBuiltInGroupNodeViewModel)
+        {
+            BuiltInTree.SelectedItem = workspace.SelectedBuiltInNode;
+        }
     }
 
-    private DropTarget ResolveDropTarget(DragEventArgs e)
+    private static void OnBuiltInTreeDoubleTapped(object? sender, TappedEventArgs e) =>
+        TreeViewInteractionHelper.TryToggleOnDoubleTap(
+            e,
+            node => node is LibraryBuiltInGroupNodeViewModel { HasChildren: true });
+
+    private void OnBuiltInTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (RootDropZone.IsVisible && IsDragOver(RootDropZone, e))
+        if (DataContext is not LibraryWorkspaceViewModel workspace
+            || !e.GetCurrentPoint(BuiltInTree).Properties.IsRightButtonPressed)
         {
-            var root = new DropTarget(null, "Переместить в корень");
-            _lastDropTarget = root;
-            return root;
+            return;
         }
 
-        DropTarget? resolved = TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(
-            LibraryTree, e.GetPosition(LibraryTree)) switch
+        if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(BuiltInTree, e.GetPosition(BuiltInTree))
+            is LibraryBuiltInItemNodeViewModel item)
         {
-            LibraryFolderNodeViewModel folder => new DropTarget(
-                folder.Id,
-                $"Переместить в «{folder.Name}»"),
-            LibraryItemNodeViewModel item => new DropTarget(
-                item.FolderId,
-                FormatFolderDestination(item.FolderId)),
-            _ => null
-        };
-
-        if (resolved is { } target)
-        {
-            _lastDropTarget = target;
-            return target;
+            BuiltInTree.SelectedItem = item;
+            _ = workspace.SelectBuiltInNodeAsync(item);
         }
-
-        return _lastDropTarget ?? new DropTarget(null, "Переместить в корень");
     }
-
-    private static bool IsDragOver(Visual visual, DragEventArgs e)
-    {
-        var point = e.GetPosition(visual);
-        return point.X >= 0
-               && point.Y >= 0
-               && point.X <= visual.Bounds.Width
-               && point.Y <= visual.Bounds.Height;
-    }
-
-    private string FormatFolderDestination(Guid? folderId)
-    {
-        if (folderId is null)
-        {
-            return "Переместить в корень";
-        }
-
-        if (DataContext is LibraryWorkspaceViewModel workspace)
-        {
-            foreach (var node in workspace.TreeRoots)
-            {
-                if (node is LibraryFolderNodeViewModel folder && folder.Id == folderId)
-                {
-                    return $"Переместить в «{folder.Name}»";
-                }
-            }
-        }
-
-        return "Переместить в папку";
-    }
-
-    private void EndActiveDrag()
-    {
-        _activeDragTitle = null;
-        _activeDragFolderId = null;
-        _lastDropTarget = null;
-        RootDropZone.IsVisible = false;
-        DragTooltipOverlay.Hide();
-    }
-
-    private bool TryGetDraggedItemId(IDataTransfer? data, out Guid itemId)
-    {
-        itemId = Guid.Empty;
-        var format = ItemIdFormat;
-        if (data is null || !data.Contains(format))
-        {
-            return false;
-        }
-
-        var raw = data.TryGetValue(format);
-        return Guid.TryParseExact(raw, "N", out itemId) || Guid.TryParse(raw, out itemId);
-    }
-
-    private readonly record struct DropTarget(Guid? FolderId, string DestinationLabel);
 }

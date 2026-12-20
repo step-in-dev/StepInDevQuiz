@@ -5,7 +5,35 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public abstract partial class LibraryWorkspaceViewModel
 {
-    private Task ReprojectKeepingSelectionAsync()
+    public async Task LoadAsync()
+    {
+        try
+        {
+            await LoadWorkspacePreferencesAsync();
+            await RebuildTreeAsync(selectItemId: OpenedItemId);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    private async Task LoadWorkspacePreferencesAsync()
+    {
+        try
+        {
+            var preferences = await _preferences.LoadAsync();
+            Shell.ApplyLoadedTreePaneWidthIfUnset(preferences);
+            _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
+            _preferences.RunWithoutSortSave(() => SortOrder = ReadSortOrder(preferences));
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    protected Task ReprojectKeepingSelectionAsync()
     {
         if (IsDateGrouped)
         {
@@ -86,7 +114,7 @@ public abstract partial class LibraryWorkspaceViewModel
         }
     }
 
-    private void RestoreSelectionToOpenedItem()
+    protected void RestoreSelectionToOpenedItem()
     {
         if (OpenedItemId is not Guid openId)
         {
@@ -121,6 +149,10 @@ public abstract partial class LibraryWorkspaceViewModel
         _tree.SetSnapshot(folders, items);
         OnItemsSnapshotReady(_tree.Items);
         await ApplyTreeProjectionAsync(selectItemId, selectFolderId, expandSelectedParent, revealTarget: true);
+        if (HasBuiltInCatalog)
+        {
+            RebuildBuiltInTree(revealSelected: true);
+        }
     }
 
     private async Task ApplyTreeProjectionAsync(
@@ -153,7 +185,7 @@ public abstract partial class LibraryWorkspaceViewModel
         LibraryDateBucket? selectDateBucket = null)
     {
         var now = NowProvider();
-        var projection = _tree.Project(SortOrder, SearchText, now);
+        var projection = _tree.Project(SortOrder, SearchText, now, MatchesAdditionalFilter);
         // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
         // targets; re-selecting the already opened item on reload or delete must keep the search.
         var revealItemId = expandSelectedParent ? selectItemId : null;
@@ -170,7 +202,7 @@ public abstract partial class LibraryWorkspaceViewModel
             }
 
             now = NowProvider();
-            projection = _tree.Project(SortOrder, SearchText, now);
+            projection = _tree.Project(SortOrder, SearchText, now, MatchesAdditionalFilter);
         }
 
         Guid? expandedParentId = null;
@@ -180,7 +212,8 @@ public abstract partial class LibraryWorkspaceViewModel
         {
             var reparented = _tree.ShowProjection(projection, OnFolderNodePropertyChanged, now.Offset);
             OnPropertyChanged(nameof(ShowsDateGroups));
-            HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
+            CustomItemCount = projection.VisibleItemCount;
+            NotifySectionVisibilityChanged();
 
             var target = _tree.FindSelectionTarget(selectItemId, selectFolderId, selectDateBucket);
             if (expandSelectedParent && target is LibraryItemNodeViewModel item)

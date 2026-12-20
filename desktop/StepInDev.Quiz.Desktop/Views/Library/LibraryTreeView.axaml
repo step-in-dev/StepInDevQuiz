@@ -19,9 +19,8 @@
                 DragDrop.AllowDrop="True">
             <DockPanel>
                 <ContentControl DockPanel.Dock="Top"
-                                HorizontalAlignment="Center"
-                                Margin="0,0,0,4"
-                                Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}" />
+                                Content="{Binding HeaderContent, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                IsVisible="{Binding HeaderContent, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Grid DockPanel.Dock="Top"
                       ColumnDefinitions="*,Auto"
                       ColumnSpacing="4"
@@ -64,6 +63,7 @@
                             Height="28"
                             MinWidth="28"
                             Padding="4"
+                            IsVisible="{Binding SupportsSort}"
                             ToolTip.Tip="{Binding SortButtonTooltip}">
                         <PathIcon Data="{StaticResource ArrowSortIcon}"
                                   Width="15"
@@ -119,93 +119,247 @@
                             Content="Сбросить поиск"
                             Command="{Binding ClearSearchCommand}" />
                 </StackPanel>
-                <TreeView x:Name="LibraryTree"
-                          Classes="library-tree"
-                          ItemsSource="{Binding TreeRoots}"
-                          SelectedItem="{Binding SelectedNode}"
-                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                          ContextMenu="{Binding TreeContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
-                    <TreeView.Styles>
-                        <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
-                    </TreeView.Styles>
-                    <TreeView.DataTemplates>
-                        <TreeDataTemplate DataType="vm:LibraryFolderNodeViewModel"
-                                          ItemsSource="{Binding Items}">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <PathIcon Grid.Column="0"
-                                          Data="{StaticResource FolderIcon}"
-                                          Width="16"
-                                          Height="16"
-                                          Margin="0,0,8,0"
-                                          VerticalAlignment="Center"
-                                          Foreground="#3D4F5F" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Name}"
-                                           FontWeight="SemiBold"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"
-                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
-                            </Grid>
-                        </TreeDataTemplate>
-                        <TreeDataTemplate DataType="vm:LibraryDateGroupNodeViewModel"
-                                          ItemsSource="{Binding Items}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <PathIcon Grid.Column="0"
-                                          Data="{StaticResource CalendarIcon}"
-                                          Width="15"
-                                          Height="15"
-                                          Margin="0,0,8,0"
-                                          VerticalAlignment="Center"
-                                          Foreground="#5B6B7A" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Name}"
-                                           FontWeight="SemiBold"
-                                           Foreground="#3D4F5F"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"
-                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding ItemCount}"
-                                           Classes="date-group-count"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                        </TreeDataTemplate>
-                        <DataTemplate DataType="vm:LibraryItemNodeViewModel">
-                            <Grid ColumnDefinitions="Auto,*,Auto"
-                                  Background="Transparent"
-                                  ToolTip.Tip="{Binding ToolTipText}">
-                                <Panel Grid.Column="0"
-                                       Margin="0,0,8,0"
-                                       VerticalAlignment="Center">
-                                    <PathIcon Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
-                                              IsVisible="{Binding !IsPracticeMode}"
-                                              Width="16"
-                                              Height="16"
-                                              Foreground="#3D4F5F" />
-                                    <PathIcon Data="{StaticResource BookOpenIcon}"
-                                              IsVisible="{Binding IsPracticeMode}"
-                                              Width="16"
-                                              Height="16"
-                                              Foreground="{StaticResource AppAccentBrush}" />
-                                </Panel>
-                                <TextBlock x:Name="ItemTitle"
-                                           Grid.Column="1"
-                                           Text="{Binding TreeTitle}"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                                <Border x:Name="VariantBadge"
-                                        Grid.Column="2"
-                                        Classes="variant-badge"
-                                        IsVisible="{Binding HasVariantBadge}">
-                                    <TextBlock Text="{Binding VariantBadgeText}" />
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </TreeView.DataTemplates>
-                </TreeView>
+                <ScrollViewer IsVisible="{Binding !HasNoSearchResults}"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto"
+                              IsVisible="{Binding ShowCustomSection}">
+                            <ToggleButton Classes="library-section-toggle"
+                                          HorizontalContentAlignment="Stretch"
+                                          IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
+                                <Grid ColumnDefinitions="Auto,*,Auto"
+                                      ColumnSpacing="6">
+                                    <Panel Width="10"
+                                           Height="10"
+                                           VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                  Width="10"
+                                                  Height="10"
+                                                  IsVisible="{Binding IsCustomSectionExpanded}" />
+                                        <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                                  Width="10"
+                                                  Height="10"
+                                                  IsVisible="{Binding !IsCustomSectionExpanded}" />
+                                    </Panel>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding CustomSectionTitle}"
+                                               Classes="library-section-label"
+                                               LetterSpacing="0.4"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding CustomItemCount}"
+                                               Classes="tree-group-count"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </ToggleButton>
+                            <ContentControl Grid.Column="1"
+                                            Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                            VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel IsVisible="{Binding ShowCustomSection}">
+                            <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            Margin="10,4,6,4"
+                                            IsVisible="{Binding ShowCustomEmptyState}">
+                                    <TextBlock Text="{Binding EmptyCustomText}"
+                                               FontSize="12"
+                                               Opacity="0.65"
+                                               VerticalAlignment="Center" />
+                                    <Button Classes="library-empty-action"
+                                            Content="Создать"
+                                            Command="{Binding CreateItemCommand, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}" />
+                                </StackPanel>
+                                <TreeView x:Name="LibraryTree"
+                                          Classes="library-tree"
+                                          IsVisible="{Binding HasCustomNodes}"
+                                          ItemsSource="{Binding TreeRoots}"
+                                          SelectedItem="{Binding SelectedNode}"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                          ContextMenu="{Binding TreeContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
+                                    <TreeView.Styles>
+                                        <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
+                                    </TreeView.Styles>
+                                    <TreeView.DataTemplates>
+                                        <TreeDataTemplate DataType="vm:LibraryFolderNodeViewModel"
+                                                          ItemsSource="{Binding Items}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <PathIcon Grid.Column="0"
+                                                          Data="{StaticResource FolderIcon}"
+                                                          Width="16"
+                                                          Height="16"
+                                                          Margin="0,0,8,0"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="#3D4F5F" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Name}"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"
+                                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding ItemCount}"
+                                                           Classes="tree-group-count"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </TreeDataTemplate>
+                                        <TreeDataTemplate DataType="vm:LibraryDateGroupNodeViewModel"
+                                                          ItemsSource="{Binding Items}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <PathIcon Grid.Column="0"
+                                                          Data="{StaticResource CalendarIcon}"
+                                                          Width="15"
+                                                          Height="15"
+                                                          Margin="0,0,8,0"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="#5B6B7A" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Name}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="#3D4F5F"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"
+                                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding ItemCount}"
+                                                           Classes="date-group-count"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </TreeDataTemplate>
+                                        <DataTemplate DataType="vm:LibraryItemNodeViewModel">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                                                  Background="Transparent"
+                                                  ToolTip.Tip="{Binding ToolTipText}">
+                                                <Panel Grid.Column="0"
+                                                       Margin="0,0,8,0"
+                                                       VerticalAlignment="Center">
+                                                    <PathIcon Classes="library-item-icon"
+                                                              Classes.practice="{Binding IsPracticeMode}"
+                                                              Classes.not-ready="{Binding ShowNotReadyIndicator}"
+                                                              Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                                              IsVisible="{Binding !IsPracticeMode}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                    <PathIcon Classes="library-item-icon"
+                                                              Classes.practice="True"
+                                                              Classes.not-ready="{Binding ShowNotReadyIndicator}"
+                                                              Data="{StaticResource BookOpenIcon}"
+                                                              IsVisible="{Binding IsPracticeMode}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                </Panel>
+                                                <TextBlock x:Name="ItemTitle"
+                                                           Grid.Column="1"
+                                                           Text="{Binding TreeTitle}"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" />
+                                                <Ellipse Grid.Column="2"
+                                                         Width="7"
+                                                         Height="7"
+                                                         Margin="6,0,0,0"
+                                                         VerticalAlignment="Center"
+                                                         Fill="{StaticResource AppWarningBrush}"
+                                                         IsVisible="{Binding ShowNotReadyIndicator}" />
+                                                <Border x:Name="VariantBadge"
+                                                        Grid.Column="3"
+                                                        Classes="variant-badge"
+                                                        IsVisible="{Binding HasBadge}">
+                                                    <TextBlock Text="{Binding BadgeText}" />
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </TreeView.DataTemplates>
+                                </TreeView>
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Height="1"
+                                Background="{StaticResource AppBorderSubtleBrush}"
+                                Margin="4,4"
+                                IsVisible="{Binding ShowSectionDivider}" />
+                        <StackPanel IsVisible="{Binding ShowBuiltInSection}">
+                            <ToggleButton Classes="library-section-toggle"
+                                          IsChecked="{Binding IsBuiltInSectionExpanded, Mode=TwoWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                              Width="10"
+                                              Height="10"
+                                              IsVisible="{Binding IsBuiltInSectionExpanded}" />
+                                    <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                              Width="10"
+                                              Height="10"
+                                              IsVisible="{Binding !IsBuiltInSectionExpanded}" />
+                                    <TextBlock Text="{Binding BuiltInSectionTitle}"
+                                               Classes="library-section-label"
+                                               LetterSpacing="0.4"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding BuiltInItemCount}"
+                                               Classes="tree-group-count"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <TreeView x:Name="BuiltInTree"
+                                      Classes="library-tree"
+                                      IsVisible="{Binding IsBuiltInSectionExpanded}"
+                                      ItemsSource="{Binding BuiltInRoots}"
+                                      SelectedItem="{Binding SelectedBuiltInNode, Mode=OneWay}"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                      ContextMenu="{Binding BuiltInContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
+                                <TreeView.Styles>
+                                    <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
+                                </TreeView.Styles>
+                                <TreeView.DataTemplates>
+                                    <TreeDataTemplate DataType="vm:LibraryBuiltInGroupNodeViewModel"
+                                                      ItemsSource="{Binding Items}">
+                                        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Title}"
+                                                       FontWeight="SemiBold"
+                                                       Classes="library-builtin-group-label"
+                                                       Classes.primary-group="{Binding IsPrimaryGroup}"
+                                                       TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"
+                                                       controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding LeafCount}"
+                                                       Classes="tree-group-count"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </TreeDataTemplate>
+                                    <DataTemplate DataType="vm:LibraryBuiltInItemNodeViewModel">
+                                        <Grid ColumnDefinitions="Auto,*,Auto"
+                                              Background="Transparent"
+                                              ToolTip.Tip="{Binding ToolTipText}">
+                                            <PathIcon Grid.Column="0"
+                                                      Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                                      Width="15"
+                                                      Height="15"
+                                                      Margin="0,0,8,0"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="#5B6B7A" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding DisplayTitle}"
+                                                       TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                            <Border Grid.Column="2"
+                                                    Classes="variant-badge"
+                                                    IsVisible="{Binding HasBadge}">
+                                                <TextBlock Text="{Binding BadgeText}" />
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </TreeView.DataTemplates>
+                            </TreeView>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 

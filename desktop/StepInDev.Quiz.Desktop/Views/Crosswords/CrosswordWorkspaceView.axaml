@@ -18,31 +18,32 @@
             </Grid.ColumnDefinitions>
 
             <views:LibraryTreeView ItemIcon="{StaticResource GridIcon}"
-                                   DragFormat="x-stepindev-crossword-id">
+                                   DragFormat="x-stepindev-crossword-id"
+                                   CreateItemCommand="{Binding NewCrosswordCommand}">
                 <views:LibraryTreeView.Toolbar>
                     <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Center"
-                                Spacing="4">
-                        <Button Classes="icon quiet"
+                                Spacing="2"
+                                VerticalAlignment="Center">
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Создать"
                                 Command="{Binding NewCrosswordCommand}">
                             <PathIcon Data="{StaticResource DocumentAddIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
-                        <Button Classes="icon quiet"
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Новая папка"
                                 Command="{Binding NewFolderCommand}">
                             <PathIcon Data="{StaticResource FolderAddIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
-                        <Button Classes="icon quiet"
+                        <Button Classes="library-section-action"
                                 ToolTip.Tip="Импорт"
                                 Command="{Binding ImportPackageCommand}">
                             <PathIcon Data="{StaticResource ArrowImportIcon}"
-                                      Width="16"
-                                      Height="16" />
+                                      Width="14"
+                                      Height="14" />
                         </Button>
                     </StackPanel>
                 </views:LibraryTreeView.Toolbar>

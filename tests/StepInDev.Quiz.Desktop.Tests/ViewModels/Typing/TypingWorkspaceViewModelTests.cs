@@ -50,25 +50,25 @@ public sealed class TypingWorkspaceViewModelTests
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
 
-        Assert.That(CustomTexts(workspace).All(node => node.ShowLanguageBadge), Is.True);
-        Assert.That(BuiltInTexts(workspace).All(node => !node.ShowLanguageBadge), Is.True);
+        Assert.That(CustomTexts(workspace).All(node => node.HasBadge), Is.True);
+        Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
         Assert.That(
             LanguageGroups(workspace).Select(node => (node.Title, node.LeafCount)),
             Is.EqualTo(new[] { ("Русский", 20), ("English", 20), ("Беларуская", 20) }));
 
         workspace.FilterRuCommand.Execute(null);
 
-        Assert.That(CustomTexts(workspace).All(node => !node.ShowLanguageBadge), Is.True);
-        Assert.That(BuiltInTexts(workspace).All(node => !node.ShowLanguageBadge), Is.True);
+        Assert.That(CustomTexts(workspace).All(node => !node.HasBadge), Is.True);
+        Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
         Assert.That(LanguageGroups(workspace), Is.Empty);
         Assert.That(
-            workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().Select(node => node.Title),
+            workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().Select(node => node.Title),
             Does.Contain("Разминка"));
 
         workspace.FilterAllCommand.Execute(null);
 
-        Assert.That(CustomTexts(workspace).All(node => node.ShowLanguageBadge), Is.True);
-        Assert.That(BuiltInTexts(workspace).All(node => !node.ShowLanguageBadge), Is.True);
+        Assert.That(CustomTexts(workspace).All(node => node.HasBadge), Is.True);
+        Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
         Assert.That(LanguageGroups(workspace).Any(node => node.Title == "Русский"), Is.True);
     }
 
@@ -92,8 +92,8 @@ public sealed class TypingWorkspaceViewModelTests
 
         workspace.FilterEnCommand.Execute(null);
 
-        var categories = workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().ToList();
-        Assert.That(categories.All(node => !node.IsLanguageGroup), Is.True);
+        var categories = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
+        Assert.That(categories.All(node => !node.IsPrimaryGroup), Is.True);
         Assert.That(categories.Single(node => node.Title == "Разминка").IsExpanded, Is.True);
         Assert.That(categories.Where(node => node.Title != "Разминка").All(node => !node.IsExpanded), Is.True);
     }
@@ -135,7 +135,7 @@ public sealed class TypingWorkspaceViewModelTests
         await workspace.LoadAsync();
 
         workspace.SearchText = "Дом і двор";
-        workspace.SelectedNode = workspace.FindBuiltInNode("be-warmup-01");
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForBuiltInEditor(workspace, "be-warmup-01");
 
         workspace.ClearSearchCommand.Execute(null);
@@ -143,7 +143,7 @@ public sealed class TypingWorkspaceViewModelTests
         var belarusian = LanguageGroups(workspace).Single(node => node.Title == "Беларуская");
         Assert.That(belarusian.IsExpanded, Is.True);
         Assert.That(Category(belarusian, "Разминка").IsExpanded, Is.True);
-        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindBuiltInNode("be-warmup-01")));
+        Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(workspace.FindBuiltInNode("be-warmup-01")));
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Title, Is.EqualTo("Дом і двор"));
     }
@@ -224,9 +224,9 @@ public sealed class TypingWorkspaceViewModelTests
 
         workspace.SearchText = "Школа";
 
-        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single(node => node.Name == "Школа");
+        var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(node => node.Name == "Школа");
         Assert.That(folder.IsExpanded, Is.True);
-        Assert.That(folder.Items.OfType<TypingCustomTextNodeViewModel>().Any(node => node.Id == textId), Is.True);
+        Assert.That(folder.Items.OfType<TypingTextNodeViewModel>().Any(node => node.Id == textId), Is.True);
         Assert.That(workspace.FindCustomNode(textId), Is.Not.Null);
     }
 
@@ -245,9 +245,9 @@ public sealed class TypingWorkspaceViewModelTests
         editor.Title = "Кот на окне";
         await editor.SaveQuietAsync();
 
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
-        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
-        Assert.That(workspace.IsCustomTextSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
+        Assert.That(workspace.IsSingleItemSelected, Is.True);
     }
 
     [Test]
@@ -264,8 +264,8 @@ public sealed class TypingWorkspaceViewModelTests
 
         var customChanged = false;
         var builtInChanged = false;
-        workspace.CustomNodes.CollectionChanged += (_, _) => customChanged = true;
-        workspace.BuiltInNodes.CollectionChanged += (_, _) => builtInChanged = true;
+        workspace.TreeRoots.CollectionChanged += (_, _) => customChanged = true;
+        workspace.BuiltInRoots.CollectionChanged += (_, _) => builtInChanged = true;
         var node = workspace.FindCustomNode(id)!;
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
@@ -291,7 +291,7 @@ public sealed class TypingWorkspaceViewModelTests
         await WaitForEditor(workspace, id);
 
         var builtInChanged = false;
-        workspace.BuiltInNodes.CollectionChanged += (_, _) => builtInChanged = true;
+        workspace.BuiltInRoots.CollectionChanged += (_, _) => builtInChanged = true;
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Language = TypingLanguage.En;
@@ -329,7 +329,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
         Assert.That(node.ToolTipText, Does.Contain("Изменён:"));
         Assert.That(node.ToolTipText, Does.Contain("Создан:"));
-        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         Assert.That(folder.IsExpanded, Is.True);
     }
 
@@ -346,13 +346,13 @@ public sealed class TypingWorkspaceViewModelTests
         workspace.SelectedNode = workspace.FindCustomNode(id);
         await WaitForEditor(workspace, id);
 
-        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         folder.IsExpanded = false;
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Title = "Конспект урока";
         await editor.SaveQuietAsync();
 
-        folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         Assert.That(folder.IsExpanded, Is.False);
         Assert.That(workspace.FindCustomNode(id)!.DisplayTitle, Is.EqualTo("Конспект урока"));
         Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindCustomNode(id)));
@@ -372,7 +372,7 @@ public sealed class TypingWorkspaceViewModelTests
 
         workspace.FilterEnCommand.Execute(null);
 
-        var filtered = workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().ToList();
+        var filtered = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
         Assert.That(filtered.Single(node => node.Title == "Разминка").IsExpanded, Is.True);
         Assert.That(filtered.Single(node => node.Title == "Тексты").IsExpanded, Is.False);
 
@@ -459,12 +459,12 @@ public sealed class TypingWorkspaceViewModelTests
         workspace.SelectedNode = workspace.FindCustomNode(id);
         await WaitForEditor(workspace, id);
 
-        await workspace.MoveSelectedToFolderCommand.ExecuteAsync(folderId);
+        await workspace.MoveItemByDragAsync(id, folderId);
 
         Assert.That(host.TypingTexts.Items[id].FolderId, Is.EqualTo(folderId));
         Assert.That(workspace.FindCustomNode(id)!.FolderId, Is.EqualTo(folderId));
-        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single(node => node.Id == folderId);
-        Assert.That(folder.Items.OfType<TypingCustomTextNodeViewModel>().Any(node => node.Id == id), Is.True);
+        var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(node => node.Id == folderId);
+        Assert.That(folder.Items.OfType<TypingTextNodeViewModel>().Any(node => node.Id == id), Is.True);
     }
 
     [Test]
@@ -488,7 +488,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
         Assert.That(editor.Body, Has.Length.EqualTo(TypingLimits.MaxBodyLength + 1));
         Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне."));
-        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(firstId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(firstId));
     }
 
     private static void AssertOmitsLibraryMeta(string tip)
@@ -502,20 +502,43 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(tip, Does.Not.Contain("Тексты"));
     }
 
-    private static IEnumerable<TypingCustomTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>
-        TypingWorkspaceLibrary.EnumerateAll(workspace.CustomNodes).OfType<TypingCustomTextNodeViewModel>();
 
-    private static IEnumerable<TypingBuiltInTextNodeViewModel> BuiltInTexts(TypingWorkspaceViewModel workspace) =>
-        TypingWorkspaceLibrary.EnumerateAll(workspace.BuiltInNodes).OfType<TypingBuiltInTextNodeViewModel>();
+    private static IEnumerable<ViewModelBase> EnumerateLibrary(IEnumerable<ViewModelBase> roots)
+    {
+        foreach (var node in roots)
+        {
+            yield return node;
+            if (node is LibraryBuiltInGroupNodeViewModel group)
+            {
+                foreach (var child in EnumerateLibrary(group.Items))
+                {
+                    yield return child;
+                }
+            }
+            else if (node is ILibraryGroupNode folder)
+            {
+                foreach (var child in folder.Items)
+                {
+                    yield return child;
+                }
+            }
+        }
+    }
 
-    private static IEnumerable<TypingBuiltInGroupNodeViewModel> LanguageGroups(
+    private static IEnumerable<TypingTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>
+        EnumerateLibrary(workspace.TreeRoots).OfType<TypingTextNodeViewModel>();
+
+    private static IEnumerable<TypingBuiltInItemNodeViewModel> BuiltInTexts(TypingWorkspaceViewModel workspace) =>
+        EnumerateLibrary(workspace.BuiltInRoots).OfType<TypingBuiltInItemNodeViewModel>();
+
+    private static IEnumerable<LibraryBuiltInGroupNodeViewModel> LanguageGroups(
         TypingWorkspaceViewModel workspace) =>
-        workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().Where(node => node.IsLanguageGroup);
+        workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().Where(node => node.IsPrimaryGroup);
 
-    private static TypingBuiltInGroupNodeViewModel Category(
-        TypingBuiltInGroupNodeViewModel language,
+    private static LibraryBuiltInGroupNodeViewModel Category(
+        LibraryBuiltInGroupNodeViewModel language,
         string title) =>
-        language.Items.OfType<TypingBuiltInGroupNodeViewModel>().Single(node => node.Title == title);
+        language.Items.OfType<LibraryBuiltInGroupNodeViewModel>().Single(node => node.Title == title);
 
     private static TypingTextDetails Details(
         Guid id,
@@ -561,7 +584,7 @@ public sealed class TypingWorkspaceViewModelTests
     {
         for (var attempt = 0; attempt < 50; attempt++)
         {
-            if (workspace.SelectedNode is TypingCustomTextNodeViewModel node && node.Id == id)
+            if (workspace.SelectedNode is TypingTextNodeViewModel node && node.Id == id)
             {
                 return;
             }

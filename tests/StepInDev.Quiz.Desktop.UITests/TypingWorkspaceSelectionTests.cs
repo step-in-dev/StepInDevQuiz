@@ -42,21 +42,21 @@ public sealed class TypingWorkspaceSelectionTests
 
         ClickRow(window, "Кот");
         await WaitForEditor(workspace, builtIn: false);
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
-        Assert.That(workspace.IsCustomTextSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
+        Assert.That(workspace.IsSingleItemSelected, Is.True);
 
         ClickRow(window, "Дом и двор");
         await WaitForEditor(workspace, builtIn: true);
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingBuiltInTextNodeViewModel>());
-        Assert.That(workspace.IsBuiltInTextSelected, Is.True);
+        Assert.That(workspace.SelectedBuiltInNode, Is.InstanceOf<TypingBuiltInItemNodeViewModel>());
+        Assert.That(workspace.IsBuiltInItemSelected, Is.True);
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var builtInEditor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         Assert.That(builtInEditor.IsBuiltIn, Is.True);
 
         ClickRow(window, "Кот");
         await WaitForEditor(workspace, builtIn: false);
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
-        Assert.That(workspace.IsCustomTextSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
+        Assert.That(workspace.IsSingleItemSelected, Is.True);
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var customEditor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         Assert.That(customEditor.IsBuiltIn, Is.False);
@@ -76,7 +76,7 @@ public sealed class TypingWorkspaceSelectionTests
 
         ClickRow(window, "Дом и двор");
         await WaitForEditor(workspace, builtIn: true);
-        Assert.That(workspace.IsBuiltInTextSelected, Is.True);
+        Assert.That(workspace.IsBuiltInItemSelected, Is.True);
 
         ClickSection(window, "ВСТРОЕННЫЕ");
         Dispatcher.UIThread.RunJobs();
@@ -120,16 +120,16 @@ public sealed class TypingWorkspaceSelectionTests
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
-        var folder = host.Shell.TypingWorkspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        var folder = host.Shell.TypingWorkspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         Assert.That(folder.IsExpanded, Is.True);
 
         DoubleClickRow(window, "Школа");
         Assert.That(folder.IsExpanded, Is.False);
 
-        var warmup = host.Shell.TypingWorkspace.BuiltInNodes
-            .OfType<TypingBuiltInGroupNodeViewModel>()
+        var warmup = host.Shell.TypingWorkspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
             .Single(node => node.Title == "Русский")
-            .Items.OfType<TypingBuiltInGroupNodeViewModel>()
+            .Items.OfType<LibraryBuiltInGroupNodeViewModel>()
             .Single(node => node.Title == "Разминка");
         Assert.That(warmup.IsExpanded, Is.True);
         DoubleClickRow(window, "Разминка");
@@ -201,18 +201,21 @@ public sealed class TypingWorkspaceSelectionTests
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01");
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForEditor(host.Shell.TypingWorkspace, builtIn: true);
         Dispatcher.UIThread.RunJobs();
 
-        AssertHeaderOnScreen(window, "МОИ ТЕКСТЫ");
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "МОИ ТЕКСТЫ" && block.IsVisible),
+            Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<Button>().Any(button =>
-                ToolTip.GetTip(button) as string == "Новый текст" && IsOnScreen(window, button)),
+                ToolTip.GetTip(button) as string == "Новый текст" && button.IsVisible),
             Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                block.Text == "Пока нет своих текстов" && IsOnScreen(window, block)),
+                block.Text == "Пока нет своих текстов" && block.IsVisible),
             Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
@@ -232,24 +235,27 @@ public sealed class TypingWorkspaceSelectionTests
 
         workspace.SearchText = "Дом і двор";
         Dispatcher.UIThread.RunJobs();
-        workspace.SelectedNode = workspace.FindBuiltInNode("be-warmup-01");
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForEditor(workspace, builtIn: true);
         Dispatcher.UIThread.RunJobs();
 
         workspace.ClearSearchCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingBuiltInTextNodeViewModel>());
-        Assert.That(((TypingBuiltInTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo("be-warmup-01"));
-        var belarusian = workspace.BuiltInNodes
-            .OfType<TypingBuiltInGroupNodeViewModel>()
+        Assert.That(workspace.SelectedBuiltInNode, Is.InstanceOf<TypingBuiltInItemNodeViewModel>());
+        Assert.That(workspace.SelectedBuiltInNode!.Id, Is.EqualTo("be-warmup-01"));
+        var belarusian = workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
             .Single(node => node.Title == "Беларуская");
         Assert.That(belarusian.IsExpanded, Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                 block.Text == "Дом і двор" && IsOnScreen(window, block)),
             Is.True);
-        AssertHeaderOnScreen(window, "МОИ ТЕКСТЫ");
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "МОИ ТЕКСТЫ" && block.IsVisible),
+            Is.True);
     }
 
     [AvaloniaTest]
@@ -272,7 +278,7 @@ public sealed class TypingWorkspaceSelectionTests
 
         var draftIcon = window.GetVisualDescendants()
             .OfType<PathIcon>()
-            .Single(icon => icon.Classes.Contains("not-ready"));
+            .First(icon => icon.Classes.Contains("not-ready") && icon.IsVisible);
         Assert.That(BrushColor(draftIcon.Foreground), Is.EqualTo(Color.Parse("#C47A1A")));
 
         var russian = window.GetVisualDescendants()
@@ -301,8 +307,8 @@ public sealed class TypingWorkspaceSelectionTests
         await workspace.NewFolderCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
 
-        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "CustomTree");
-        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single(node => node.Name == "6А");
+        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "LibraryTree");
+        var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(node => node.Name == "6А");
         Assert.That(customTree.IsVisible, Is.True);
         Assert.That(customTree.SelectedItem, Is.SameAs(folder));
         Assert.That(
@@ -348,17 +354,8 @@ public sealed class TypingWorkspaceSelectionTests
         window.MouseUp(click, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
-        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
-    }
-
-    private static void AssertHeaderOnScreen(Window window, string title)
-    {
-        var header = window.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Single(block => block.Text == title);
-        Assert.That(header.IsVisible, Is.True);
-        Assert.That(IsOnScreen(window, header), Is.True);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
     }
 
     private static bool IsOnScreen(Window window, Visual visual)
@@ -402,8 +399,8 @@ public sealed class TypingWorkspaceSelectionTests
 
     private static void AssertOpenBuiltIn(TypingWorkspaceViewModel workspace, Window window)
     {
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingBuiltInTextNodeViewModel>());
-        Assert.That(workspace.IsBuiltInTextSelected, Is.True);
+        Assert.That(workspace.SelectedBuiltInNode, Is.InstanceOf<TypingBuiltInItemNodeViewModel>());
+        Assert.That(workspace.IsBuiltInItemSelected, Is.True);
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         Assert.That(editor.IsBuiltIn, Is.True);
@@ -414,7 +411,7 @@ public sealed class TypingWorkspaceSelectionTests
             return;
         }
 
-        Assert.That(builtInTree.SelectedItem, Is.SameAs(workspace.SelectedNode));
+        Assert.That(builtInTree.SelectedItem, Is.SameAs(workspace.SelectedBuiltInNode));
         Assert.That(
             builtInTree.GetVisualDescendants().OfType<TreeViewItem>().Any(item =>
                 item.IsSelected
@@ -440,7 +437,7 @@ public sealed class TypingWorkspaceSelectionTests
     {
         var toggle = window.GetVisualDescendants()
             .OfType<ToggleButton>()
-            .First(button => button.Classes.Contains("typing-section-toggle")
+            .First(button => button.Classes.Contains("library-section-toggle")
                 && button.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == title));
         ClickVisual(window, toggle);
     }

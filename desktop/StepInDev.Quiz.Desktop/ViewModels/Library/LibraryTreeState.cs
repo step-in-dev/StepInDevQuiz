@@ -54,7 +54,8 @@ public sealed class LibraryTreeState
     public LibraryTreeProjectionResult Project(
         LibrarySortOrder sortOrder,
         string searchText,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null,
+        Func<LibraryItemNodeViewModel, bool>? itemFilter = null)
     {
         var willBeDateGrouped = LibraryTreeProjection.IsDateGroupedOrder(sortOrder);
         var sortChanged = _projectedSortOrder is { } previous && previous != sortOrder;
@@ -93,7 +94,8 @@ public sealed class LibraryTreeState
             previousExpanded,
             _collapsedDateBuckets,
             previousDateExpanded,
-            now));
+            now,
+            itemFilter));
         _projectedSortOrder = sortOrder;
         return projection;
     }

@@ -20,7 +20,8 @@ public static class LibraryItemFormatting
         DateTimeOffset updatedAt,
         DateTimeOffset? lastAttemptAt,
         string? folderName = null,
-        TimeSpan? displayOffset = null)
+        TimeSpan? displayOffset = null,
+        bool isReady = true)
     {
         var text = new StringBuilder(displayTitle);
         AppendFolder(text, folderName);
@@ -29,6 +30,24 @@ public static class LibraryItemFormatting
             text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt, displayOffset));
         }
 
+        AppendNotReady(text, isReady);
+        AppendDates(text, createdAt, updatedAt, displayOffset);
+        return text.ToString();
+    }
+
+    public static string FormatTypingToolTip(
+        string displayTitle,
+        string stats,
+        bool isReady,
+        DateTimeOffset? createdAt,
+        DateTimeOffset updatedAt,
+        string? folderName = null,
+        TimeSpan? displayOffset = null)
+    {
+        var text = new StringBuilder(displayTitle);
+        AppendFolder(text, folderName);
+        text.Append('\n').Append(stats);
+        AppendNotReady(text, isReady);
         AppendDates(text, createdAt, updatedAt, displayOffset);
         return text.ToString();
     }
@@ -51,6 +70,14 @@ public static class LibraryItemFormatting
         if (!string.IsNullOrWhiteSpace(folderName))
         {
             text.Append('\n').Append("Папка: ").Append(folderName);
+        }
+    }
+
+    private static void AppendNotReady(StringBuilder text, bool isReady)
+    {
+        if (!isReady)
+        {
+            text.Append('\n').Append("Не готов к прохождению");
         }
     }
 

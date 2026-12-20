@@ -55,7 +55,8 @@ internal sealed class FakeQuizRepository : IQuizRepository
                 quiz.FolderId,
                 quiz.CreatedAt,
                 quiz.Code,
-                quiz.Mode))
+                quiz.Mode,
+                IsReady: quiz.IsReady()))
             .ToList();
         return Task.FromResult(entries);
     }

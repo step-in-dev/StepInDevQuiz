@@ -1,0 +1,166 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Desktop.UITests;
+
+[TestFixture]
+public sealed class TypingWorkspaceLibraryTreeTests
+{
+    [AvaloniaTest]
+    public async Task CustomAndBuiltInContextMenus_OmitRemovedActions()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(Details("Кот"));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var workspace = host.Shell.TypingWorkspace;
+
+        ClickRow(window, "Кот");
+        await WaitForEditor(workspace, builtIn: false);
+        var customHeaders = MenuHeaders(treeView.LibraryTreeControl.ContextMenu);
+        Assert.That(customHeaders, Does.Contain("Экспорт в .txt…"));
+        Assert.That(customHeaders, Does.Contain("Удалить…"));
+        Assert.That(customHeaders, Does.Not.Contain("Дублировать"));
+        Assert.That(customHeaders, Does.Not.Contain("Переместить в корень"));
+        Assert.That(customHeaders, Does.Not.Contain("Переместить в папку"));
+
+        ClickRow(window, "Дом и двор");
+        await WaitForEditor(workspace, builtIn: true);
+        var builtInHeaders = MenuHeaders(treeView.BuiltInTreeControl.ContextMenu);
+        Assert.That(builtInHeaders, Is.EqualTo(["Дублировать в мои тексты"]));
+        Assert.That(builtInHeaders, Does.Not.Contain("Копировать код"));
+    }
+
+    [AvaloniaTest]
+    public async Task Drag_MovesCustomTextIntoFolder_AndRejectsBuiltInTree()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var textId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details("Кот", textId));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var workspace = host.Shell.TypingWorkspace;
+        var item = workspace.FindCustomNode(textId)!;
+
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        var transfer = Transfer(treeView, textId);
+        var builtInPoint = CenterOnWindow(window, FindRow(window, "Дом и двор"));
+        window.DragDrop(builtInPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
+        window.DragDrop(builtInPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить во встроенные"));
+        window.DragDrop(builtInPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.TypingTexts.Items[textId].FolderId, Is.Null);
+
+        treeView.BeginActiveDrag(item);
+        var folderPoint = CenterOnWindow(window, FindRow(window, "Школа"));
+        window.DragDrop(folderPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
+        window.DragDrop(folderPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в «Школа»"));
+        window.DragDrop(folderPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        await WaitForFolder(host, textId, folderId);
+        Assert.That(workspace.FindFolderNode(folderId)!.ItemCount, Is.EqualTo(1));
+    }
+
+    private static DataTransfer Transfer(LibraryTreeView treeView, Guid id)
+    {
+        var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.Create(treeView.ItemIdFormat, id.ToString("N")));
+        return transfer;
+    }
+
+    private static string? DragSubtitle(LibraryTreeView treeView) =>
+        treeView.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .FirstOrDefault(block => block.Name == "SubtitleBlock")
+            ?.Text;
+
+    private static List<string> MenuHeaders(ContextMenu? menu) =>
+        menu?.Items.OfType<MenuItem>().Select(item => item.Header?.ToString() ?? string.Empty).ToList()
+        ?? [];
+
+    private static TypingTextDetails Details(string title, Guid? id = null) =>
+        new(id ?? Guid.NewGuid(), title, TypingLanguage.Ru, "Кот сидит на окне.", "AAAAAA", null,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+    private static void ClickRow(Window window, string title)
+    {
+        var click = CenterOnWindow(window, FindRow(window, title));
+        window.MouseMove(click);
+        window.MouseDown(click, MouseButton.Left);
+        window.MouseUp(click, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static Border FindRow(Window window, string title)
+    {
+        var item = window.GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .First(node => node.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == title)
+                && node.GetVisualDescendants().OfType<TreeViewItem>()
+                    .All(child => !child.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == title)));
+        return item.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LayoutRoot");
+    }
+
+    private static Point CenterOnWindow(Window window, Visual visual)
+    {
+        var center = new Point(Math.Max(visual.Bounds.Width / 2, 8), Math.Max(visual.Bounds.Height / 2, 8));
+        return visual.TranslatePoint(center, window)
+            ?? throw new AssertionException("Строка списка должна быть на окне.");
+    }
+
+    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, bool builtIn)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.IsBuiltIn == builtIn)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Редактор текста не открылся.");
+    }
+
+    private static async Task WaitForFolder(EditorTestHost host, Guid textId, Guid folderId)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (host.TypingTexts.Items[textId].FolderId == folderId)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Текст не переместился в папку.");
+    }
+}

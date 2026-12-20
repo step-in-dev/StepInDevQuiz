@@ -25,6 +25,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override string ItemKindPlural => "тесты";
 
+    public override string CustomSectionTitle => "МОИ ТЕСТЫ";
+
+    public override string EmptyCustomText => "Пока нет своих тестов";
+
     protected override Guid? OpenedItemId => SelectedEditor?.Id;
 
     public QuizEditHistory GetOrCreateEditHistory(QuizContent content)
@@ -257,7 +261,8 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code))
+        if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code)
+            or nameof(QuizEditorViewModel.IsReady))
         {
             SyncSelectedNodeMetadata();
         }
@@ -276,6 +281,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         if (SelectedEditor is { } editor && FindItemNode(editor.Id) is QuizNodeViewModel node)
         {
             node.UpdateFromEditor(editor.Mode, editor.Code);
+            node.UpdateReadiness(editor.IsReady);
         }
     }
 
@@ -302,6 +308,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             await EnsureCurrentSavedAsync();
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<IQuizService>().UseAsync(service => service.Create(folderId));
+            IsCustomSectionExpanded = true;
             ShowQuestionsTab();
             await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
             await OpenQuizAsync(id);
@@ -318,6 +325,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
+            IsCustomSectionExpanded = true;
             await Shell.ShowGenerateQuizAsync();
         }
         catch (Exception ex)

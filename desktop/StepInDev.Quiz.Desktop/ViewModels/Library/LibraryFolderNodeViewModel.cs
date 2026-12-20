@@ -9,6 +9,7 @@ public partial class LibraryFolderNodeViewModel : ViewModelBase, ILibraryGroupNo
     {
         Id = id;
         Name = name;
+        Items.CollectionChanged += (_, _) => ItemCount = Items.Count;
     }
 
     public Guid Id { get; }
@@ -18,6 +19,9 @@ public partial class LibraryFolderNodeViewModel : ViewModelBase, ILibraryGroupNo
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int ItemCount { get; set; }
 
     public ObservableCollection<LibraryItemNodeViewModel> Items { get; } = [];
 }

@@ -193,7 +193,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task DuplicateToMyTextsAsync() => _workspace.DuplicateSelectedAsync();
+    private Task DuplicateToMyTextsAsync() => _workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
 
     [RelayCommand]
     private Task CopyCodeAsync() =>

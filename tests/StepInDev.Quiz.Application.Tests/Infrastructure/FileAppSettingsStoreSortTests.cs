@@ -64,6 +64,40 @@ public sealed class FileAppSettingsStoreSortTests
         Assert.That(loaded.QuizSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
     }
 
+    [Test]
+    public async Task Update_RoundTripsTypingSortAndCollapsedFolders()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.File("settings.json");
+        var store = new FileAppSettingsStore(path);
+        var folderId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+        await store.Update((UiPreferences current) => current with
+        {
+            TypingSortOrder = LibrarySortOrder.UpdatedNewest,
+            TypingCollapsedFolderIds = [folderId]
+        });
+        var loaded = await LoadUi(path);
+
+        Assert.That(loaded.TypingSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+        Assert.That(loaded.TypingCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        var ui = document.RootElement.GetProperty("ui");
+        Assert.That(ui.GetProperty("typingSortOrder").GetString(), Is.EqualTo("UpdatedNewest"));
+    }
+
+    [Test]
+    public async Task Load_TypingLastAttemptSort_NormalizesToTitle()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.File("settings.json");
+        await File.WriteAllTextAsync(path, """{ "ui": { "typingSortOrder": "LastAttemptNewest" } }""");
+
+        var loaded = await LoadUi(path);
+
+        Assert.That(loaded.TypingSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+    }
+
     private static Task<UiPreferences> LoadUi(string path) =>
         ((IUiPreferencesStore)new FileAppSettingsStore(path)).Load();
 }

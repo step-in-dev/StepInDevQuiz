@@ -27,6 +27,12 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
 
     public virtual bool IsPracticeMode => false;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNotReadyIndicator))]
+    public partial bool IsReady { get; set; } = true;
+
+    public bool ShowNotReadyIndicator => !IsReady;
+
     /// <summary>Full title, used by dialogs, exports, search, and sorting.</summary>
     [ObservableProperty]
     public partial string DisplayTitle { get; set; }
@@ -39,10 +45,14 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
     public partial string ToolTipText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVariantBadge))]
+    [NotifyPropertyChangedFor(nameof(HasVariantBadge), nameof(BadgeText), nameof(HasBadge))]
     public partial string VariantBadgeText { get; set; } = string.Empty;
 
     public bool HasVariantBadge => !string.IsNullOrEmpty(VariantBadgeText);
+
+    public virtual string BadgeText => VariantBadgeText;
+
+    public virtual bool HasBadge => HasVariantBadge;
 
     /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
     public bool IsExpanded { get; set; }
@@ -71,6 +81,8 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
         _hasToolTipDisplayOffset = true;
         RefreshToolTip();
     }
+
+    public void UpdateFolderId(Guid? folderId) => FolderId = folderId;
 
     public void UpdateTitle(string title)
     {

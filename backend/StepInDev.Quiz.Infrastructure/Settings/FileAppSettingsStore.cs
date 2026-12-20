@@ -251,7 +251,9 @@ public sealed partial class FileAppSettingsStore :
             stored.QuizCollapsedFolderIds,
             stored.CrosswordCollapsedFolderIds,
             ParseSortOrder(stored.QuizSortOrder),
-            ParseSortOrder(stored.CrosswordSortOrder)).Normalized();
+            ParseSortOrder(stored.CrosswordSortOrder),
+            stored.TypingCollapsedFolderIds,
+            ParseSortOrder(stored.TypingSortOrder)).Normalized();
     }
 
     private static LibrarySortOrder ParseSortOrder(string? value) =>
@@ -276,7 +278,9 @@ public sealed partial class FileAppSettingsStore :
             QuizCollapsedFolderIds = ToStoredFolderIds(preferences.QuizCollapsedFolderIds),
             CrosswordCollapsedFolderIds = ToStoredFolderIds(preferences.CrosswordCollapsedFolderIds),
             QuizSortOrder = preferences.QuizSortOrder.ToString(),
-            CrosswordSortOrder = preferences.CrosswordSortOrder.ToString()
+            CrosswordSortOrder = preferences.CrosswordSortOrder.ToString(),
+            TypingCollapsedFolderIds = ToStoredFolderIds(preferences.TypingCollapsedFolderIds),
+            TypingSortOrder = preferences.TypingSortOrder.ToString()
         };
         WriteDocument(document);
     }
@@ -418,6 +422,10 @@ public sealed partial class FileAppSettingsStore :
         public string? QuizSortOrder { get; set; }
 
         public string? CrosswordSortOrder { get; set; }
+
+        public List<Guid>? TypingCollapsedFolderIds { get; set; }
+
+        public string? TypingSortOrder { get; set; }
     }
 
     internal sealed class StoredNewQuizDefaults

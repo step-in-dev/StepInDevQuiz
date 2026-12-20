@@ -273,4 +273,43 @@ public sealed class UiPreferencesTests
             quizSorted.GetHashCode(),
             Is.EqualTo((baseline with { QuizSortOrder = LibrarySortOrder.UpdatedNewest }).GetHashCode()));
     }
+
+    [Test]
+    public void Empty_UsesTypingDefaults()
+    {
+        Assert.That(UiPreferences.Empty.TypingCollapsedFolderIds, Is.Empty);
+        Assert.That(UiPreferences.Empty.TypingSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+    }
+
+    [Test]
+    public void Normalized_TypingSortOrder_RejectsLastAttemptAndUnknown()
+    {
+        Assert.That(
+            new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingSortOrder: LibrarySortOrder.LastAttemptNewest)
+                .Normalized().TypingSortOrder,
+            Is.EqualTo(LibrarySortOrder.Title));
+        Assert.That(
+            new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingSortOrder: LibrarySortOrder.UpdatedNewest)
+                .Normalized().TypingSortOrder,
+            Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+        Assert.That(
+            new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingSortOrder: (LibrarySortOrder)42)
+                .Normalized().TypingSortOrder,
+            Is.EqualTo(LibrarySortOrder.Title));
+    }
+
+    [Test]
+    public void Normalized_TypingCollapsedFolderIds_DropEmptyAndDuplicates()
+    {
+        var first = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            TypingCollapsedFolderIds: [Guid.Empty, first, first]).Normalized();
+
+        Assert.That(normalized.TypingCollapsedFolderIds, Is.EqualTo(new[] { first }));
+        Assert.That(
+            new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingCollapsedFolderIds: [first])
+                .Normalized(),
+            Is.Not.EqualTo(UiPreferences.Empty));
+    }
 }

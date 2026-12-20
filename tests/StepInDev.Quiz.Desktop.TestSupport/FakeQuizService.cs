@@ -108,7 +108,8 @@ public sealed class FakeQuizService : IQuizService
                 content.CreatedAt,
                 content.Code,
                 content.Mode,
-                _lastAttemptAt.GetValueOrDefault(content.Id)))
+                _lastAttemptAt.GetValueOrDefault(content.Id),
+                QuizContentReadiness.Evaluate(content).Count == 0))
             .ToList();
         return Task.FromResult(list);
     }

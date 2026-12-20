@@ -1,0 +1,186 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public abstract partial class LibraryWorkspaceViewModel
+{
+    private readonly LibraryBuiltInState _builtIn = new();
+
+    [ObservableProperty]
+    public partial bool IsCustomSectionExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsBuiltInSectionExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int CustomItemCount { get; private set; }
+
+    [ObservableProperty]
+    public partial int BuiltInItemCount { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBuiltInItemSelected))]
+    public partial LibraryBuiltInItemNodeViewModel? SelectedBuiltInNode { get; set; }
+
+    public ObservableCollection<ViewModelBase> BuiltInRoots => _builtIn.Roots;
+
+    public abstract string CustomSectionTitle { get; }
+
+    public abstract string EmptyCustomText { get; }
+
+    public virtual string BuiltInSectionTitle => "ВСТРОЕННЫЕ";
+
+    public virtual bool HasBuiltInCatalog => false;
+
+    public virtual bool SupportsSort => true;
+
+    public bool HasCustomNodes => TreeRoots.Count > 0;
+
+    public bool HasBuiltInNodes => BuiltInRoots.Count > 0;
+
+    public bool HasNoSearchResults => HasSearchText && !HasCustomNodes && !HasBuiltInNodes;
+
+    public bool ShowCustomEmptyState => !HasSearchText && !HasCustomNodes;
+
+    public bool ShowCustomSection => !HasNoSearchResults && (!HasSearchText || HasCustomNodes);
+
+    public bool ShowBuiltInSection => HasBuiltInCatalog && !HasNoSearchResults && (!HasSearchText || HasBuiltInNodes);
+
+    public bool ShowSectionDivider => ShowCustomSection && ShowBuiltInSection;
+
+    public bool IsBuiltInItemSelected => SelectedBuiltInNode is not null;
+
+    protected virtual string? OpenedBuiltInId => null;
+
+    protected virtual bool MatchesAdditionalFilter(LibraryItemNodeViewModel item) => true;
+
+    protected virtual (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
+        IReadOnlyDictionary<string, bool> groupExpanded,
+        bool isSearching,
+        string searchText) => ([], 0);
+
+    protected virtual Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item) => Task.CompletedTask;
+
+    public LibraryBuiltInItemNodeViewModel? FindBuiltInNode(string id) => _builtIn.FindItem(id);
+
+    public void RevealBuiltInNode(LibraryBuiltInItemNodeViewModel? node)
+    {
+        if (node is null)
+        {
+            return;
+        }
+
+        _builtIn.ExpandAncestorsOf(node);
+        IsBuiltInSectionExpanded = true;
+    }
+
+    public async Task SelectBuiltInNodeAsync(LibraryBuiltInItemNodeViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (OpenedBuiltInId == item.Id && ReferenceEquals(SelectedBuiltInNode, item))
+        {
+            return;
+        }
+
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            SuppressSelectionHandler = true;
+            try
+            {
+                SelectedNode = null;
+                SetSelectedNodes([]);
+            }
+            finally
+            {
+                SuppressSelectionHandler = false;
+            }
+
+            SelectedBuiltInNode = item;
+            RevealBuiltInNode(item);
+            await OpenBuiltInItemAsync(item);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+            RestoreBuiltInOrCustomSelection();
+        }
+    }
+
+    public void ClearBuiltInSelection()
+    {
+        if (SelectedBuiltInNode is null)
+        {
+            return;
+        }
+
+        SelectedBuiltInNode = null;
+    }
+
+    public void ClearAllTreeSelection()
+    {
+        SuppressSelectionHandler = true;
+        try
+        {
+            SelectedNode = null;
+            SetSelectedNodes([]);
+            SelectedBuiltInNode = null;
+        }
+        finally
+        {
+            SuppressSelectionHandler = false;
+        }
+    }
+
+    protected void RebuildBuiltInTree(bool revealSelected)
+    {
+        if (!HasBuiltInCatalog)
+        {
+            return;
+        }
+
+        var selected = _builtIn.Rebuild(
+            (expanded, isSearching) => BuildBuiltInProjection(expanded, isSearching, SearchText),
+            SearchText,
+            OpenedBuiltInId ?? SelectedBuiltInNode?.Id);
+        BuiltInItemCount = _builtIn.ItemCount;
+        if (selected is not null)
+        {
+            SelectedBuiltInNode = selected;
+            if (revealSelected)
+            {
+                RevealBuiltInNode(selected);
+            }
+        }
+        else if (OpenedBuiltInId is not null)
+        {
+            SelectedBuiltInNode = null;
+        }
+
+        NotifySectionVisibilityChanged();
+    }
+
+    protected void NotifySectionVisibilityChanged()
+    {
+        OnPropertyChanged(nameof(HasCustomNodes));
+        OnPropertyChanged(nameof(HasBuiltInNodes));
+        OnPropertyChanged(nameof(HasNoSearchResults));
+        OnPropertyChanged(nameof(ShowCustomEmptyState));
+        OnPropertyChanged(nameof(ShowCustomSection));
+        OnPropertyChanged(nameof(ShowBuiltInSection));
+        OnPropertyChanged(nameof(ShowSectionDivider));
+    }
+
+    private void RestoreBuiltInOrCustomSelection()
+    {
+        if (OpenedBuiltInId is string builtInId && FindBuiltInNode(builtInId) is { } builtIn)
+        {
+            SelectedBuiltInNode = builtIn;
+            RevealBuiltInNode(builtIn);
+            return;
+        }
+
+        RestoreSelectionToOpenedItem();
+    }
+}

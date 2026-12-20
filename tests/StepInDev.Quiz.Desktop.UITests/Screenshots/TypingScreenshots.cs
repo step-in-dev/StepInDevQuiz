@@ -132,7 +132,7 @@ public sealed class TypingScreenshots
     {
         using var host = new EditorTestHost();
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01");
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -141,12 +141,12 @@ public sealed class TypingScreenshots
 
         var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
         Assert.That(editor.IsBuiltIn, Is.True);
-        var belarusian = host.Shell.TypingWorkspace.BuiltInNodes
-            .OfType<TypingBuiltInGroupNodeViewModel>()
+        var belarusian = host.Shell.TypingWorkspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
             .Single(node => node.Title == "Беларуская");
         Assert.That(belarusian.IsExpanded, Is.True);
         Assert.That(
-            belarusian.Items.OfType<TypingBuiltInGroupNodeViewModel>()
+            belarusian.Items.OfType<LibraryBuiltInGroupNodeViewModel>()
                 .Single(node => node.Title == "Разминка")
                 .IsExpanded,
             Is.True);
@@ -218,9 +218,9 @@ public sealed class TypingScreenshots
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         Dispatcher.UIThread.RunJobs();
 
-        var school = host.Shell.TypingWorkspace.CustomNodes.OfType<TypingFolderNodeViewModel>()
+        var school = host.Shell.TypingWorkspace.TreeRoots.OfType<LibraryFolderNodeViewModel>()
             .Single(node => node.Name == "Школа");
-        var classroom = host.Shell.TypingWorkspace.CustomNodes.OfType<TypingFolderNodeViewModel>()
+        var classroom = host.Shell.TypingWorkspace.TreeRoots.OfType<LibraryFolderNodeViewModel>()
             .Single(node => node.Name == "6А");
         Assert.That(school.ItemCount, Is.EqualTo(0));
         Assert.That(classroom.ItemCount, Is.EqualTo(0));
@@ -236,7 +236,7 @@ public sealed class TypingScreenshots
         using var host = new EditorTestHost();
         await host.Shell.TypingWorkspace.LoadAsync();
         host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01");
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01")!);
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -247,13 +247,13 @@ public sealed class TypingScreenshots
         Assert.That(editor.IsBuiltIn, Is.True);
         Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
         Assert.That(
-            TypingWorkspaceLibrary.EnumerateAll(host.Shell.TypingWorkspace.BuiltInNodes)
-                .OfType<TypingBuiltInTextNodeViewModel>()
-                .All(node => !node.ShowLanguageBadge),
+            EnumerateLibrary(host.Shell.TypingWorkspace.BuiltInRoots)
+                .OfType<TypingBuiltInItemNodeViewModel>()
+                .All(node => !node.HasBadge),
             Is.True);
         Assert.That(
-            host.Shell.TypingWorkspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>()
-                .Any(node => node.IsLanguageGroup),
+            host.Shell.TypingWorkspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>()
+                .Any(node => node.IsPrimaryGroup),
             Is.False);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
     }
@@ -298,7 +298,7 @@ public sealed class TypingScreenshots
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
         var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
-        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "CustomTree");
+        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "LibraryTree");
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
         Assert.That(host.Shell.TypingWorkspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
@@ -375,6 +375,29 @@ public sealed class TypingScreenshots
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
         Assert.That(host.Shell.SaveStatusText, Is.Empty);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-after-over-limit-delete"));
+    }
+
+
+    private static IEnumerable<ViewModelBase> EnumerateLibrary(IEnumerable<ViewModelBase> roots)
+    {
+        foreach (var node in roots)
+        {
+            yield return node;
+            if (node is LibraryBuiltInGroupNodeViewModel group)
+            {
+                foreach (var child in EnumerateLibrary(group.Items))
+                {
+                    yield return child;
+                }
+            }
+            else if (node is ILibraryGroupNode folder)
+            {
+                foreach (var child in folder.Items)
+                {
+                    yield return child;
+                }
+            }
+        }
     }
 
     private static int TopLevelCount(TreeView tree) =>
