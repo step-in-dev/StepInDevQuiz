@@ -274,10 +274,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 return;
             }
 
-            if (OpenedItemId is not null || OpenedBuiltInId is not null)
-            {
-                await EnsureCurrentSavedAsync();
-            }
+            await EnsureCurrentSavedAsync();
         }
         catch (Exception ex)
         {
@@ -288,11 +285,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     private async Task FlushOpenedItemOnFolderSelectAsync()
     {
-        if (OpenedItemId is null && OpenedBuiltInId is null)
-        {
-            return;
-        }
-
         try
         {
             await EnsureCurrentSavedAsync();
@@ -479,7 +471,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     protected Guid? ResolveTargetFolderId() =>
         LibrarySelection.ResolveTargetFolderId(EffectiveSelectedNodes, _tree);
 
-    protected LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => _tree.FindFolder(folderId);
+    public LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => _tree.FindFolder(folderId);
 
     protected LibraryItemNodeViewModel? FindItemNode(Guid itemId) => _tree.FindItem(itemId);
 

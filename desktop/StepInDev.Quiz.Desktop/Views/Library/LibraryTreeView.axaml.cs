@@ -70,26 +70,6 @@ public partial class LibraryTreeView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal TreeView LibraryTreeControl => LibraryTree;
-
-    internal Border RootDropZoneControl => RootDropZone;
-
-    internal Panel DragOverlayHostControl => DragOverlayHost;
-
-    internal Controls.DragTooltipOverlay DragTooltipOverlayControl => DragTooltipOverlay;
-
-    internal TreeView BuiltInTreeControl => BuiltInTree;
-
-    internal Border SectionDividerControl => SectionDivider;
-
-    internal StackPanel BuiltInSectionControl => BuiltInSection;
-
-    internal Control HeaderChromeControl => HeaderChrome;
-
-    internal Control SearchChromeControl => SearchChrome;
-
-    internal Control CustomSectionHeaderControl => CustomSectionHeader;
-
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
     internal DataFormat<string> ItemIdFormat

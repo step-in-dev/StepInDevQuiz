@@ -91,6 +91,45 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
+    public async Task FolderClick_FlushesCatalogSettings()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
+        var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
+        catalog.EnableEn = false;
+        await WaitUntilAsync(() => host.TypingCatalog.UpdateCallCount > 0);
+        var saved = host.TypingCatalog.UpdateCallCount;
+
+        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        await WaitUntilAsync(() => host.TypingCatalog.UpdateCallCount > saved);
+
+        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
+        Assert.That(host.TypingCatalog.Settings.EnableEn, Is.False);
+    }
+
+    [Test]
+    public async Task DuplicateBuiltIn_WhileFilteredToOtherLanguage_ShowsTheCopy()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
+        workspace.FilterRuCommand.Execute(null);
+
+        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
+
+        var copy = host.TypingTexts.Items.Values.Single();
+        Assert.That(copy.Language, Is.EqualTo(TypingLanguage.Be));
+        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Be));
+        Assert.That(workspace.FindCustomNode(copy.Id), Is.Not.Null);
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(copy.Id));
+    }
+
+    [Test]
     public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();

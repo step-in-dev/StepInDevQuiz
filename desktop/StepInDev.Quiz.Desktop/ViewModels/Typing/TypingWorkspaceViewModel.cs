@@ -58,8 +58,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     public TypingTextNodeViewModel? FindCustomNode(Guid id) =>
         FindVisibleItemNode(id) as TypingTextNodeViewModel;
 
-    public new LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => base.FindFolderNode(folderId);
-
     public override async Task EnsureCurrentSavedAsync()
     {
         if (_editor is not null)
@@ -115,8 +113,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         {
             DetachEditor();
             IsCatalogSelected = false;
-            var text = new BuiltInTypingText(builtIn.Id, builtIn.Code, builtIn.Title, builtIn.Language, builtIn.Category, builtIn.Body);
-            _editor = new TypingTextEditorViewModel(Shell, this, text);
+            _editor = new TypingTextEditorViewModel(Shell, this, builtIn.Text);
             SelectedRightPane = _editor;
         }
 
@@ -183,14 +180,15 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     internal void MarkTextSaved(Guid textId)
     {
         Shell.MarkSaved();
-        if (_editor is null || FindItemNode(textId) is not TypingTextNodeViewModel node)
+        if (_editor is not { IsCustom: true } editor || editor.Id != textId
+            || FindItemNode(textId) is not TypingTextNodeViewModel node)
         {
             return;
         }
 
-        ApplyEditorToNode(node, _editor);
+        ApplyEditorToNode(node, editor);
         MarkItemUpdated(node);
-        if (HasSearchText || SelectedLanguageFilter is not null)
+        if (ShouldReprojectAfterSave(node))
         {
             _ = ReprojectKeepingSelectionAsync();
         }
@@ -210,7 +208,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         ApplyEditorToNode(node, editor);
         if (titleChanged && SortOrder == LibrarySortOrder.Title)
         {
-            UpdateItemTitleAndReorder(node.Id, editor.Title);
+            ReorderItemNode(node);
         }
 
         if ((HasSearchText && titleChanged)
@@ -326,27 +324,12 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             await EnsureCurrentSavedAsync();
             var details = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.GetById(selected.Id));
-            await ExportTextAsync(details.Title, details.Body);
+            await TypingTxtExport.SaveAsync(details.Title, details.Body, _editor?.PickSaveTxtPathAsync, NotifySuccess);
         }
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
         }
-    }
-
-    private async Task ExportTextAsync(string title, string body)
-    {
-        var suggested = SanitizeFileName(TypingText.DisplayTitle(title), "текст") + ".txt";
-        var path = _editor?.PickSaveTxtPathAsync is { } pick
-            ? await pick(suggested)
-            : await ShellDialogs.PickSaveTxtPathAsync(suggested);
-        if (path is null)
-        {
-            return;
-        }
-
-        await File.WriteAllTextAsync(path, body ?? string.Empty);
-        NotifySuccess("Текст сохранён");
     }
 
     [RelayCommand]
@@ -361,6 +344,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
+            RevealDuplicatedLanguage();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.DuplicateBuiltIn(builtInId, folderId: null));
             await OpenCreatedCustomAsync(id);
@@ -376,6 +360,25 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private string? EditorBuiltInId() =>
         _editor is { IsBuiltIn: true, BuiltInId: { } editorId } ? editorId : null;
+
+    private void RevealDuplicatedLanguage()
+    {
+        TypingLanguage? language = _editor is { IsBuiltIn: true } editor
+            ? editor.Language
+            : (SelectedBuiltInNode as TypingBuiltInItemNodeViewModel)?.Language;
+        if (language is { } copy && SelectedLanguageFilter is { } filter && filter != copy)
+        {
+            SelectedLanguageFilter = copy;
+        }
+    }
+
+    private bool ShouldReprojectAfterSave(TypingTextNodeViewModel node) =>
+        !IsDateGrouped && NeedsFilterReproject(node);
+
+    private bool NeedsFilterReproject(TypingTextNodeViewModel node) =>
+        HasSearchText
+        || FindVisibleItemNode(node.Id) is null
+        || (SelectedLanguageFilter is { } filter && node.Language != filter);
 
     private void SetFilter(TypingLanguage? language) => SelectedLanguageFilter = language;
 

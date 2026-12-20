@@ -77,22 +77,16 @@ public sealed class TypingBuiltInItemNodeViewModel : LibraryBuiltInItemNodeViewM
         : base(text.Id, text.Title, text.Code, FormatToolTip(text))
     {
         ArgumentNullException.ThrowIfNull(text);
-        Title = text.Title;
-        Language = text.Language;
-        Category = text.Category;
-        Code = text.Code;
-        Body = text.Body;
+        Text = text;
     }
 
-    public string Title { get; }
+    public BuiltInTypingText Text { get; }
 
-    public TypingLanguage Language { get; }
+    public string Title => Text.Title;
 
-    public TypingCategory Category { get; }
+    public TypingLanguage Language => Text.Language;
 
-    public string Code { get; }
-
-    public string Body { get; }
+    public string Body => Text.Body;
 
     private static string FormatToolTip(BuiltInTypingText text)
     {
@@ -118,13 +112,6 @@ internal static class TypingUiCopy
         TypingLanguage.En => "English",
         TypingLanguage.Be => "Беларуская",
         _ => "Русский"
-    };
-
-    public static string LanguageLabel(TypingLanguage language) => language switch
-    {
-        TypingLanguage.En => "English (EN)",
-        TypingLanguage.Be => "Беларуская (BE)",
-        _ => "Русский (RU)"
     };
 
     public static string CategoryLabel(TypingCategory category) => category switch

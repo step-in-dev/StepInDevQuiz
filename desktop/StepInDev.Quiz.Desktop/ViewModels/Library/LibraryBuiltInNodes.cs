@@ -54,8 +54,6 @@ public class LibraryBuiltInItemNodeViewModel : ViewModelBase, IExpandableTreeNod
 
     public bool IsExpanded { get; set; }
 
-    public virtual bool IsPracticeMode => false;
-
     public virtual string BadgeText => string.Empty;
 
     public bool HasBadge => !string.IsNullOrEmpty(BadgeText);

@@ -125,9 +125,10 @@
                 <ScrollViewer IsVisible="{Binding !HasNoSearchResults}"
                               HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="4">
+                        <StackPanel x:Name="CustomSection"
+                                    IsVisible="{Binding ShowCustomSection}">
                         <Grid x:Name="CustomSectionHeader"
-                              ColumnDefinitions="*,Auto"
-                              IsVisible="{Binding ShowCustomSection}">
+                              ColumnDefinitions="*,Auto">
                             <ToggleButton Classes="library-section-toggle"
                                           IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
                                 <Grid ColumnDefinitions="Auto,*,Auto"
@@ -160,7 +161,6 @@
                                             Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
                                             VerticalAlignment="Center" />
                         </Grid>
-                        <StackPanel IsVisible="{Binding ShowCustomSection}">
                             <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
                                 <StackPanel Orientation="Horizontal"
                                             Spacing="6"
@@ -244,8 +244,7 @@
                                                               IsVisible="{Binding !IsPracticeMode}"
                                                               Width="16"
                                                               Height="16" />
-                                                    <PathIcon Classes="library-item-icon"
-                                                              Classes.practice="True"
+                                                    <PathIcon Classes="library-item-icon practice"
                                                               Classes.not-ready="{Binding ShowNotReadyIndicator}"
                                                               Data="{StaticResource BookOpenIcon}"
                                                               IsVisible="{Binding IsPracticeMode}"

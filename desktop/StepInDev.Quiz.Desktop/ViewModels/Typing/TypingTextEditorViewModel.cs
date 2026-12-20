@@ -256,17 +256,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     {
         try
         {
-            var suggested = LibrarySelection.SanitizeFileName(TypingText.DisplayTitle(Title), "текст") + ".txt";
-            var path = PickSaveTxtPathAsync is not null
-                ? await PickSaveTxtPathAsync(suggested)
-                : await ShellDialogs.PickSaveTxtPathAsync(suggested);
-            if (path is null)
-            {
-                return;
-            }
-
-            await File.WriteAllTextAsync(path, Body ?? string.Empty);
-            _workspace.NotifySuccess("Текст сохранён");
+            await TypingTxtExport.SaveAsync(Title, Body, PickSaveTxtPathAsync, _workspace.NotifySuccess);
         }
         catch (Exception ex)
         {
