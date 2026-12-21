@@ -536,6 +536,6 @@ public sealed class TypingWorkspaceSelectionTests
             await Task.Delay(25);
         }
 
-        Assert.Fail("Панель свободного тренажёра не открылась.");
+        Assert.Fail("Панель каталога текстов не открылась.");
     }
 }

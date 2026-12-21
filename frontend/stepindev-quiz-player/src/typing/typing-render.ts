@@ -9,6 +9,7 @@ import {
   createTypingState,
   type TypingState,
 } from './typing-engine';
+import { recordTypingCompletion } from './typing-progress';
 
 const KEYBOARD_STORAGE_KEY = 'stepindev-typing-keyboard';
 const sheet = themeStyles + typingStyles;
@@ -41,6 +42,7 @@ export function renderTyping(
   let state = createTypingState(documentModel);
   let keyboardOn = readKeyboardPref();
   let timer: number | null = null;
+  let completionRecorded = false;
   const chars: HTMLSpanElement[] = [];
 
   const header = buildHeader(ownerDocument, documentModel, nav);
@@ -85,6 +87,11 @@ export function renderTyping(
       flashWrongKey(keyboard, state.lastErrorCode);
     }
     if (state.finishedAtMs !== null) {
+      if (!completionRecorded) {
+        completionRecorded = true;
+        const metrics = computeMetrics(state, state.finishedAtMs);
+        recordTypingCompletion(documentModel.id, metrics.cpm, metrics.accuracy);
+      }
       showSummary(summary, state, nav, restart);
       stopTimer();
     }
@@ -93,6 +100,7 @@ export function renderTyping(
 
   const restart = (): void => {
     state = createTypingState(documentModel);
+    completionRecorded = false;
     summary.hidden = true;
     box.hidden = false;
     hud.root.hidden = false;

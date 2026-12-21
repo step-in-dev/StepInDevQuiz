@@ -74,8 +74,8 @@ public sealed class TypingTakeE2ETests
         await _page.GotoAsync($"{_factory.BaseAddress}/take/{catalog.Code}");
 
         var root = _page.Locator("stepindev-typing-catalog");
-        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Свободный тренажёр");
-        await root.Locator(".chip", new() { HasText = "BE" }).ClickAsync();
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Клавиатурный тренажёр");
+        await root.Locator("button[data-lang='be']").ClickAsync();
         await root.Locator(".catalog-card", new() { HasText = "Дом і двор" }).ClickAsync();
 
         var typing = root.Locator("stepindev-typing");
@@ -87,7 +87,10 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
 
         await typing.Locator("button.linkish").ClickAsync();
-        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Свободный тренажёр");
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Клавиатурный тренажёр");
+        var doneCard = root.Locator(".catalog-card.is-done", new() { HasText = "Дом і двор" });
+        await Assertions.Expect(doneCard).ToBeVisibleAsync();
+        await Assertions.Expect(doneCard.Locator(".catalog-done-badge")).ToHaveTextAsync("✓");
     }
 
     private static async Task TypeBody(ILocator input, string body)

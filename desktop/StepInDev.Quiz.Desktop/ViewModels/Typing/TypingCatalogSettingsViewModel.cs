@@ -91,7 +91,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         TakeCodeShareActions.CopyTakeUrlAsync(
             _shell.SelectedUrl,
             Code,
-            "Нет адреса для свободного тренажёра",
+            "Нет адреса для каталога текстов",
             _workspace.NotifyWarning,
             _workspace.NotifySuccess,
             CopyTextAsync);
@@ -101,7 +101,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         TakeCodeShareActions.OpenTakeUrlAsync(
             _shell.SelectedUrl,
             Code,
-            "Нет адреса для свободного тренажёра",
+            "Нет адреса для каталога текстов",
             _workspace.NotifyWarning,
             _workspace.NotifyError,
             OpenUriAsync);
@@ -111,7 +111,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     {
         var confirmed = await ConfirmAsync(
             "Сменить код",
-            "Адрес свободного тренажёра изменится. Старая ссылка перестанет работать. Продолжить?");
+            "Адрес каталога текстов изменится. Старая ссылка перестанет работать. Продолжить?");
         if (!confirmed)
         {
             return;

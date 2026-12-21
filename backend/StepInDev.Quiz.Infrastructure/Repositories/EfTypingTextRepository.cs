@@ -188,7 +188,7 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
             .AnyAsync(config => config.Id == TypingCatalogConfig.SingletonId, cancellationToken);
         if (exists)
         {
-            throw new InvalidTypingTextException("Свободный тренажёр уже создан.");
+            throw new InvalidTypingTextException("Каталог текстов уже создан.");
         }
     }
 

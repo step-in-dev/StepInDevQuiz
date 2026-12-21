@@ -8,8 +8,7 @@
   background: var(--bg);
 }
 
-.typing,
-.catalog {
+.typing {
   box-sizing: border-box;
   max-width: 72rem;
   margin: 0 auto;
@@ -18,26 +17,21 @@
 
 .typing-header,
 .hud,
-.summary-actions,
-.catalog-tabs,
-.catalog-chips {
+.summary-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   align-items: center;
 }
 
-.typing-header h1,
-.catalog h1 {
+.typing-header h1 {
   margin: 0;
   font-size: 1.35rem;
 }
 
 .lang-badge,
-.chip,
 .keyboard-toggle,
-.summary-actions button,
-.catalog-card {
+.summary-actions button {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
@@ -72,15 +66,13 @@
 }
 
 .keyboard-toggle,
-.chip,
 .summary-actions button,
 .linkish {
   cursor: pointer;
   padding: 0.35rem 0.7rem;
 }
 
-.keyboard-toggle.is-on,
-.chip.is-active {
+.keyboard-toggle.is-on {
   background: var(--wash);
   border-color: var(--teal);
 }
@@ -216,24 +208,6 @@
   border-radius: var(--radius-card);
 }
 
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.9rem;
-}
-
-.catalog-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  padding: 0.85rem 0.9rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.catalog-empty,
 .typing-error {
   padding: 1rem;
 }

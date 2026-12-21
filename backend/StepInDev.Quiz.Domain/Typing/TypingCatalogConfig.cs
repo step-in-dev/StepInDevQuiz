@@ -65,5 +65,5 @@ public sealed class TypingCatalogConfig
 
     private static string ResolveCode(string? code) =>
         JoinCode.TryNormalize(code)
-        ?? throw new InvalidTypingTextException("Некорректный код свободного тренажёра.");
+        ?? throw new InvalidTypingTextException("Некорректный код каталога текстов.");
 }

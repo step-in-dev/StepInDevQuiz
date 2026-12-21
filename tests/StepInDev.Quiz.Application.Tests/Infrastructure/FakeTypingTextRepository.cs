@@ -129,7 +129,7 @@ internal sealed class FakeTypingTextRepository : ITypingTextRepository
     {
         if (_catalog is not null)
         {
-            throw new InvalidTypingTextException("Свободный тренажёр уже создан.");
+            throw new InvalidTypingTextException("Каталог текстов уже создан.");
         }
 
         _catalog = config;

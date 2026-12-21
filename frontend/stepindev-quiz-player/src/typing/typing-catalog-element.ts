@@ -1,20 +1,36 @@
 import { TYPING_CATALOG_TAG, TYPING_TAG } from '../constants';
 import themeStyles from '../theme.css';
-import typingStyles from './typing.css';
+import catalogStyles from './typing-catalog.css';
 import {
-  categoryLabel,
-  languageBadge,
+  type CatalogSection,
+  cardMeta,
+  completedCount,
+  flattenCatalogSections,
+  groupCatalogSections,
+  pickQuickStartItem,
+  progressLabel,
+  quickStartLabel,
+  resolveCatalogLanguage,
+} from './typing-catalog-model';
+import {
+  languageLabel,
   parseTypingCatalogDocument,
   parseTypingTextDocument,
   type StudentTypingCatalogDocument,
   type StudentTypingCatalogItem,
-  type TypingCategory,
   type TypingLanguage,
 } from './typing-document';
 import { defineTypingElement, type StepindevTypingElement } from './typing-element';
+import {
+  readSavedLanguage,
+  readTypingProgress,
+  type TypingProgressEntry,
+  type TypingProgressMap,
+  writeSavedLanguage,
+} from './typing-progress';
 import { renderTypingError } from './typing-render';
 
-const sheet = themeStyles + typingStyles;
+const sheet = themeStyles + catalogStyles;
 
 export class StepindevTypingCatalogElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
@@ -23,8 +39,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #syncedSrc: string | null | undefined;
   #bootId = 0;
   #catalog: StudentTypingCatalogDocument | null = null;
-  #language: TypingLanguage | 'all' = 'all';
-  #category: TypingCategory | 'all' = 'all';
+  #language: TypingLanguage = 'ru';
 
   constructor() {
     super();
@@ -54,7 +69,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const bootId = ++this.#bootId;
     const src = this.getAttribute('src');
     if (!src) {
-      renderTypingError(this.#shadow, 'Не указан адрес свободного тренажёра.');
+      renderTypingError(this.#shadow, 'Не указан адрес каталога текстов.');
       return;
     }
 
@@ -71,8 +86,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
         return;
       }
       this.#catalog = catalog;
-      this.#language = catalog.enabledLanguages.length === 1 ? catalog.enabledLanguages[0]! : 'all';
-      this.#category = 'all';
+      this.#language = resolveCatalogLanguage(catalog.enabledLanguages, readSavedLanguage());
       this.#renderCatalog();
     } catch (error) {
       if (bootId !== this.#bootId) {
@@ -83,17 +97,12 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     }
   }
 
-  #visibleItems(): StudentTypingCatalogItem[] {
-    const catalog = this.#catalog;
-    if (!catalog) {
-      return [];
-    }
-    return catalog.items.filter((item) => {
-      const languageOk = this.#language === 'all' || item.language === this.#language;
-      const categoryOk =
-        this.#category === 'all' || item.category === this.#category || item.category === null;
-      return languageOk && categoryOk;
-    });
+  #languageItems(): StudentTypingCatalogItem[] {
+    return this.#catalog?.items.filter((item) => item.language === this.#language) ?? [];
+  }
+
+  #orderedLanguageItems(): StudentTypingCatalogItem[] {
+    return flattenCatalogSections(groupCatalogSections(this.#languageItems()));
   }
 
   #renderCatalog(): void {
@@ -107,20 +116,27 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     style.textContent = sheet;
     const wrap = this.#shadow.ownerDocument.createElement('div');
     wrap.className = 'catalog';
-    const title = this.#shadow.ownerDocument.createElement('h1');
-    title.textContent = 'Свободный тренажёр';
-    wrap.append(title);
+    const orderedItems = this.#orderedLanguageItems();
+    const progress = readTypingProgress();
+    wrap.append(this.#buildHeader(catalog, orderedItems, progress));
 
     if (catalog.items.length === 0) {
-      const empty = this.#shadow.ownerDocument.createElement('p');
-      empty.className = 'catalog-empty';
-      empty.textContent = 'Учитель пока не открыл тексты для свободного тренажёра.';
-      wrap.append(empty);
+      wrap.append(
+        emptyMessage(this.#shadow, 'Учитель пока не открыл тексты для клавиатурного тренажёра.'),
+      );
       this.#shadow.append(style, wrap);
       return;
     }
 
-    wrap.append(this.#languageTabs(catalog), this.#categoryChips(), this.#grid());
+    if (orderedItems.length === 0) {
+      wrap.append(emptyMessage(this.#shadow, 'Нет текстов на выбранном языке.'));
+      this.#shadow.append(style, wrap);
+      return;
+    }
+
+    for (const section of groupCatalogSections(this.#languageItems())) {
+      wrap.append(this.#buildSection(section, progress));
+    }
     this.#shadow.append(style, wrap);
   }
 
@@ -129,90 +145,139 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const error = this.#shadow.ownerDocument.createElement('p');
     error.className = 'typing-error';
     error.textContent = message;
+    const header = this.#shadow.querySelector('.catalog-header');
+    if (header) {
+      header.after(error);
+      return;
+    }
     this.#shadow.append(error);
   }
 
-  #languageTabs(catalog: StudentTypingCatalogDocument): HTMLElement {
-    const tabs = this.#shadow.ownerDocument.createElement('div');
-    tabs.className = 'catalog-tabs';
+  #buildHeader(
+    catalog: StudentTypingCatalogDocument,
+    orderedItems: StudentTypingCatalogItem[],
+    progress: TypingProgressMap,
+  ): HTMLElement {
+    const header = this.#shadow.ownerDocument.createElement('header');
+    header.className = 'catalog-header';
+    const title = this.#shadow.ownerDocument.createElement('h1');
+    title.textContent = 'Клавиатурный тренажёр';
+    const controls = this.#shadow.ownerDocument.createElement('div');
+    controls.className = 'catalog-controls';
     if (catalog.enabledLanguages.length > 1) {
-      tabs.append(
-        this.#filterButton('Все', this.#language === 'all', () => this.#setLanguage('all')),
-      );
+      controls.append(this.#buildLanguageSwitcher(catalog));
     }
+    if (orderedItems.length > 0) {
+      controls.append(this.#buildQuickStart(orderedItems, progress));
+    }
+    header.append(title, controls);
+    return header;
+  }
+
+  #buildLanguageSwitcher(catalog: StudentTypingCatalogDocument): HTMLElement {
+    const tabs = this.#shadow.ownerDocument.createElement('div');
+    tabs.className = 'lang-segment';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Язык текстов');
     for (const language of catalog.enabledLanguages) {
-      tabs.append(
-        this.#filterButton(languageBadge(language), this.#language === language, () =>
-          this.#setLanguage(language),
-        ),
-      );
+      const selected = this.#language === language;
+      const button = this.#shadow.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.className = selected ? 'lang-tab is-active' : 'lang-tab';
+      button.setAttribute('role', 'tab');
+      button.dataset.lang = language;
+      button.setAttribute('aria-selected', selected ? 'true' : 'false');
+      button.textContent = languageLabel(language);
+      button.addEventListener('click', () => this.#setLanguage(language));
+      tabs.append(button);
     }
     return tabs;
   }
 
-  #categoryChips(): HTMLElement {
-    const chips = this.#shadow.ownerDocument.createElement('div');
-    chips.className = 'catalog-chips';
-    const categories: Array<TypingCategory | 'all'> = [
-      'all',
-      'warmup',
-      'general',
-      'informatics',
-      'hard',
-    ];
-    for (const category of categories) {
-      const label = category === 'all' ? 'Все' : categoryLabel(category);
-      chips.append(
-        this.#filterButton(label, this.#category === category, () => this.#setCategory(category)),
-      );
-    }
-    return chips;
-  }
-
-  #grid(): HTMLElement {
-    const grid = this.#shadow.ownerDocument.createElement('div');
-    grid.className = 'catalog-grid';
-    const items = this.#visibleItems();
-    if (items.length === 0) {
-      const empty = this.#shadow.ownerDocument.createElement('p');
-      empty.className = 'catalog-empty';
-      empty.textContent = 'Нет текстов по выбранным фильтрам.';
-      grid.append(empty);
-      return grid;
-    }
-    for (const item of items) {
-      const card = this.#shadow.ownerDocument.createElement('button');
-      card.type = 'button';
-      card.className = 'catalog-card';
-      card.dataset.itemId = item.id;
-      const name = this.#shadow.ownerDocument.createElement('strong');
-      name.textContent = item.title;
-      const meta = this.#shadow.ownerDocument.createElement('span');
-      const category = categoryLabel(item.category);
-      meta.textContent = `${languageBadge(item.language)}${category ? ` · ${category}` : ''} · ~${item.charCount} зн.`;
-      card.append(name, meta);
-      card.addEventListener('click', () => void this.#openItem(item.id));
-      grid.append(card);
-    }
-    return grid;
-  }
-
-  #filterButton(label: string, active: boolean, onClick: () => void): HTMLButtonElement {
+  #buildQuickStart(
+    orderedItems: StudentTypingCatalogItem[],
+    progress: TypingProgressMap,
+  ): HTMLButtonElement {
     const button = this.#shadow.ownerDocument.createElement('button');
     button.type = 'button';
-    button.className = active ? 'chip is-active' : 'chip';
-    button.textContent = label;
-    button.addEventListener('click', onClick);
+    button.className = 'catalog-cta';
+    button.textContent = quickStartLabel(orderedItems, progress);
+    button.addEventListener('click', () => this.#openQuickStart(orderedItems, progress));
     return button;
   }
 
-  #setLanguage(language: TypingLanguage | 'all'): void {
-    this.#language = language;
-    this.#renderCatalog();
+  #buildSection(section: CatalogSection, progress: TypingProgressMap): HTMLElement {
+    const root = this.#shadow.ownerDocument.createElement('section');
+    root.className = 'catalog-section';
+    root.dataset.section = section.key;
+    const head = this.#shadow.ownerDocument.createElement('div');
+    head.className = 'catalog-section-head';
+    const title = this.#shadow.ownerDocument.createElement('h2');
+    title.className = 'catalog-section-title';
+    title.textContent = section.title;
+    head.append(title);
+    if (section.subtitle) {
+      const desc = this.#shadow.ownerDocument.createElement('span');
+      desc.className = 'catalog-section-desc';
+      desc.textContent = section.subtitle;
+      head.append(desc);
+    }
+    const done = completedCount(section.items, progress);
+    const pill = this.#shadow.ownerDocument.createElement('span');
+    pill.className =
+      done === section.items.length
+        ? 'catalog-section-progress is-complete'
+        : 'catalog-section-progress';
+    pill.textContent = progressLabel(done, section.items.length);
+    head.append(pill);
+    const grid = this.#shadow.ownerDocument.createElement('div');
+    grid.className = 'catalog-grid';
+    for (const item of section.items) {
+      grid.append(this.#buildCard(item, progress[item.id]));
+    }
+    root.append(head, grid);
+    return root;
   }
 
-  #setCategory(category: TypingCategory | 'all'): void {
-    this.#category = category;
+  #buildCard(
+    item: StudentTypingCatalogItem,
+    entry: TypingProgressEntry | undefined,
+  ): HTMLButtonElement {
+    const card = this.#shadow.ownerDocument.createElement('button');
+    card.type = 'button';
+    card.className = entry ? 'catalog-card is-done' : 'catalog-card';
+    card.dataset.itemId = item.id;
+    const head = this.#shadow.ownerDocument.createElement('div');
+    head.className = 'catalog-card-head';
+    const title = this.#shadow.ownerDocument.createElement('strong');
+    title.className = 'catalog-card-title';
+    title.textContent = item.title;
+    head.append(title);
+    if (entry) {
+      const badge = this.#shadow.ownerDocument.createElement('span');
+      badge.className = 'catalog-done-badge';
+      badge.setAttribute('aria-label', 'Пройдено');
+      badge.textContent = '✓';
+      head.append(badge);
+    }
+    const meta = this.#shadow.ownerDocument.createElement('span');
+    meta.className = 'catalog-card-meta';
+    meta.textContent = cardMeta(item, entry);
+    card.append(head, meta);
+    card.addEventListener('click', () => void this.#openItem(item.id));
+    return card;
+  }
+
+  #openQuickStart(orderedItems: StudentTypingCatalogItem[], progress: TypingProgressMap): void {
+    const pick = pickQuickStartItem(orderedItems, progress);
+    if (pick) {
+      void this.#openItem(pick.id);
+    }
+  }
+
+  #setLanguage(language: TypingLanguage): void {
+    this.#language = language;
+    writeSavedLanguage(language);
     this.#renderCatalog();
   }
 
@@ -246,7 +311,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   }
 
   async #openNext(currentId: string): Promise<void> {
-    const items = this.#visibleItems();
+    const items = this.#orderedLanguageItems();
     if (items.length === 0) {
       this.#renderCatalog();
       return;
@@ -261,4 +326,11 @@ export function defineTypingCatalogElement(): void {
   if (!customElements.get(TYPING_CATALOG_TAG)) {
     customElements.define(TYPING_CATALOG_TAG, StepindevTypingCatalogElement);
   }
+}
+
+function emptyMessage(shadow: ShadowRoot, text: string): HTMLParagraphElement {
+  const empty = shadow.ownerDocument.createElement('p');
+  empty.className = 'catalog-empty';
+  empty.textContent = text;
+  return empty;
 }

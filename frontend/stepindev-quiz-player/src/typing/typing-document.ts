@@ -50,7 +50,7 @@ export function parseTypingCatalogDocument(raw: unknown): StudentTypingCatalogDo
   }
 
   return {
-    code: requiredString(raw.code, 'Нужен код свободного тренажёра.'),
+    code: requiredString(raw.code, 'Нужен код каталога текстов.'),
     enabledLanguages: raw.enabledLanguages.map(parseLanguage),
     items: raw.items.map(parseCatalogItem),
   };

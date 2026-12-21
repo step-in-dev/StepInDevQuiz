@@ -1,0 +1,241 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  line-height: 1.5;
+  background: var(--bg);
+}
+
+.catalog {
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.4rem 1.1rem 2.2rem;
+}
+
+.catalog-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.15rem;
+}
+
+.catalog-header h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.lang-segment {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.lang-tab {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lang-tab:last-child {
+  border-right: 0;
+}
+
+.lang-tab.is-active {
+  background: var(--wash);
+  color: var(--teal);
+  font-weight: 650;
+}
+
+.lang-tab:focus-visible,
+.catalog-cta:focus-visible,
+.catalog-card:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.catalog-cta {
+  padding: 0.4rem 0.85rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--teal);
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.catalog-cta:hover {
+  filter: brightness(1.06);
+}
+
+.catalog-section {
+  margin-top: 1.35rem;
+}
+
+.catalog-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.7rem;
+}
+
+.catalog-section-title {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.catalog-section-desc {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.catalog-section-progress {
+  margin-left: auto;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.catalog-section-progress.is-complete {
+  border-color: var(--good);
+  background: var(--good-wash);
+  color: var(--good);
+}
+
+.catalog-section[data-section="custom"] {
+  --section-accent: var(--mustard);
+}
+
+.catalog-section[data-section="warmup"] {
+  --section-accent: #3b8754;
+}
+
+.catalog-section[data-section="general"] {
+  --section-accent: var(--teal);
+}
+
+.catalog-section[data-section="informatics"] {
+  --section-accent: #2563a6;
+}
+
+.catalog-section[data-section="hard"] {
+  --section-accent: #a65a20;
+}
+
+.catalog-section[data-section="other"] {
+  --section-accent: var(--border-strong);
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--section-accent, var(--border-strong));
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px var(--shadow);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.catalog-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--teal);
+  box-shadow: 0 4px 10px var(--shadow);
+}
+
+.catalog-card.is-done {
+  background: #f7fbf8;
+}
+
+.catalog-card-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.catalog-card-title {
+  font-size: 1rem;
+}
+
+.catalog-done-badge {
+  flex: 0 0 auto;
+  color: var(--good);
+  font-weight: 700;
+}
+
+.catalog-card-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.catalog-empty,
+.typing-error {
+  padding: 1rem 0;
+}
+
+.typing-error {
+  color: var(--bad);
+}
+
+@media (max-width: 40rem) {
+  .catalog {
+    padding-inline: 0.85rem;
+  }
+
+  .catalog-header {
+    align-items: flex-start;
+  }
+
+  .catalog-controls {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-card,
+  .catalog-cta {
+    transition: none;
+  }
+
+  .catalog-card:hover {
+    transform: none;
+  }
+}
