@@ -17,10 +17,8 @@ public sealed class ClientHostNameResolver : BackgroundService
     private const int QueueCapacity = 256;
     private const int WorkerCount = 4;
     private const int IpCacheLimit = 512;
-    private const int PersistedLimit = 1024;
     private static readonly TimeSpan ResolvedTtl = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan MissTtl = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan MissRetryDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MissTtl = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(2);
 
     private readonly IServiceScopeFactory _scopeFactory;
@@ -28,9 +26,6 @@ public sealed class ClientHostNameResolver : BackgroundService
     private readonly TimeProvider _timeProvider;
     private readonly Channel<ResolveRequest> _channel;
     private readonly ConcurrentDictionary<string, CacheEntry> _ipCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<Guid, string> _persistedAttempts = [];
-    private readonly ConcurrentDictionary<Guid, string> _retriedAttempts = [];
-    private CancellationToken _stoppingToken;
 
     public ClientHostNameResolver(
         IServiceScopeFactory scopeFactory,
@@ -69,55 +64,28 @@ public sealed class ClientHostNameResolver : BackgroundService
         return trimmed;
     }
 
-    public void Enqueue(Guid attemptId, string? ipAddress, bool force = false)
+    public void Enqueue(Guid attemptId, string? ipAddress, bool bypassMissCache = false)
     {
         if (attemptId == Guid.Empty || string.IsNullOrWhiteSpace(ipAddress))
         {
             return;
         }
 
-        var ip = ipAddress.Trim();
-        if (!force
-            && _persistedAttempts.TryGetValue(attemptId, out var lastIp)
-            && string.Equals(lastIp, ip, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _channel.Writer.TryWrite(new ResolveRequest(attemptId, ip, force));
+        _channel.Writer.TryWrite(new ResolveRequest(attemptId, ipAddress.Trim(), bypassMissCache));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _stoppingToken = stoppingToken;
-        var workers = new Task[WorkerCount];
-        for (var i = 0; i < WorkerCount; i++)
-        {
-            workers[i] = RunWorkerAsync(stoppingToken);
-        }
-
-        await Task.WhenAll(workers).ConfigureAwait(false);
-    }
-
-    private async Task RunWorkerAsync(CancellationToken stoppingToken)
-    {
         try
         {
-            await foreach (var request in _channel.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
-            {
-                try
+            await Parallel.ForEachAsync(
+                _channel.Reader.ReadAllAsync(stoppingToken),
+                new ParallelOptions
                 {
-                    await ProcessAsync(request, stoppingToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                {
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex);
-                }
-            }
+                    MaxDegreeOfParallelism = WorkerCount,
+                    CancellationToken = stoppingToken
+                },
+                ProcessSafeAsync).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -125,13 +93,28 @@ public sealed class ClientHostNameResolver : BackgroundService
         }
     }
 
-    private async Task ProcessAsync(ResolveRequest request, CancellationToken stoppingToken)
+    private async ValueTask ProcessSafeAsync(ResolveRequest request, CancellationToken cancellationToken)
     {
-        var hostName = await ResolveIpAsync(request.IpAddress, request.Force, stoppingToken)
+        try
+        {
+            await ProcessAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Host shutdown cancels in-flight lookups.
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private async Task ProcessAsync(ResolveRequest request, CancellationToken cancellationToken)
+    {
+        var hostName = await ResolveIpAsync(request.IpAddress, request.BypassMissCache, cancellationToken)
             .ConfigureAwait(false);
         if (hostName is null)
         {
-            ScheduleMissRetry(request);
             return;
         }
 
@@ -141,17 +124,16 @@ public sealed class ClientHostNameResolver : BackgroundService
             request.AttemptId,
             request.IpAddress,
             hostName,
-            stoppingToken).ConfigureAwait(false);
-        RememberPersisted(request.AttemptId, request.IpAddress);
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string?> ResolveIpAsync(
         string ipAddress,
-        bool force,
-        CancellationToken stoppingToken)
+        bool bypassMissCache,
+        CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
-        if (TryReadCache(ipAddress, force, now, out var cached))
+        if (TryReadCache(ipAddress, bypassMissCache, now, out var cached))
         {
             return cached;
         }
@@ -159,12 +141,12 @@ public sealed class ClientHostNameResolver : BackgroundService
         string? hostName = null;
         try
         {
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(LookupTimeout);
             var raw = await _lookup(ipAddress, timeoutCts.Token).ConfigureAwait(false);
             hostName = NormalizeHostName(raw, ipAddress);
         }
-        catch (Exception ex) when (IsLookupFailure(ex, stoppingToken))
+        catch (Exception ex) when (IsLookupFailure(ex, cancellationToken))
         {
             hostName = null;
         }
@@ -173,7 +155,11 @@ public sealed class ClientHostNameResolver : BackgroundService
         return hostName;
     }
 
-    private bool TryReadCache(string ipAddress, bool force, DateTimeOffset now, out string? hostName)
+    private bool TryReadCache(
+        string ipAddress,
+        bool bypassMissCache,
+        DateTimeOffset now,
+        out string? hostName)
     {
         hostName = null;
         if (!_ipCache.TryGetValue(ipAddress, out var cached) || cached.ExpiresAt <= now)
@@ -181,7 +167,7 @@ public sealed class ClientHostNameResolver : BackgroundService
             return false;
         }
 
-        if (force && cached.HostName is null)
+        if (bypassMissCache && cached.HostName is null)
         {
             return false;
         }
@@ -190,48 +176,10 @@ public sealed class ClientHostNameResolver : BackgroundService
         return true;
     }
 
-    private static bool IsLookupFailure(Exception ex, CancellationToken stoppingToken) =>
+    private static bool IsLookupFailure(Exception ex, CancellationToken cancellationToken) =>
         ex is SocketException
         || ex is ArgumentException
-        || (ex is OperationCanceledException && !stoppingToken.IsCancellationRequested);
-
-    private void ScheduleMissRetry(ResolveRequest request)
-    {
-        if (IsPersisted(request.AttemptId, request.IpAddress))
-        {
-            return;
-        }
-
-        if (_retriedAttempts.TryGetValue(request.AttemptId, out var retriedIp)
-            && string.Equals(retriedIp, request.IpAddress, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        RememberRetried(request.AttemptId, request.IpAddress);
-        _ = RetryMissAsync(request);
-    }
-
-    private async Task RetryMissAsync(ResolveRequest request)
-    {
-        try
-        {
-            await Task.Delay(MissRetryDelay, _timeProvider, _stoppingToken).ConfigureAwait(false);
-            Enqueue(request.AttemptId, request.IpAddress, force: true);
-        }
-        catch (OperationCanceledException) when (_stoppingToken.IsCancellationRequested)
-        {
-            // Host shutdown cancels the delayed miss retry.
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
-    }
-
-    private bool IsPersisted(Guid attemptId, string ipAddress) =>
-        _persistedAttempts.TryGetValue(attemptId, out var lastIp)
-        && string.Equals(lastIp, ipAddress, StringComparison.Ordinal);
+        || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
     private void RememberCache(string ipAddress, string? hostName, DateTimeOffset now)
     {
@@ -244,27 +192,7 @@ public sealed class ClientHostNameResolver : BackgroundService
         _ipCache[ipAddress] = new CacheEntry(hostName, now + ttl);
     }
 
-    private void RememberPersisted(Guid attemptId, string ipAddress)
-    {
-        if (_persistedAttempts.Count >= PersistedLimit)
-        {
-            _persistedAttempts.Clear();
-        }
-
-        _persistedAttempts[attemptId] = ipAddress;
-    }
-
-    private void RememberRetried(Guid attemptId, string ipAddress)
-    {
-        if (_retriedAttempts.Count >= PersistedLimit)
-        {
-            _retriedAttempts.Clear();
-        }
-
-        _retriedAttempts[attemptId] = ipAddress;
-    }
-
-    private readonly record struct ResolveRequest(Guid AttemptId, string IpAddress, bool Force);
+    private readonly record struct ResolveRequest(Guid AttemptId, string IpAddress, bool BypassMissCache);
 
     private readonly record struct CacheEntry(string? HostName, DateTimeOffset ExpiresAt);
 }

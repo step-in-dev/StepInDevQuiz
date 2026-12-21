@@ -122,7 +122,7 @@ public static class QuizEndpoints
         var grade = await taking.Grade(code, submission, ip, cancellationToken);
         if (submission.AttemptId is Guid attemptId)
         {
-            hostNames.Enqueue(attemptId, ip, force: true);
+            hostNames.Enqueue(attemptId, ip, bypassMissCache: true);
         }
 
         return Results.Ok(grade);

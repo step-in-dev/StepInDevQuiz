@@ -152,28 +152,6 @@ public sealed class ClientHostNameResolutionTests
     }
 
     [Test]
-    public async Task FailedLookup_RetriesWhileAttemptStaysOpened()
-    {
-        var lookups = 0;
-        using var factory = CreateFactory((_, _) =>
-        {
-            if (Interlocked.Increment(ref lookups) == 1)
-            {
-                throw new SocketException();
-            }
-
-            return Task.FromResult<string?>("pc-05.school.local");
-        });
-        using var client = factory.CreateClient();
-        var seeded = await SeedControlQuiz(factory);
-        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
-        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
-        Assert.That(body, Is.Not.Null);
-        Assert.That(await WaitForHostName(factory, body!.AttemptId), Is.EqualTo("pc-05.school.local"));
-        Assert.That(lookups, Is.GreaterThanOrEqualTo(2));
-    }
-
-    [Test]
     public async Task Progress_PersistsClientHostName()
     {
         using var factory = CreateFactory((_, _) => Task.FromResult<string?>("pc-05.school.local"));
@@ -226,6 +204,25 @@ public sealed class ClientHostNameResolutionTests
     }
 
     [Test]
+    public async Task Progress_IpChangeBack_RestoresCachedHostName()
+    {
+        using var factory = CreateFactory((ip, _) =>
+            Task.FromResult<string?>(ip == "10.0.0.9" ? null : "pc-05.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlQuiz(factory);
+        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
+        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+        Assert.That(await WaitForHostName(factory, body!.AttemptId), Is.EqualTo("pc-05.school.local"));
+
+        await PostProgressFromIp(client, seeded, body.AttemptId, "10.0.0.9");
+        await AssertHostNameStaysNull(factory, body.AttemptId);
+
+        await PostProgressFromIp(client, seeded, body.AttemptId, "127.0.0.1");
+        Assert.That(await WaitForHostName(factory, body.AttemptId), Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
     public async Task RecreateOnSubmit_ResolvesAndPersistsClientHostName()
     {
         using var factory = CreateFactory((_, _) => Task.FromResult<string?>("cab12-03.school.local"));
@@ -257,6 +254,25 @@ public sealed class ClientHostNameResolutionTests
 
     private static async Task<HttpResponseMessage> CreateAttempt(HttpClient client, string code, string fullName) =>
         await client.PostAsJsonAsync($"/api/quizzes/{code}/attempts", new CreateAttemptRequest(fullName), JsonOptions);
+
+    private static async Task PostProgressFromIp(
+        HttpClient client,
+        SeededQuiz seeded,
+        Guid attemptId,
+        string ipAddress)
+    {
+        using var progress = new HttpRequestMessage(HttpMethod.Post, $"/api/quizzes/{seeded.Code}/progress")
+        {
+            Content = JsonContent.Create(
+                new QuizSubmission(
+                    [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                    attemptId),
+                options: JsonOptions)
+        };
+        progress.Headers.Add("X-StepInDev-Test-Client-Ip", ipAddress);
+        var response = await client.SendAsync(progress);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+    }
 
     private static async Task<string?> WaitForHostName(
         StudentHostFactory factory,
