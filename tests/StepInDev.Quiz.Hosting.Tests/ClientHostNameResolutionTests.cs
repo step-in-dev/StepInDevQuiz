@@ -98,8 +98,7 @@ public sealed class ClientHostNameResolutionTests
         var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
 
         await lookupCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Task.Delay(100);
-        Assert.That(await ReadHostName(factory, body!.AttemptId), Is.Null);
+        await AssertHostNameStaysNull(factory, body!.AttemptId);
     }
 
     [Test]
@@ -118,8 +117,112 @@ public sealed class ClientHostNameResolutionTests
         var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
 
         await lookupCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Task.Delay(100);
+        await AssertHostNameStaysNull(factory, body!.AttemptId);
+    }
+
+    [Test]
+    public async Task FailedLookup_ThenSubmit_ResolvesClientHostName()
+    {
+        var lookups = 0;
+        using var factory = CreateFactory((_, _) =>
+        {
+            if (Interlocked.Increment(ref lookups) == 1)
+            {
+                throw new SocketException();
+            }
+
+            return Task.FromResult<string?>("pc-05.school.local");
+        });
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlQuiz(factory);
+        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
+        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+        await WaitForLookupCount(() => lookups, 1);
         Assert.That(await ReadHostName(factory, body!.AttemptId), Is.Null);
+
+        var submit = await client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/submit",
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                body.AttemptId),
+            JsonOptions);
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await WaitForHostName(factory, body.AttemptId), Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
+    public async Task FailedLookup_RetriesWhileAttemptStaysOpened()
+    {
+        var lookups = 0;
+        using var factory = CreateFactory((_, _) =>
+        {
+            if (Interlocked.Increment(ref lookups) == 1)
+            {
+                throw new SocketException();
+            }
+
+            return Task.FromResult<string?>("pc-05.school.local");
+        });
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlQuiz(factory);
+        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
+        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+        Assert.That(await WaitForHostName(factory, body!.AttemptId), Is.EqualTo("pc-05.school.local"));
+        Assert.That(lookups, Is.GreaterThanOrEqualTo(2));
+    }
+
+    [Test]
+    public async Task Progress_PersistsClientHostName()
+    {
+        using var factory = CreateFactory((_, _) => Task.FromResult<string?>("pc-05.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlQuiz(factory);
+        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
+        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+
+        var progress = await client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/progress",
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                body!.AttemptId),
+            JsonOptions);
+        Assert.That(progress.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(await WaitForHostName(factory, body.AttemptId), Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
+    public async Task Progress_IpChange_ClearsOldHostNameAndResolvesNew()
+    {
+        using var factory = CreateFactory((ip, _) =>
+            Task.FromResult<string?>(ip == "10.0.0.9" ? "pc-09.school.local" : "pc-05.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlQuiz(factory);
+        var created = await CreateAttempt(client, seeded.Code, "Иван Иванов");
+        var body = await created.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+        Assert.That(await WaitForHostName(factory, body!.AttemptId), Is.EqualTo("pc-05.school.local"));
+
+        using var progress = new HttpRequestMessage(HttpMethod.Post, $"/api/quizzes/{seeded.Code}/progress")
+        {
+            Content = JsonContent.Create(
+                new QuizSubmission(
+                    [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                    body.AttemptId),
+                options: JsonOptions)
+        };
+        progress.Headers.Add("X-StepInDev-Test-Client-Ip", "10.0.0.9");
+        var progressResponse = await client.SendAsync(progress);
+        Assert.That(progressResponse.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(await WaitForHostName(factory, body.AttemptId, "pc-09.school.local"), Is.EqualTo("pc-09.school.local"));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
+        var loaded = await repository.GetById(body.AttemptId);
+        Assert.That(loaded!.ClientIpAddress, Is.EqualTo("10.0.0.9"));
+        Assert.That(loaded.ClientHostName, Is.EqualTo("pc-09.school.local"));
     }
 
     [Test]
@@ -155,13 +258,17 @@ public sealed class ClientHostNameResolutionTests
     private static async Task<HttpResponseMessage> CreateAttempt(HttpClient client, string code, string fullName) =>
         await client.PostAsJsonAsync($"/api/quizzes/{code}/attempts", new CreateAttemptRequest(fullName), JsonOptions);
 
-    private static async Task<string?> WaitForHostName(StudentHostFactory factory, Guid attemptId)
+    private static async Task<string?> WaitForHostName(
+        StudentHostFactory factory,
+        Guid attemptId,
+        string? expected = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (DateTime.UtcNow < deadline)
         {
             var hostName = await ReadHostName(factory, attemptId);
-            if (!string.IsNullOrWhiteSpace(hostName))
+            if (!string.IsNullOrWhiteSpace(hostName)
+                && (expected is null || string.Equals(hostName, expected, StringComparison.Ordinal)))
             {
                 return hostName;
             }
@@ -170,6 +277,32 @@ public sealed class ClientHostNameResolutionTests
         }
 
         return await ReadHostName(factory, attemptId);
+    }
+
+    private static async Task AssertHostNameStaysNull(StudentHostFactory factory, Guid attemptId)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(400);
+        while (DateTime.UtcNow < deadline)
+        {
+            Assert.That(await ReadHostName(factory, attemptId), Is.Null);
+            await Task.Delay(25);
+        }
+    }
+
+    private static async Task WaitForLookupCount(Func<int> lookups, int expected)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (lookups() >= expected)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.That(lookups(), Is.GreaterThanOrEqualTo(expected));
     }
 
     private static async Task<string?> ReadHostName(StudentHostFactory factory, Guid attemptId)

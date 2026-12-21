@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Tests.Domain;
@@ -92,6 +93,54 @@ public sealed class EfQuizAttemptClientHostNameTests
     }
 
     [Test]
+    public async Task Migrate_UpgradesExistingAttemptsWithNullClientHostName()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>().UseSqlite(connection).Options;
+
+        string previousMigration;
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var migrations = db.Database.GetMigrations().ToList();
+            var index = migrations.FindIndex(name => name.Contains("AddAttemptClientHostName", StringComparison.Ordinal));
+            Assert.That(index, Is.GreaterThan(0));
+            previousMigration = migrations[index - 1];
+            await db.Database.MigrateAsync(previousMigration);
+        }
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
+        var attemptId = Guid.NewGuid();
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var quiz = QuizAggregate.Create(time);
+            db.Quizzes.Add(quiz);
+            var run = QuizRun.Create(quiz.Id, null, time.UtcNow);
+            db.QuizRuns.Add(run);
+            await db.SaveChangesAsync();
+            await InsertLegacyAttemptAsync(connection, attemptId, quiz.Id, run.Id, "Ann", time.UtcNow);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+            var loaded = await new EfQuizAttemptRepository(db).GetById(attemptId);
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded!.ClientIpAddress, Is.EqualTo("192.168.1.10"));
+            Assert.That(loaded.ClientHostName, Is.Null);
+
+            Assert.That(
+                await new EfQuizAttemptRepository(db).TryUpdateClientHostName(
+                    attemptId,
+                    "192.168.1.10",
+                    "pc-05.school.local"),
+                Is.True);
+            Assert.That((await new EfQuizAttemptRepository(db).GetById(attemptId))!.ClientHostName,
+                Is.EqualTo("pc-05.school.local"));
+        }
+    }
+
+    [Test]
     public async Task Migrate_StoresAndReadsClientHostName()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -136,4 +185,33 @@ public sealed class EfQuizAttemptClientHostNameTests
             QuizSnapshotJson: SnapshotJson,
             Timestamp: timestamp,
             ClientIpAddress: clientIpAddress);
+
+    private static async Task InsertLegacyAttemptAsync(
+        SqliteConnection connection,
+        Guid attemptId,
+        Guid quizId,
+        Guid runId,
+        string fullName,
+        DateTimeOffset openedAt)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO "QuizAttempts" (
+                "Id", "QuizId", "RunId", "FullName", "Status", "OpenedAt",
+                "ClientIpAddress")
+            VALUES (
+                $id, $quizId, $runId, $fullName, 'Opened', $openedAt,
+                $ip);
+            """;
+        command.Parameters.AddWithValue("$id", attemptId.ToString("D").ToUpperInvariant());
+        command.Parameters.AddWithValue("$quizId", quizId.ToString("D").ToUpperInvariant());
+        command.Parameters.AddWithValue("$runId", runId.ToString("D").ToUpperInvariant());
+        command.Parameters.AddWithValue("$fullName", fullName);
+        command.Parameters.AddWithValue(
+            "$openedAt",
+            openedAt.ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$ip", "192.168.1.10");
+        await command.ExecuteNonQueryAsync();
+    }
 }

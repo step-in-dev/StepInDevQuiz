@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StepInDev.Quiz.Hosting;
 
@@ -21,6 +22,7 @@ public sealed class KestrelStudentHostFactory : IDisposable
             {
                 builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+                builder.Services.AddSingleton<ReverseDnsLookup>(static (_, _) => Task.FromResult<string?>(null));
             });
         _app.StartAsync().GetAwaiter().GetResult();
         BaseAddress = KestrelHostEnvironment.ResolveBaseAddress(_app);

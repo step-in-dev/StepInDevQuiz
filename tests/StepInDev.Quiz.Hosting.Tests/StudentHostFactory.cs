@@ -31,6 +31,7 @@ public sealed class StudentHostFactory : IDisposable
             {
                 builder.WebHost.UseTestServer();
                 builder.Services.AddTransient<IStartupFilter, AssignLoopbackRemoteIpStartupFilter>();
+                builder.Services.AddSingleton<ReverseDnsLookup>(static (_, _) => Task.FromResult<string?>(null));
                 configureBuilder?.Invoke(builder);
             });
         _app.StartAsync().GetAwaiter().GetResult();

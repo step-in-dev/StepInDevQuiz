@@ -17,7 +17,16 @@ internal sealed class AssignLoopbackRemoteIpStartupFilter : IStartupFilter
         {
             app.Use(async (context, continuation) =>
             {
-                context.Connection.RemoteIpAddress ??= IPAddress.Loopback;
+                if (context.Request.Headers.TryGetValue("X-StepInDev-Test-Client-Ip", out var header)
+                    && IPAddress.TryParse(header.ToString(), out var parsed))
+                {
+                    context.Connection.RemoteIpAddress = parsed;
+                }
+                else
+                {
+                    context.Connection.RemoteIpAddress ??= IPAddress.Loopback;
+                }
+
                 await continuation();
             });
             next(app);
