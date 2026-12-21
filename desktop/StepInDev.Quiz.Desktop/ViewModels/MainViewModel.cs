@@ -22,7 +22,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly DesktopReviewServer? _reviewServer;
     private readonly DebounceGate _savedFadeGate = new();
     private readonly WorkspaceDialogController _dialogs;
-    private readonly TreePaneWidthController _treePaneWidth;
+    private readonly LayoutWidthsController _layoutWidths;
 
     public MainViewModel()
         : this(null)
@@ -39,7 +39,7 @@ public partial class MainViewModel : ViewModelBase
         _web = new WebServerController(this, webServer);
         _reviewServer = reviewServer;
         _dialogs = new WorkspaceDialogController(this);
-        _treePaneWidth = new TreePaneWidthController(this);
+        _layoutWidths = new LayoutWidthsController(this);
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
@@ -196,7 +196,7 @@ public partial class MainViewModel : ViewModelBase
             onServicesBuilt(services);
             Services.Attach(services);
             var preferences = await _web.LoadUiPreferencesAsync().ConfigureAwait(true);
-            _treePaneWidth.ApplyLoadedIfUnset(preferences);
+            _layoutWidths.ApplyLoadedIfUnset(preferences);
             await ReloadMarkScalesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
@@ -302,7 +302,7 @@ public partial class MainViewModel : ViewModelBase
             TypingWorkspace.NotifyCaughtError(ex);
         }
 
-        await _treePaneWidth.FlushAsync();
+        await _layoutWidths.FlushAsync();
     }
 
     private void NotifyLeavingSectionError(Exception ex)
@@ -436,13 +436,13 @@ public partial class MainViewModel : ViewModelBase
     private Task OpenUrlAsync() => _web.OpenUrlAsync();
 
     partial void OnTreePaneWidthChanged(double value) =>
-        _treePaneWidth.HandleChanged(value, normalized => TreePaneWidth = normalized);
+        _layoutWidths.HandleTreePaneWidthChanged(value, normalized => TreePaneWidth = normalized);
 
-    internal void ApplyLoadedTreePaneWidthIfUnset(UiPreferences preferences) =>
-        _treePaneWidth.ApplyLoadedIfUnset(preferences);
+    internal void HandleAttemptsNameColumnWidthChanged(double value, Action<double> applyNormalized) =>
+        _layoutWidths.HandleAttemptsNameColumnWidthChanged(value, applyNormalized);
 
-    internal Task EnsureTreePaneWidthLoadedAsync() =>
-        _treePaneWidth.EnsureLoadedAsync();
+    internal void ApplyLoadedLayoutWidthsIfUnset(UiPreferences preferences) =>
+        _layoutWidths.ApplyLoadedIfUnset(preferences);
 
     partial void OnPortChanged(decimal? value) => _web.OnPortChanged(value);
 

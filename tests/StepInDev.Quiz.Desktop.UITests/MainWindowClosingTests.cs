@@ -1,5 +1,6 @@
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -95,6 +96,44 @@ public sealed class MainWindowClosingTests
             Assert.That(host.QuizService.LastSaved?.Title, Is.EqualTo("Изменённый заголовок"));
             Assert.That(closingCancels, Is.EqualTo([true, true, false]));
             Assert.That(File.Exists(settingsPath), Is.True);
+        }
+        finally
+        {
+            TryDeleteFile(settingsPath);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task OnClosing_PersistsModifiedLayoutWidthsOnlyOnClose()
+    {
+        var settingsPath = CreateTempSettingsPath();
+        try
+        {
+            using var host = new EditorTestHost();
+            await host.Shell.QuizWorkspace.LoadAsync();
+            var window = new MainWindow(settingsPath)
+            {
+                Width = 900,
+                Height = 600,
+                DataContext = host.Shell
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            host.Shell.TreePaneWidth = 410;
+            host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = 280;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(window.IsVisible, Is.False);
+            Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
+            var saved = await host.UiPreferences.Load();
+            Assert.That(saved.TreePaneWidth, Is.EqualTo(410));
+            Assert.That(saved.AttemptsNameColumnWidth, Is.EqualTo(280));
         }
         finally
         {

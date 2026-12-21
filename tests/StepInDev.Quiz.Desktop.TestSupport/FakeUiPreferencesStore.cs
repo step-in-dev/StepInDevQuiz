@@ -10,6 +10,8 @@ public sealed class FakeUiPreferencesStore : IUiPreferencesStore
 
     public int FailNextUpdateCount { get; set; }
 
+    public int UpdateCallCount { get; private set; }
+
     public string LoadFailureMessage { get; set; } = "Ошибка чтения";
 
     public string UpdateFailureMessage { get; set; } = "Ошибка сохранения";
@@ -40,6 +42,7 @@ public sealed class FakeUiPreferencesStore : IUiPreferencesStore
     {
         ArgumentNullException.ThrowIfNull(update);
         cancellationToken.ThrowIfCancellationRequested();
+        UpdateCallCount++;
         if (FailNextUpdateCount > 0)
         {
             FailNextUpdateCount--;

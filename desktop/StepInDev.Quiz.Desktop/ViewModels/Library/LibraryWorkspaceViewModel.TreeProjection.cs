@@ -23,7 +23,7 @@ public abstract partial class LibraryWorkspaceViewModel
         try
         {
             var preferences = await _preferences.LoadAsync();
-            Shell.ApplyLoadedTreePaneWidthIfUnset(preferences);
+            Shell.ApplyLoadedLayoutWidthsIfUnset(preferences);
             _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
             _preferences.RunWithoutSortSave(() => SortOrder = ReadSortOrder(preferences));
         }

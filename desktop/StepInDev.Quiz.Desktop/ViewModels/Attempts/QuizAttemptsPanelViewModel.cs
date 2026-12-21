@@ -16,11 +16,9 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private readonly Func<QuizEditorViewModel?> _selectedEditor;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly object _gate = new();
-    private readonly DebounceGate _nameColumnWidthSave = new();
     private Guid? _quizId;
     private bool _trackingEnabled;
     private int _syncGeneration;
-    private bool _suppressNameColumnWidthSave;
     private bool _disposed;
     private readonly AttemptAnswersWindowController _answers;
 
@@ -37,7 +35,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         WireRunsController();
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
-        _ = LoadNameColumnWidthAsync();
         _ = PollLoopAsync(_lifetime.Token);
     }
     public QuizErrorAnalysisViewModel ErrorAnalysis { get; }
@@ -497,76 +494,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         return string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
     }
 
-    private async Task LoadNameColumnWidthAsync()
-    {
-        try
-        {
-            var preferences = await _shell.Services.For<IUiPreferencesStore>().UseAsync(
-                store => store.Load(_lifetime.Token));
-            if (_disposed)
-            {
-                return;
-            }
-
-            _suppressNameColumnWidthSave = true;
-            try
-            {
-                NameColumnWidth = preferences.Normalized().AttemptsNameColumnWidth;
-            }
-            finally
-            {
-                _suppressNameColumnWidthSave = false;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
-    }
-
     partial void OnNameColumnWidthChanged(double value)
     {
-        if (_suppressNameColumnWidthSave || _disposed)
+        if (_disposed)
         {
             return;
         }
 
-        var normalized = new UiPreferences(UiPreferences.DefaultTreePaneWidth, AttemptsNameColumnWidth: value)
-            .Normalized()
-            .AttemptsNameColumnWidth;
-        if (Math.Abs(normalized - value) > 0.01)
-        {
-            NameColumnWidth = normalized;
-            return;
-        }
-
-        _ = PersistNameColumnWidthAsync(normalized);
-    }
-
-    private async Task PersistNameColumnWidthAsync(double width)
-    {
-        try
-        {
-            await _nameColumnWidthSave.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                    store.Update(
-                        current => current with { AttemptsNameColumnWidth = width },
-                        cancellationToken));
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
+        _shell.HandleAttemptsNameColumnWidthChanged(value, normalized => NameColumnWidth = normalized);
     }
 }

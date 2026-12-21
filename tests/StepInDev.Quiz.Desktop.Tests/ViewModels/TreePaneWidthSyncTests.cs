@@ -21,7 +21,7 @@ public sealed class TreePaneWidthSyncTests
     }
 
     [Test]
-    public async Task EditingTreePaneWidth_ClampsAndPersistsDebounced()
+    public async Task EditingTreePaneWidth_ClampsWithoutPersistingUntilFlush()
     {
         using var host = new EditorTestHost();
         await host.Workspace.LoadAsync();
@@ -36,12 +36,19 @@ public sealed class TreePaneWidthSyncTests
         Assert.That(host.Shell.TreePaneWidth, Is.EqualTo(UiPreferences.DefaultTreePaneWidth));
 
         host.Shell.TreePaneWidth = 410;
-        await WaitUntilAsync(async () => Math.Abs((await host.UiPreferences.Load()).TreePaneWidth - 410) < 0.01);
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(UiPreferences.DefaultTreePaneWidth));
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
         Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(410));
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
     }
 
     [Test]
-    public async Task SwitchingSections_BeforeDebounceCompletes_KeepsLiveWidth()
+    public async Task SwitchingSections_KeepsLiveWidthWithoutPersistingUntilFlush()
     {
         using var host = new EditorTestHost();
         await host.UiPreferences.Save(UiPreferences.Empty with { TreePaneWidth = 300 });
@@ -54,9 +61,28 @@ public sealed class TreePaneWidthSyncTests
 
         await host.Shell.SelectSectionAsync(WorkspaceSection.Typing);
         Assert.That(host.Shell.TreePaneWidth, Is.EqualTo(440));
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
 
-        await WaitUntilAsync(async () => Math.Abs((await host.UiPreferences.Load()).TreePaneWidth - 440) < 0.01);
+        await host.Shell.FlushOpenWorkspacesAsync();
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
         Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(440));
+    }
+
+    [Test]
+    public async Task RevertingTreePaneWidthToLoadedValue_SkipsPersistOnFlush()
+    {
+        using var host = new EditorTestHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { TreePaneWidth = 300 });
+        await host.Workspace.LoadAsync();
+        Assert.That(host.Shell.TreePaneWidth, Is.EqualTo(300));
+
+        host.Shell.TreePaneWidth = 410;
+        host.Shell.TreePaneWidth = 300;
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(300));
     }
 
     [Test]
@@ -69,15 +95,15 @@ public sealed class TreePaneWidthSyncTests
     }
 
     [Test]
-    public async Task FlushOpenWorkspaces_PersistsDebouncedTreePaneWidthImmediately()
+    public async Task FlushOpenWorkspaces_WhenWidthsUnchanged_SkipsPersist()
     {
         using var host = new EditorTestHost();
         await host.Workspace.LoadAsync();
-        host.Shell.TreePaneWidth = 410;
 
         await host.Shell.FlushOpenWorkspacesAsync();
 
-        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(410));
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(UiPreferences.DefaultTreePaneWidth));
     }
 
     [Test]
@@ -107,7 +133,7 @@ public sealed class TreePaneWidthSyncTests
     }
 
     [Test]
-    public async Task PersistFailure_NotifiesUser()
+    public async Task FlushFailure_NotifiesUserAndKeepsPendingEdit()
     {
         using var host = new EditorTestHost();
         await host.Workspace.LoadAsync();
@@ -115,24 +141,67 @@ public sealed class TreePaneWidthSyncTests
         host.UiPreferences.UpdateFailureMessage = "Диск недоступен";
 
         host.Shell.TreePaneWidth = 390;
+        Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
 
-        await WaitUntilAsync(() => Task.FromResult(host.Notifier.Errors.Any()));
+        await host.Shell.FlushOpenWorkspacesAsync();
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(390));
     }
 
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    [Test]
+    public async Task WorkspaceLoad_AppliesSavedAttemptsNameColumnWidth()
     {
-        var deadline = DateTime.UtcNow.AddSeconds(2);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await condition())
-            {
-                return;
-            }
+        using var host = new EditorTestHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { AttemptsNameColumnWidth = 260 });
 
-            await Task.Delay(25);
-        }
+        await host.Workspace.LoadAsync();
 
-        Assert.Fail("Condition was not met within 2 seconds.");
+        Assert.That(host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth, Is.EqualTo(260));
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task EditingAttemptsNameColumnWidth_ClampsAndPersistsOnlyOnFlush()
+    {
+        using var host = new EditorTestHost();
+        await host.Workspace.LoadAsync();
+        var panel = host.Shell.QuizWorkspace.AttemptsPanel;
+
+        panel.NameColumnWidth = UiPreferences.MinAttemptsNameColumnWidth - 10;
+        Assert.That(panel.NameColumnWidth, Is.EqualTo(UiPreferences.MinAttemptsNameColumnWidth));
+
+        panel.NameColumnWidth = UiPreferences.MaxAttemptsNameColumnWidth + 10;
+        Assert.That(panel.NameColumnWidth, Is.EqualTo(UiPreferences.MaxAttemptsNameColumnWidth));
+
+        panel.NameColumnWidth = double.NaN;
+        Assert.That(panel.NameColumnWidth, Is.EqualTo(UiPreferences.DefaultAttemptsNameColumnWidth));
+
+        panel.NameColumnWidth = 290;
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
+        Assert.That((await host.UiPreferences.Load()).AttemptsNameColumnWidth, Is.EqualTo(290));
+    }
+
+    [Test]
+    public async Task FlushOpenWorkspaces_PersistsBothModifiedWidthsInSingleUpdate()
+    {
+        using var host = new EditorTestHost();
+        await host.Workspace.LoadAsync();
+
+        host.Shell.TreePaneWidth = 420;
+        host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = 310;
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+
+        Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(1));
+        var saved = await host.UiPreferences.Load();
+        Assert.That(saved.TreePaneWidth, Is.EqualTo(420));
+        Assert.That(saved.AttemptsNameColumnWidth, Is.EqualTo(310));
     }
 }
