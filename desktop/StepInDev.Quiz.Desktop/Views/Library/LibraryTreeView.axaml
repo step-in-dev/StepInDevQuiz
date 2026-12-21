@@ -194,7 +194,7 @@
                                                           Height="16"
                                                           Margin="0,0,8,0"
                                                           VerticalAlignment="Center"
-                                                          Foreground="#3D4F5F" />
+                                                          Foreground="{StaticResource AppPrimaryBrush}" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding Name}"
                                                            FontWeight="SemiBold"
@@ -217,7 +217,7 @@
                                                           Height="15"
                                                           Margin="0,0,8,0"
                                                           VerticalAlignment="Center"
-                                                          Foreground="#5B6B7A" />
+                                                          Foreground="{StaticResource AppPrimaryBrush}" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding Name}"
                                                            FontWeight="SemiBold"
@@ -343,7 +343,7 @@
                                                       Height="15"
                                                       Margin="0,0,8,0"
                                                       VerticalAlignment="Center"
-                                                      Foreground="#5B6B7A" />
+                                                      Foreground="{StaticResource AppPrimaryBrush}" />
                                             <TextBlock Grid.Column="1"
                                                        Text="{Binding DisplayTitle}"
                                                        TextWrapping="NoWrap"
