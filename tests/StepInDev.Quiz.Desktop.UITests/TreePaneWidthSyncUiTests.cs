@@ -82,6 +82,7 @@ public sealed class TreePaneWidthSyncUiTests
             TimeSpan.FromSeconds(2));
         panel.ShowResultsChrome = true;
         panel.HasAttempts = true;
+        panel.Dispose();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(panel.NameColumnWidth, Is.EqualTo(260));

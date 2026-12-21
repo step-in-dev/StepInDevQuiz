@@ -1,6 +1,5 @@
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
-using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;

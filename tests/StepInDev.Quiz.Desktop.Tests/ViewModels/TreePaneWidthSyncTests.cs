@@ -103,18 +103,24 @@ public sealed class TreePaneWidthSyncTests
             .AddSingleton<IUiPreferencesStore>(store)
             .BuildServiceProvider();
         var shell = new MainViewModel();
+        try
+        {
+            shell.TreePaneWidth = 410;
+            shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = 290;
+            Assert.That(store.UpdateCallCount, Is.EqualTo(0));
 
-        shell.TreePaneWidth = 410;
-        shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = 290;
-        Assert.That(store.UpdateCallCount, Is.EqualTo(0));
+            shell.AttachServicesForTests(services);
+            await shell.FlushOpenWorkspacesAsync();
 
-        shell.AttachServicesForTests(services);
-        await shell.FlushOpenWorkspacesAsync();
-
-        Assert.That(store.UpdateCallCount, Is.EqualTo(1));
-        var saved = await store.Load();
-        Assert.That(saved.TreePaneWidth, Is.EqualTo(410));
-        Assert.That(saved.AttemptsNameColumnWidth, Is.EqualTo(290));
+            Assert.That(store.UpdateCallCount, Is.EqualTo(1));
+            var saved = await store.Load();
+            Assert.That(saved.TreePaneWidth, Is.EqualTo(410));
+            Assert.That(saved.AttemptsNameColumnWidth, Is.EqualTo(290));
+        }
+        finally
+        {
+            shell.QuizWorkspace.AttemptsPanel.Dispose();
+        }
     }
 
     [Test]
