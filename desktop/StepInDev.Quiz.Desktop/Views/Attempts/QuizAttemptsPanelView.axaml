@@ -271,7 +271,7 @@
                                                         Classes.viewable="{Binding CanViewAnswers}"
                                                         Tapped="OnAttemptRowTapped"
                                                         Margin="0,0,4,0">
-                                                    <Grid ColumnDefinitions="26,Auto,*"
+                                                    <Grid ColumnDefinitions="26,20,*"
                                                           ColumnSpacing="6">
                                                         <CheckBox Classes="attempt-select-box"
                                                                   IsChecked="{Binding IsSelected, Mode=OneWay}"
@@ -279,9 +279,11 @@
                                                                   ToolTip.Tip="Выбрать" />
                                                         <Button Grid.Column="1"
                                                                 Classes="icon quiet"
-                                                                Width="24"
-                                                                Height="24"
-                                                                MinWidth="24"
+                                                                Width="20"
+                                                                Height="20"
+                                                                MinWidth="20"
+                                                                MinHeight="20"
+                                                                BorderThickness="0"
                                                                 Padding="2"
                                                                 VerticalAlignment="Center"
                                                                 ToolTip.Tip="Ответы"

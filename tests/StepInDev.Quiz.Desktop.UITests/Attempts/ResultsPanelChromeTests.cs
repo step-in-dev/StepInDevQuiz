@@ -379,7 +379,7 @@ public sealed class ResultsPanelChromeTests
     }
 
     [AvaloniaTest]
-    public void AttemptRow_CompactSelectionCheckBox_KeepsPreGroupsRowHeight()
+    public void AttemptRow_ViewableAndNonViewableRows_ShareUniformCompactHeightAndAlignedNames()
     {
         using var host = new EditorTestHost();
         using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
@@ -397,6 +397,17 @@ public sealed class ResultsPanelChromeTests
             Correct: 3,
             Total: 4,
             ProgressUpdatedAt: stamp));
+        var progressRow = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Петрова Анна",
+            Domain.Attempts.QuizAttemptStatus.Opened,
+            QuizContentFixtures.CreatedAt,
+            SubmittedAt: null,
+            Correct: 1,
+            Total: 4,
+            CurrentQuestion: 2,
+            QuestionCount: 4,
+            ProgressUpdatedAt: stamp));
         var legacyRow = new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Legacy без прогресса",
@@ -406,8 +417,11 @@ public sealed class ResultsPanelChromeTests
             Correct: null,
             Total: null));
         Assert.That(viewableRow.CanViewAnswers, Is.True);
+        Assert.That(progressRow.CanViewAnswers, Is.True);
+        Assert.That(progressRow.HasQuestionProgress, Is.True);
         Assert.That(legacyRow.CanViewAnswers, Is.False);
         panel.Attempts.Add(viewableRow);
+        panel.Attempts.Add(progressRow);
         panel.Attempts.Add(legacyRow);
 
         var view = new QuizAttemptsPanelView { DataContext = panel };
@@ -422,7 +436,7 @@ public sealed class ResultsPanelChromeTests
             .OfType<CheckBox>()
             .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
             .ToList();
-        Assert.That(rowCheckBoxes, Has.Count.EqualTo(2));
+        Assert.That(rowCheckBoxes, Has.Count.EqualTo(3));
         Assert.That(headerCheckBox.Bounds.Height, Is.LessThanOrEqualTo(20.5));
         foreach (var checkBox in rowCheckBoxes)
         {
@@ -433,17 +447,46 @@ public sealed class ResultsPanelChromeTests
             .OfType<Border>()
             .Where(border => border.Classes.Contains("attempt-item"))
             .ToList();
-        Assert.That(attemptBorders, Has.Count.EqualTo(2));
-        Assert.That(attemptBorders[0].Bounds.Height, Is.EqualTo(45.0).Within(1.0),
-            "Viewable attempt row should match pre-groups height (45px)");
-        Assert.That(attemptBorders[1].Bounds.Height, Is.LessThanOrEqualTo(45.0),
-            "Non-viewable attempt row should not exceed viewable row height");
+        Assert.That(attemptBorders, Has.Count.EqualTo(3));
+        foreach (var border in attemptBorders)
+        {
+            Assert.That(border.Bounds.Height, Is.EqualTo(41.0).Within(1.0),
+                "All attempt rows should share the compact 41px height");
+        }
+
+        Assert.That(attemptBorders[0].Bounds.Height,
+            Is.EqualTo(attemptBorders[1].Bounds.Height).Within(0.5));
+        Assert.That(attemptBorders[0].Bounds.Height,
+            Is.EqualTo(attemptBorders[2].Bounds.Height).Within(0.5));
+
+        var eyeButtons = attemptBorders
+            .Select(border => border.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(button => ToolTip.GetTip(button)?.ToString() == "Ответы"))
+            .ToList();
+        foreach (var eyeButton in eyeButtons.Take(2))
+        {
+            Assert.That(eyeButton.IsVisible, Is.True);
+            Assert.That(eyeButton.Bounds.Width, Is.EqualTo(20.0).Within(0.5));
+            Assert.That(eyeButton.Bounds.Height, Is.EqualTo(20.0).Within(0.5));
+        }
+
+        Assert.That(eyeButtons[2].IsVisible, Is.False);
+
+        var nameOriginsX = attemptBorders
+            .Select(border => border.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .First(tb => tb.Text is "Иванов Иван" or "Петрова Анна" or "Legacy без прогресса")
+                .TranslatePoint(default, window)!.Value.X)
+            .ToList();
+        Assert.That(nameOriginsX[1], Is.EqualTo(nameOriginsX[0]).Within(0.5));
+        Assert.That(nameOriginsX[2], Is.EqualTo(nameOriginsX[0]).Within(0.5));
 
         Click(window, rowCheckBoxes[0], Center(rowCheckBoxes[0]));
         Assert.That(panel.Selection.SelectedCount, Is.EqualTo(1));
 
         Click(window, headerCheckBox, Center(headerCheckBox));
-        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(2));
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(3));
     }
 
     private static Point Center(Visual visual) =>
