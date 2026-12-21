@@ -37,13 +37,24 @@ internal sealed class LayoutWidthsController
 
     public async Task FlushAsync()
     {
-        var treePaneWidth = _treePaneWidth.CapturePendingWidth();
-        var attemptsNameColumnWidth = _attemptsNameColumnWidth.CapturePendingWidth();
-        if ((treePaneWidth is null && attemptsNameColumnWidth is null) || !_shell.Services.IsReady)
+        while (_shell.Services.IsReady)
         {
-            return;
-        }
+            var treePaneWidth = _treePaneWidth.CapturePendingWidth();
+            var attemptsNameColumnWidth = _attemptsNameColumnWidth.CapturePendingWidth();
+            if (treePaneWidth is null && attemptsNameColumnWidth is null)
+            {
+                return;
+            }
 
+            if (!await TryPersistAsync(treePaneWidth, attemptsNameColumnWidth))
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task<bool> TryPersistAsync(double? treePaneWidth, double? attemptsNameColumnWidth)
+    {
         try
         {
             await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
@@ -57,10 +68,13 @@ internal sealed class LayoutWidthsController
             {
                 _attemptsNameColumnWidth.MarkPersisted(savedAttemptsWidth);
             }
+
+            return true;
         }
         catch (Exception ex)
         {
             _shell.NotifyCaughtError(ex);
+            return false;
         }
     }
 

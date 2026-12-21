@@ -16,6 +16,8 @@ public sealed class FakeUiPreferencesStore : IUiPreferencesStore
 
     public string UpdateFailureMessage { get; set; } = "Ошибка сохранения";
 
+    public Func<Task>? BeforeUpdateAsync { get; set; }
+
     public Task<UiPreferences> Load(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -43,6 +45,11 @@ public sealed class FakeUiPreferencesStore : IUiPreferencesStore
         ArgumentNullException.ThrowIfNull(update);
         cancellationToken.ThrowIfCancellationRequested();
         UpdateCallCount++;
+        if (BeforeUpdateAsync is not null)
+        {
+            await BeforeUpdateAsync();
+        }
+
         if (FailNextUpdateCount > 0)
         {
             FailNextUpdateCount--;

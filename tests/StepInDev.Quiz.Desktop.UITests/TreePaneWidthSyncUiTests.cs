@@ -66,6 +66,29 @@ public sealed class TreePaneWidthSyncUiTests
     }
 
     [AvaloniaTest]
+    public async Task ShowingWindowAfterLoad_AppliesSavedAttemptsNameColumnWidth()
+    {
+        using var host = new EditorTestHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { AttemptsNameColumnWidth = 260 });
+        await host.Shell.QuizWorkspace.LoadAsync();
+        await host.Shell.QuizWorkspace.SelectQuizAsync(host.Seed.Id);
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        host.Shell.QuizWorkspace.IsResultsTabSelected = true;
+        var panel = host.Shell.QuizWorkspace.AttemptsPanel;
+        Dispatcher.UIThread.RunJobs();
+        UiPump.Until(
+            () => panel.EmptyMessage != "Выберите тест.",
+            TimeSpan.FromSeconds(2));
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.NameColumnWidth, Is.EqualTo(260));
+        Assert.That(FindNameColumnGrid(window).ColumnDefinitions[0].ActualWidth, Is.EqualTo(260).Within(1));
+    }
+
+    [AvaloniaTest]
     public async Task DraggingTreePaneSplitter_UpdatesSharedWidth()
     {
         using var host = new EditorTestHost();
@@ -101,4 +124,12 @@ public sealed class TreePaneWidthSyncUiTests
         window.GetVisualDescendants()
             .OfType<GridSplitter>()
             .First(control => control.IsEffectivelyVisible);
+
+    private static Grid FindNameColumnGrid(Window window) =>
+        (Grid)window.GetVisualDescendants()
+            .OfType<GridSplitter>()
+            .First(control =>
+                control.IsEffectivelyVisible
+                && ToolTip.GetTip(control) as string == "Перетащите, чтобы изменить ширину колонки")
+            .Parent!;
 }
