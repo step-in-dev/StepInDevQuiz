@@ -73,6 +73,9 @@ public static class QuizWebHost
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
         builder.Services.AddHostedService<ImagePurgeHostedService>();
+        builder.Services.AddSingleton<ReverseDnsLookup>(ClientHostNameResolver.DefaultLookupAsync);
+        builder.Services.AddSingleton<ClientHostNameResolver>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<ClientHostNameResolver>());
     }
 
     private static WebApplication Build(WebApplicationBuilder builder)

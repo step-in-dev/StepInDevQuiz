@@ -25,6 +25,8 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.Property(attempt => attempt.QuestionCount);
         builder.Property(attempt => attempt.ClientIpAddress)
             .HasMaxLength(QuizAttemptLimits.ClientIpAddressMaxLength);
+        builder.Property(attempt => attempt.ClientHostName)
+            .HasMaxLength(QuizAttemptLimits.ClientHostNameMaxLength);
         builder.Property(attempt => attempt.AnswersJson);
         builder.Property(attempt => attempt.GradeJson);
         builder.Property(attempt => attempt.QuizSnapshotJson);

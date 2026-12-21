@@ -24,7 +24,8 @@ public sealed record QuizAttemptSummary(
     DateTimeOffset? ProgressUpdatedAt = null,
     int? CurrentQuestion = null,
     int? QuestionCount = null,
-    Guid RunId = default);
+    Guid RunId = default,
+    string? ClientHostName = null);
 
 public sealed record QuizAttemptDetail(
     Guid Id,

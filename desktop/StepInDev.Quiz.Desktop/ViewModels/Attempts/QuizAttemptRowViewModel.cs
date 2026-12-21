@@ -25,6 +25,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         Total = summary.Total;
         FocusLossCount = summary.FocusLossCount;
         ClientIpAddress = summary.ClientIpAddress;
+        ClientHostName = summary.ClientHostName;
         CurrentQuestion = summary.CurrentQuestion;
         QuestionCount = summary.QuestionCount;
         RunId = summary.RunId;
@@ -52,6 +53,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public int? FocusLossCount { get; private set; }
 
     public string? ClientIpAddress { get; private set; }
+
+    public string? ClientHostName { get; private set; }
 
     public int? CurrentQuestion { get; private set; }
 
@@ -83,9 +86,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(summary);
         return (Id, FullName, Status, OpenedAt, SubmittedAt, ProgressUpdatedAt,
-                Correct, Total, FocusLossCount, ClientIpAddress, CurrentQuestion, QuestionCount, RunId)
+                Correct, Total, FocusLossCount, ClientIpAddress, ClientHostName, CurrentQuestion, QuestionCount, RunId)
             == (summary.Id, summary.FullName, summary.Status, summary.OpenedAt, summary.SubmittedAt, summary.ProgressUpdatedAt,
-                summary.Correct, summary.Total, summary.FocusLossCount, summary.ClientIpAddress, summary.CurrentQuestion, summary.QuestionCount, summary.RunId);
+                summary.Correct, summary.Total, summary.FocusLossCount, summary.ClientIpAddress, summary.ClientHostName, summary.CurrentQuestion, summary.QuestionCount, summary.RunId);
     }
 
     /// <summary>
@@ -105,9 +108,11 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             || FocusLossCount != summary.FocusLossCount;
         var revisionChanged = ProgressUpdatedAt != summary.ProgressUpdatedAt;
         var ipChanged = ClientIpAddress != summary.ClientIpAddress;
+        var hostChanged = ClientHostName != summary.ClientHostName;
         var positionChanged = CurrentQuestion != summary.CurrentQuestion
             || QuestionCount != summary.QuestionCount;
-        if (!scoreChanged && !revisionChanged && !ipChanged && !positionChanged)
+        var unchanged = !scoreChanged && !revisionChanged && !ipChanged;
+        if (unchanged && !hostChanged && !positionChanged)
         {
             return true;
         }
@@ -133,11 +138,22 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ProgressUpdatedAt = summary.ProgressUpdatedAt;
         }
 
-        if (ipChanged)
+        if (ipChanged || hostChanged)
         {
-            ClientIpAddress = summary.ClientIpAddress;
-            OnPropertyChanged(nameof(ClientIpAddress));
-            OnPropertyChanged(nameof(ClientIpText));
+            if (ipChanged)
+            {
+                ClientIpAddress = summary.ClientIpAddress;
+                OnPropertyChanged(nameof(ClientIpAddress));
+            }
+
+            if (hostChanged)
+            {
+                ClientHostName = summary.ClientHostName;
+                OnPropertyChanged(nameof(ClientHostName));
+            }
+
+            OnPropertyChanged(nameof(ClientComputerText));
+            OnPropertyChanged(nameof(ClientComputerTooltipText));
         }
 
         if (positionChanged)
@@ -219,8 +235,38 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ? count.ToString(CultureInfo.CurrentCulture)
             : "—";
 
-    public string ClientIpText =>
-        string.IsNullOrWhiteSpace(ClientIpAddress) ? "—" : ClientIpAddress;
+    public string ClientComputerText
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(ClientHostName))
+            {
+                return FormatShortHostName(ClientHostName);
+            }
+
+            return string.IsNullOrWhiteSpace(ClientIpAddress) ? "—" : ClientIpAddress;
+        }
+    }
+
+    public string? ClientComputerTooltipText
+    {
+        get
+        {
+            var hasHost = !string.IsNullOrWhiteSpace(ClientHostName);
+            var hasIp = !string.IsNullOrWhiteSpace(ClientIpAddress);
+            if (hasHost && hasIp)
+            {
+                return $"{ClientHostName}{Environment.NewLine}{ClientIpAddress}";
+            }
+
+            if (hasHost)
+            {
+                return ClientHostName;
+            }
+
+            return hasIp ? ClientIpAddress : null;
+        }
+    }
 
     public string DisplayTimeText =>
         (SubmittedAt ?? OpenedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
@@ -255,7 +301,14 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ProgressUpdatedAt,
             CurrentQuestion,
             QuestionCount,
-            RunId);
+            RunId,
+            ClientHostName);
+
+    private static string FormatShortHostName(string hostName)
+    {
+        var dot = hostName.IndexOf('.');
+        return dot > 0 ? hostName[..dot] : hostName;
+    }
 
     private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
         (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt, RunId)

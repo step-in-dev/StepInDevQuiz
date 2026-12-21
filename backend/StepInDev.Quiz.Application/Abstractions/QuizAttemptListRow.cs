@@ -15,4 +15,5 @@ public sealed record QuizAttemptListRow(
     DateTimeOffset? ProgressUpdatedAt = null,
     int? CurrentQuestion = null,
     int? QuestionCount = null,
-    Guid RunId = default);
+    Guid RunId = default,
+    string? ClientHostName = null);

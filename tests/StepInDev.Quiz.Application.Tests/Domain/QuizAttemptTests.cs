@@ -355,4 +355,85 @@ public sealed class QuizAttemptTests
         Assert.Throws<ArgumentException>(() => attempt.Rename(""));
         Assert.Throws<ArgumentException>(() => attempt.Rename("   "));
     }
+
+    [Test]
+    public void SetClientHostName_TrimsAndTurnsWhitespaceIntoNull()
+    {
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+
+        attempt.SetClientHostName("  pc-05.school.local  ");
+        Assert.That(attempt.ClientHostName, Is.EqualTo("pc-05.school.local"));
+
+        attempt.SetClientHostName("   ");
+        Assert.That(attempt.ClientHostName, Is.Null);
+
+        attempt.SetClientHostName(null);
+        Assert.That(attempt.ClientHostName, Is.Null);
+    }
+
+    [Test]
+    public void SaveProgress_PreservesClientHostNameWhenIpUnchangedOrOmitted()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt, clientIpAddress: "10.0.0.8");
+        attempt.SetClientHostName("pc-05.school.local");
+
+        attempt.SaveProgress(Progress(openedAt.AddMinutes(1), "10.0.0.8"));
+        Assert.That(attempt.ClientHostName, Is.EqualTo("pc-05.school.local"));
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+
+        attempt.SaveProgress(Progress(openedAt.AddMinutes(2), "  "));
+        Assert.That(attempt.ClientHostName, Is.EqualTo("pc-05.school.local"));
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+    }
+
+    [Test]
+    public void SaveProgress_ClearsClientHostNameWhenIpChanges()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt, clientIpAddress: "10.0.0.8");
+        attempt.SetClientHostName("pc-05.school.local");
+
+        attempt.SaveProgress(Progress(openedAt.AddMinutes(1), "10.0.0.9"));
+
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.9"));
+        Assert.That(attempt.ClientHostName, Is.Null);
+    }
+
+    [Test]
+    public void Submit_PreservesClientHostNameWhenIpUnchanged()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt, clientIpAddress: "10.0.0.8");
+        attempt.SetClientHostName("pc-05.school.local");
+
+        attempt.Submit(Progress(openedAt.AddMinutes(5), "10.0.0.8"));
+
+        Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+        Assert.That(attempt.ClientHostName, Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
+    public void Submit_ClearsClientHostNameWhenIpChangesOrBecomesNull()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var changed = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt, clientIpAddress: "10.0.0.8");
+        changed.SetClientHostName("pc-05.school.local");
+        changed.Submit(Progress(openedAt.AddMinutes(5), "10.0.0.9"));
+        Assert.That(changed.ClientIpAddress, Is.EqualTo("10.0.0.9"));
+        Assert.That(changed.ClientHostName, Is.Null);
+
+        var cleared = QuizAttempt.Open(Guid.NewGuid(), "Bob", openedAt, clientIpAddress: "10.0.0.8");
+        cleared.SetClientHostName("pc-05.school.local");
+        cleared.Submit(Progress(openedAt.AddMinutes(5)));
+        Assert.That(cleared.ClientIpAddress, Is.Null);
+        Assert.That(cleared.ClientHostName, Is.Null);
+    }
+
+    private static QuizAttemptProgress Progress(DateTimeOffset timestamp, string? clientIpAddress = null) =>
+        new(1, 1, AnswersJson, GradeJson, SnapshotJson, timestamp, ClientIpAddress: clientIpAddress);
 }

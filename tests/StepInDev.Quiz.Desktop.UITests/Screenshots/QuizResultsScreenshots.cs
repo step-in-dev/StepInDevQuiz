@@ -47,7 +47,7 @@ public sealed class QuizResultsScreenshots
             Correct: 1,
             Total: 5,
             FocusLossCount: 0,
-            ClientIpAddress: "192.168.1.10")));
+            ClientIpAddress: "192.168.1.10", ClientHostName: "pc-05.school.local")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Петрова Анна Сергеевна",
@@ -59,7 +59,7 @@ public sealed class QuizResultsScreenshots
             FocusLossCount: 2,
             ClientIpAddress: "192.168.1.20",
             CurrentQuestion: 1,
-            QuestionCount: 12)));
+            QuestionCount: 12, ClientHostName: "CAB12-03")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Сидоров Пётр",
@@ -71,7 +71,7 @@ public sealed class QuizResultsScreenshots
             FocusLossCount: 1,
             ClientIpAddress: "192.168.1.30",
             CurrentQuestion: 7,
-            QuestionCount: 12)));
+            QuestionCount: 12, ClientHostName: "DESKTOP-LONGHOST123.school.local")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Козлова Мария",

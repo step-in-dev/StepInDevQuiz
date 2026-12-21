@@ -225,7 +225,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(updated.CanViewAnswers, Is.True);
         Assert.That(updated.StatusText, Is.EqualTo("В процессе"));
         Assert.That(updated.FocusLossText, Is.EqualTo("3"));
-        Assert.That(updated.ClientIpText, Is.EqualTo("10.0.0.8"));
+        Assert.That(updated.ClientComputerText, Is.EqualTo("10.0.0.8"));
     }
 
     [Test]

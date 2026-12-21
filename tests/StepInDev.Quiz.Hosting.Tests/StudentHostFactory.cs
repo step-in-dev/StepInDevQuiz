@@ -14,7 +14,7 @@ public sealed class StudentHostFactory : IDisposable
     private readonly string _contentRoot;
     private readonly WebApplication _app;
 
-    public StudentHostFactory()
+    public StudentHostFactory(Action<WebApplicationBuilder>? configureBuilder = null)
     {
         var id = Guid.NewGuid().ToString("N");
         _dbPath = Path.Combine(Path.GetTempPath(), $"quiz-host-tests-{id}.db");
@@ -31,6 +31,7 @@ public sealed class StudentHostFactory : IDisposable
             {
                 builder.WebHost.UseTestServer();
                 builder.Services.AddTransient<IStartupFilter, AssignLoopbackRemoteIpStartupFilter>();
+                configureBuilder?.Invoke(builder);
             });
         _app.StartAsync().GetAwaiter().GetResult();
     }

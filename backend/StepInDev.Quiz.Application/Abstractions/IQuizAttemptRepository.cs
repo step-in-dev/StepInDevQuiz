@@ -54,4 +54,14 @@ public interface IQuizAttemptRepository
         Guid id,
         string fullName,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets <c>ClientHostName</c> when the attempt still has <paramref name="expectedIpAddress"/>.
+    /// Returns <see langword="false"/> if missing, IP changed, or the same hostname is already stored.
+    /// </summary>
+    Task<bool> TryUpdateClientHostName(
+        Guid id,
+        string expectedIpAddress,
+        string hostName,
+        CancellationToken cancellationToken = default);
 }

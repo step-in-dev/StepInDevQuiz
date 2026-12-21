@@ -73,7 +73,8 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
                 attempt.QuestionCount,
-                attempt.RunId))
+                attempt.RunId,
+                attempt.ClientHostName))
             .ToList();
         return Task.FromResult(attempts);
     }
@@ -185,6 +186,27 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         }
 
         attempt.Rename(fullName);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryUpdateClientHostName(
+        Guid id,
+        string expectedIpAddress,
+        string hostName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedIpAddress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostName);
+        var trimmedIp = expectedIpAddress.Trim();
+        var trimmedHost = hostName.Trim();
+        if (!_items.TryGetValue(id, out var attempt)
+            || !string.Equals(attempt.ClientIpAddress, trimmedIp, StringComparison.Ordinal)
+            || string.Equals(attempt.ClientHostName, trimmedHost, StringComparison.Ordinal))
+        {
+            return Task.FromResult(false);
+        }
+
+        attempt.SetClientHostName(trimmedHost);
         return Task.FromResult(true);
     }
 }

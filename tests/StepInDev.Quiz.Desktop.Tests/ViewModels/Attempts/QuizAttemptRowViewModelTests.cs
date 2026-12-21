@@ -117,16 +117,16 @@ public sealed class QuizAttemptRowViewModelTests
     }
 
     [Test]
-    public void ClientIpText_WithoutAddress_ShowsEmDash()
+    public void ClientComputerText_WithoutAddress_ShowsEmDash()
     {
         var row = CreateRow("Alice");
 
-        Assert.That(row.ClientIpText, Is.EqualTo("—"));
+        Assert.That(row.ClientComputerText, Is.EqualTo("—"));
         Assert.That(row.ClientIpAddress, Is.Null);
     }
 
     [Test]
-    public void ClientIpText_WithAddress_ShowsAddress()
+    public void ClientComputerText_WithAddress_ShowsAddress()
     {
         var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
@@ -138,7 +138,7 @@ public sealed class QuizAttemptRowViewModelTests
             Total: 1,
             ClientIpAddress: "192.168.0.10"));
 
-        Assert.That(row.ClientIpText, Is.EqualTo("192.168.0.10"));
+        Assert.That(row.ClientComputerText, Is.EqualTo("192.168.0.10"));
         Assert.That(row.ClientIpAddress, Is.EqualTo("192.168.0.10"));
     }
 
@@ -209,7 +209,7 @@ public sealed class QuizAttemptRowViewModelTests
                 ClientIpAddress: "10.0.0.2")),
             Is.True);
         Assert.That(row.ClientIpAddress, Is.EqualTo("10.0.0.2"));
-        Assert.That(row.ClientIpText, Is.EqualTo("10.0.0.2"));
+        Assert.That(row.ClientComputerText, Is.EqualTo("10.0.0.2"));
     }
 
     [Test]

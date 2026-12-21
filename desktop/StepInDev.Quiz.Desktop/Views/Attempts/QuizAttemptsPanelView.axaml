@@ -204,7 +204,7 @@
                                                Margin="0,0,12,0"
                                                ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                     <TextBlock Grid.Column="5"
-                                               Text="IP"
+                                               Text="Компьютер"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
@@ -355,12 +355,12 @@
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                                         <TextBlock Grid.Column="5"
-                                                                   Text="{Binding ClientIpText}"
+                                                                   Text="{Binding ClientComputerText}"
                                                                    VerticalAlignment="Center"
                                                                    Opacity="0.8"
                                                                    Margin="0,0,12,0"
                                                                    TextTrimming="CharacterEllipsis"
-                                                                   ToolTip.Tip="{Binding ClientIpAddress}" />
+                                                                   ToolTip.Tip="{Binding ClientComputerTooltipText}" />
                                                         <TextBlock Grid.Column="6"
                                                                    Text="{Binding DisplayTimeText}"
                                                                    VerticalAlignment="Center"

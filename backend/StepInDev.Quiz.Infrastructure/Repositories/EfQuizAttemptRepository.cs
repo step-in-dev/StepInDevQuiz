@@ -77,7 +77,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
                 attempt.QuestionCount,
-                attempt.RunId))
+                attempt.RunId,
+                attempt.ClientHostName))
             .ToListAsync(cancellationToken);
         return rows
             .OrderByDescending(attempt => attempt.OpenedAt)
@@ -236,6 +237,11 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                     .SetProperty(attempt => attempt.ProgressUpdatedAt, progress.Timestamp)
                     .SetProperty(attempt => attempt.ClientIpAddress, progress.ClientIpAddress)
                     .SetProperty(
+                        attempt => attempt.ClientHostName,
+                        attempt => attempt.ClientIpAddress == progress.ClientIpAddress
+                            ? attempt.ClientHostName
+                            : null)
+                    .SetProperty(
                         attempt => attempt.QuestionCount,
                         attempt => questionCount ?? attempt.QuestionCount)
                     .SetProperty(
@@ -268,6 +274,35 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
             .Where(attempt => attempt.Id == id)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(attempt => attempt.FullName, trimmed),
+                cancellationToken);
+
+        var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);
+        if (tracked is not null)
+        {
+            _db.Entry(tracked).State = EntityState.Detached;
+        }
+
+        return updated > 0;
+    }
+
+    public async Task<bool> TryUpdateClientHostName(
+        Guid id,
+        string expectedIpAddress,
+        string hostName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedIpAddress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostName);
+        var trimmedIp = expectedIpAddress.Trim();
+        var trimmedHost = hostName.Trim();
+
+        var updated = await _db.QuizAttempts
+            .Where(attempt =>
+                attempt.Id == id
+                && attempt.ClientIpAddress == trimmedIp
+                && (attempt.ClientHostName == null || attempt.ClientHostName != trimmedHost))
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(attempt => attempt.ClientHostName, trimmedHost),
                 cancellationToken);
 
         var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);

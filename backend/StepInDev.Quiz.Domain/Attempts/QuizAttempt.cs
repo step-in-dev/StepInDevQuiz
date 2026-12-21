@@ -36,6 +36,8 @@ public sealed class QuizAttempt
 
     public string? ClientIpAddress { get; private set; }
 
+    public string? ClientHostName { get; private set; }
+
     public string? AnswersJson { get; private set; }
 
     public string? GradeJson { get; private set; }
@@ -121,7 +123,12 @@ public sealed class QuizAttempt
         ProgressUpdatedAt = progress.Timestamp;
         if (!string.IsNullOrWhiteSpace(progress.ClientIpAddress))
         {
-            ClientIpAddress = progress.ClientIpAddress.Trim();
+            var nextIp = progress.ClientIpAddress.Trim();
+            if (!string.Equals(ClientIpAddress, nextIp, StringComparison.Ordinal))
+            {
+                ClientIpAddress = nextIp;
+                ClientHostName = null;
+            }
         }
 
         if (progress.QuestionCount is int nextCount)
@@ -147,9 +154,21 @@ public sealed class QuizAttempt
 
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = progress.Timestamp;
-        ClientIpAddress = string.IsNullOrWhiteSpace(progress.ClientIpAddress)
+        var nextIp = string.IsNullOrWhiteSpace(progress.ClientIpAddress)
             ? null
             : progress.ClientIpAddress.Trim();
+        if (!string.Equals(ClientIpAddress, nextIp, StringComparison.Ordinal))
+        {
+            ClientIpAddress = nextIp;
+            ClientHostName = null;
+        }
+    }
+
+    public void SetClientHostName(string? hostName)
+    {
+        ClientHostName = string.IsNullOrWhiteSpace(hostName)
+            ? null
+            : hostName.Trim();
     }
 
     public void ApplyRegrade(int correct, int total, string gradeJson)

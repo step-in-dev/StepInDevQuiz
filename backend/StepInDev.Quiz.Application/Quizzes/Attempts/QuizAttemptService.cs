@@ -82,7 +82,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
                 attempt.QuestionCount,
-                attempt.RunId))
+                attempt.RunId,
+                attempt.ClientHostName))
             .ToList();
     }
 

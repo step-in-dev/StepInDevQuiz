@@ -115,9 +115,17 @@ public static class QuizEndpoints
         QuizSubmission submission,
         HttpContext httpContext,
         IQuizTakingService taking,
+        ClientHostNameResolver hostNames,
         CancellationToken cancellationToken)
     {
-        return Results.Ok(await taking.Grade(code, submission, ClientIp.From(httpContext), cancellationToken));
+        var ip = ClientIp.From(httpContext);
+        var grade = await taking.Grade(code, submission, ip, cancellationToken);
+        if (submission.AttemptId is Guid attemptId)
+        {
+            hostNames.Enqueue(attemptId, ip, force: true);
+        }
+
+        return Results.Ok(grade);
     }
 
     private static async Task<IResult> SaveProgress(
@@ -125,9 +133,16 @@ public static class QuizEndpoints
         QuizSubmission submission,
         HttpContext httpContext,
         IQuizTakingService taking,
+        ClientHostNameResolver hostNames,
         CancellationToken cancellationToken)
     {
-        await taking.SaveProgress(code, submission, ClientIp.From(httpContext), cancellationToken);
+        var ip = ClientIp.From(httpContext);
+        await taking.SaveProgress(code, submission, ip, cancellationToken);
+        if (submission.AttemptId is Guid attemptId)
+        {
+            hostNames.Enqueue(attemptId, ip);
+        }
+
         return Results.NoContent();
     }
 
@@ -146,10 +161,13 @@ public static class QuizEndpoints
         CreateAttemptRequest request,
         HttpContext httpContext,
         IQuizAttemptService attempts,
+        ClientHostNameResolver hostNames,
         CancellationToken cancellationToken)
     {
-        return Results.Ok(
-            await attempts.CreateAttempt(code, request, ClientIp.From(httpContext), cancellationToken));
+        var ip = ClientIp.From(httpContext);
+        var created = await attempts.CreateAttempt(code, request, ip, cancellationToken);
+        hostNames.Enqueue(created.AttemptId, ip);
+        return Results.Ok(created);
     }
 
     private static IResult Index(HttpContext httpContext, IWebHostEnvironment environment)
