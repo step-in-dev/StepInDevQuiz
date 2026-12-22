@@ -1,0 +1,169 @@
+/* Physical ANSI Stamina-inspired keyboard */
+.keyboard-wrap {
+  margin-top: 1.1rem;
+  padding: 0.8rem;
+  background: #eae5db;
+  border: 1px solid #d5cfc3;
+  border-radius: 0.75rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(10, 61, 56, 0.06);
+}
+
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  user-select: none;
+}
+
+.keyboard-row {
+  display: grid;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+  gap: 0.26rem;
+}
+
+.key-spacer {
+  pointer-events: none;
+}
+
+.key {
+  position: relative;
+  height: clamp(2.25rem, 4.7vw, 3.1rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.42rem;
+  border: 1px solid var(--key-border, #c8c2b7);
+  background: var(--key-bg, var(--surface));
+  color: var(--ink);
+  box-shadow:
+    0 2px 0 var(--key-shadow, rgba(10, 61, 56, 0.14)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  font-size: clamp(0.8rem, 1.35vw, 0.98rem);
+  font-weight: 550;
+  line-height: 1;
+  transition:
+    background-color 75ms ease,
+    border-color 75ms ease,
+    color 75ms ease;
+}
+
+.key.is-dual .key-main {
+  position: absolute;
+  bottom: 0.34rem;
+  left: 0.46rem;
+  font-size: 1.02em;
+  font-weight: 600;
+}
+
+.key.is-dual .key-shift {
+  position: absolute;
+  top: 0.28rem;
+  right: 0.42rem;
+  font-size: 0.8em;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.key.is-mod {
+  --key-bg: #e1dcd2;
+  --key-border: #c5bfb3;
+  --key-shadow: #b4aea2;
+  color: #556663;
+  font-size: clamp(0.66rem, 1vw, 0.78rem);
+  font-weight: 550;
+}
+
+.key.is-space {
+  --key-bg: #faf8f3;
+  --key-border: #ccc6bb;
+  --key-shadow: #b9b3a7;
+}
+
+/* Symmetrical finger-zone colors (mirror left/right hands + clear center index split) */
+.zone-lp,
+.zone-rp {
+  --key-bg: #f5dfdc;
+  --key-border: #deb8b2;
+  --key-shadow: #cda19b;
+}
+
+.zone-lr,
+.zone-rr {
+  --key-bg: #f7e9c8;
+  --key-border: #dec68e;
+  --key-shadow: #cbb072;
+}
+
+.zone-lm,
+.zone-rm {
+  --key-bg: #dcefe0;
+  --key-border: #adcfb4;
+  --key-shadow: #94bd9d;
+}
+
+.zone-li {
+  --key-bg: #d5e8f7;
+  --key-border: #9fc4e2;
+  --key-shadow: #85b0d4;
+}
+
+.zone-ri {
+  --key-bg: #e3dff6;
+  --key-border: #bcb3e0;
+  --key-shadow: #a59ad1;
+}
+
+/* Tactile homing ridge on А / О (F / J) */
+.key.is-home::after {
+  content: "";
+  position: absolute;
+  bottom: 0.28rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.75rem;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.42;
+}
+
+/* Solid filled active key & Shift */
+.key.is-target,
+.key.is-target-shift {
+  background: var(--teal);
+  border-color: #08433e;
+  color: #fffefb;
+  box-shadow:
+    0 2px 0 #07332f,
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  font-weight: 700;
+}
+
+.key.is-dual.is-target.is-shift-active .key-shift {
+  opacity: 1;
+  font-weight: 700;
+  font-size: 0.94em;
+}
+
+.key.is-dual.is-target.is-shift-active .key-main {
+  opacity: 0.45;
+}
+
+.key.is-dual.is-target:not(.is-shift-active) .key-shift {
+  opacity: 0.5;
+}
+
+.key.is-wrong {
+  background: var(--bad);
+  border-color: #961e1e;
+  color: #fffefb;
+  box-shadow: 0 2px 0 #751616;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key {
+    transition: none;
+  }
+}

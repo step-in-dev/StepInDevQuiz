@@ -46,6 +46,10 @@ public sealed class TypingTakeE2ETests
 
         var typing = _page.Locator("stepindev-typing");
         await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync(seeded.Title);
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".typing-caret")).ToBeVisibleAsync();
+
         var input = typing.Locator(".typing-input");
         await input.ClickAsync();
 
@@ -54,14 +58,31 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
 
         await typing.Locator(".keyboard-toggle").ClickAsync();
-        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
-        await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".keyboard-wrap")).ToBeHiddenAsync();
         Assert.That(
             await typing.EvaluateAsync<bool>(
                 "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
             Is.True);
 
-        await TypeBody(input, "кот сидит.");
+        await typing.Locator(".keyboard-toggle").ClickAsync();
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
+
+        await TypeBody(input, "кот ");
+        await _page.WaitForFunctionAsync(
+            @"() => {
+                const el = document.querySelector('stepindev-typing');
+                const box = el?.shadowRoot?.querySelector('.typing-box');
+                const current = el?.shadowRoot?.querySelector('.ch.is-current');
+                if (!box || !current) return false;
+                const boxRect = box.getBoundingClientRect();
+                const curRect = current.getBoundingClientRect();
+                const center = boxRect.left + boxRect.width / 2;
+                const noScroll = box.scrollWidth <= box.clientWidth + 1;
+                return noScroll && Math.abs(curRect.left - center) < 4;
+            }");
+
+        await TypeBody(input, "сидит.");
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
         await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("зн/мин");
         await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("Точность");

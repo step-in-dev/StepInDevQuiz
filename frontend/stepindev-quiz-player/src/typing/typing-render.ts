@@ -1,4 +1,5 @@
 import themeStyles from '../theme.css';
+import keyboardStyles from './keyboard.css';
 import { flashWrongKey, renderKeyboard } from './keyboard-render';
 import { layoutBannerText } from './layout-detect';
 import typingStyles from './typing.css';
@@ -12,7 +13,7 @@ import {
 import { recordTypingCompletion } from './typing-progress';
 
 const KEYBOARD_STORAGE_KEY = 'stepindev-typing-keyboard';
-const sheet = themeStyles + typingStyles;
+const sheet = themeStyles + typingStyles + keyboardStyles;
 
 export interface TypingCatalogNav {
   onBack?: () => void;
@@ -50,6 +51,7 @@ export function renderTyping(
   const banner = ownerDocument.createElement('div');
   banner.className = 'layout-banner';
   banner.hidden = true;
+
   const box = ownerDocument.createElement('div');
   box.className = 'typing-box';
   const input = ownerDocument.createElement('input');
@@ -57,16 +59,23 @@ export function renderTyping(
   input.setAttribute('aria-label', 'Поле печати');
   input.autocomplete = 'off';
   input.spellcheck = false;
+  const caret = ownerDocument.createElement('div');
+  caret.className = 'typing-caret';
+  caret.setAttribute('aria-hidden', 'true');
+  const viewport = ownerDocument.createElement('div');
+  viewport.className = 'typing-viewport';
   const text = ownerDocument.createElement('div');
-  text.className = 'typing-text';
+  text.className = 'typing-text is-instant';
   for (const char of documentModel.body) {
     const span = ownerDocument.createElement('span');
-    span.className = 'ch';
+    span.className = char === ' ' ? 'ch is-space' : 'ch';
     span.textContent = char === ' ' ? '\u00a0' : char;
     chars.push(span);
     text.append(span);
   }
-  box.append(input, text);
+  viewport.append(text);
+  box.append(input, caret, viewport);
+
   const keyboard = ownerDocument.createElement('div');
   keyboard.className = 'keyboard-wrap';
   const summary = ownerDocument.createElement('div');
@@ -74,8 +83,21 @@ export function renderTyping(
   summary.hidden = true;
   wrap.append(header.root, hud.root, banner, box, keyboard, summary);
 
+  const syncKeyboardButton = (): void => {
+    hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
+    hud.keyboardBtn.setAttribute('aria-pressed', String(keyboardOn));
+  };
+
+  const toggleKeyboard = (): void => {
+    keyboardOn = !keyboardOn;
+    writeKeyboardPref(keyboardOn);
+    syncKeyboardButton();
+    sync();
+  };
+
   const sync = (): void => {
     paintChars(chars, state);
+    box.classList.toggle('has-error', state.lastErrorKey !== null);
     paintHud(hud, state, documentModel.language);
     banner.hidden = state.suspectedLayout === null;
     if (state.suspectedLayout) {
@@ -84,7 +106,6 @@ export function renderTyping(
     keyboard.hidden = !keyboardOn || state.finishedAtMs !== null;
     if (!keyboard.hidden) {
       renderKeyboard(keyboard, documentModel.language, state);
-      flashWrongKey(keyboard, state.lastErrorCode);
     }
     if (state.finishedAtMs !== null) {
       if (!completionRecorded) {
@@ -95,7 +116,7 @@ export function renderTyping(
       showSummary(summary, state, nav, restart);
       stopTimer();
     }
-    scrollActive(box, chars[state.index] ?? chars[chars.length - 1]);
+    positionTape(text, chars, state.index);
   };
 
   const restart = (): void => {
@@ -104,8 +125,11 @@ export function renderTyping(
     summary.hidden = true;
     box.hidden = false;
     hud.root.hidden = false;
+    text.classList.add('is-instant');
     startTimer();
     sync();
+    void text.offsetWidth;
+    text.classList.remove('is-instant');
     input.focus();
   };
 
@@ -118,10 +142,7 @@ export function renderTyping(
     }
     if (event.key === 'F2') {
       event.preventDefault();
-      keyboardOn = !keyboardOn;
-      writeKeyboardPref(keyboardOn);
-      hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
-      sync();
+      toggleKeyboard();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) {
@@ -133,12 +154,16 @@ export function renderTyping(
     event.preventDefault();
     const previousSeq = state.errorSeq;
     state = applyKeyInput(state, { key: event.key, code: event.code, nowMs: Date.now() });
-    if (state.errorSeq !== previousSeq) {
+    const hadNewError = state.errorSeq !== previousSeq;
+    if (hadNewError) {
       box.classList.remove('is-shake');
       void box.offsetWidth;
       box.classList.add('is-shake');
     }
     sync();
+    if (hadNewError && !keyboard.hidden) {
+      flashWrongKey(keyboard, state.lastErrorCode);
+    }
   };
 
   const blockPaste = (event: Event): void => {
@@ -150,13 +175,10 @@ export function renderTyping(
   input.addEventListener('drop', blockPaste);
   box.addEventListener('click', () => input.focus());
   hud.keyboardBtn.addEventListener('click', () => {
-    keyboardOn = !keyboardOn;
-    writeKeyboardPref(keyboardOn);
-    hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
-    sync();
+    toggleKeyboard();
     input.focus();
   });
-  hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
+  syncKeyboardButton();
 
   const startTimer = (): void => {
     stopTimer();
@@ -175,6 +197,8 @@ export function renderTyping(
 
   startTimer();
   sync();
+  void text.offsetWidth;
+  text.classList.remove('is-instant');
 
   return {
     dispose: () => {
@@ -231,19 +255,29 @@ function buildHeader(
 function buildHud(ownerDocument: Document): HudNodes {
   const root = ownerDocument.createElement('div');
   root.className = 'hud';
+  const metrics = ownerDocument.createElement('div');
+  metrics.className = 'hud-metrics';
   const speed = ownerDocument.createElement('span');
+  speed.className = 'hud-stat';
   const accuracy = ownerDocument.createElement('span');
+  accuracy.className = 'hud-stat';
   const errors = ownerDocument.createElement('span');
+  errors.className = 'hud-stat';
+  metrics.append(speed, accuracy, errors);
+
   const progress = ownerDocument.createElement('div');
   progress.className = 'progress';
   const bar = ownerDocument.createElement('div');
   bar.className = 'progress-bar';
   progress.append(bar);
+
   const keyboardBtn = ownerDocument.createElement('button');
   keyboardBtn.type = 'button';
   keyboardBtn.className = 'keyboard-toggle';
+  keyboardBtn.title = 'Показать или скрыть клавиатуру (F2)';
   keyboardBtn.textContent = 'Клавиатура';
-  root.append(speed, accuracy, errors, progress, keyboardBtn);
+
+  root.append(metrics, progress, keyboardBtn);
   return { root, speed, accuracy, errors, progress: bar, keyboardBtn };
 }
 
@@ -265,7 +299,8 @@ function paintHud(
 function paintChars(chars: HTMLSpanElement[], state: TypingState): void {
   for (let i = 0; i < chars.length; i++) {
     const span = chars[i]!;
-    span.className = 'ch';
+    const isSpace = span.classList.contains('is-space');
+    span.className = isSpace ? 'ch is-space' : 'ch';
     if (i < state.index) {
       span.classList.add('is-done');
     } else if (i === state.index) {
@@ -299,7 +334,7 @@ function showSummary(
   }
   const actions = summary.ownerDocument.createElement('div');
   actions.className = 'summary-actions';
-  actions.append(actionButton(summary.ownerDocument, 'Повторить', restart));
+  actions.append(actionButton(summary.ownerDocument, 'Повторить', restart, true));
   if (nav.onNext) {
     actions.append(actionButton(summary.ownerDocument, 'Следующий текст', nav.onNext));
   }
@@ -313,10 +348,14 @@ function actionButton(
   ownerDocument: Document,
   label: string,
   onClick: () => void,
+  primary = false,
 ): HTMLButtonElement {
   const button = ownerDocument.createElement('button');
   button.type = 'button';
   button.textContent = label;
+  if (primary) {
+    button.className = 'is-primary';
+  }
   button.addEventListener('click', onClick);
   return button;
 }
@@ -328,18 +367,17 @@ function formatElapsed(elapsedMs: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
-function scrollActive(box: HTMLElement, current: HTMLElement | undefined): void {
-  if (current && typeof current.scrollIntoView === 'function') {
-    current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-  box.scrollTop = Math.max(0, (current?.offsetTop ?? 0) - 24);
+function positionTape(text: HTMLElement, chars: readonly HTMLSpanElement[], index: number): void {
+  const current = chars[index];
+  const offset = current ? current.offsetLeft : text.scrollWidth;
+  text.style.transform = `translate3d(${-offset}px, 0, 0)`;
 }
 
 function readKeyboardPref(): boolean {
   try {
-    return localStorage.getItem(KEYBOARD_STORAGE_KEY) === '1';
+    return localStorage.getItem(KEYBOARD_STORAGE_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

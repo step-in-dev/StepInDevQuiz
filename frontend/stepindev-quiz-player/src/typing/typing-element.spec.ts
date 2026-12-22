@@ -21,12 +21,20 @@ afterEach(() => {
 });
 
 describe('stepindev-typing', () => {
-  it('mounts, blocks mistakes, toggles keyboard, and shows the summary', async () => {
+  it('mounts with keyboard enabled by default, blocks mistakes, and shows the summary', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);
     element.setAttribute('src', '/api/typing/texts/ABCDEF');
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const keyboardWrap = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    expect(keyboardWrap.hidden).toBe(false);
+    expect(element.shadowRoot?.querySelector('.keyboard')).toBeInstanceOf(HTMLElement);
+    expect(element.shadowRoot?.querySelector('.typing-caret')).toBeInstanceOf(HTMLElement);
+    expect(element.shadowRoot?.querySelector('.keyboard-toggle')?.classList.contains('is-on')).toBe(
+      true,
+    );
 
     const input = element.shadowRoot?.querySelector('.typing-input');
     expect(input).toBeInstanceOf(HTMLInputElement);
@@ -35,15 +43,39 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
     expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 1');
 
-    typeKey(input as HTMLInputElement, 'F2', 'F2');
-    expect(element.shadowRoot?.querySelector('.keyboard')).toBeInstanceOf(HTMLElement);
-
     typeKey(input as HTMLInputElement, 'о', 'KeyJ');
     typeKey(input as HTMLInputElement, 'т', 'KeyN');
     await waitFor(
       () => element.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
     );
     expect(element.shadowRoot?.querySelector('.summary')?.textContent).toContain('зн/мин');
+    expect(keyboardWrap.hidden).toBe(true);
+  });
+
+  it('highlights target key, shifted legend, and opposite Shift on the bottom letter row', async () => {
+    stubFetch(async () => jsonResponse({ ...sample, body: 'В,' }));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    expect(element.shadowRoot?.querySelector('.key.is-target')?.getAttribute('data-code')).toBe(
+      'KeyD',
+    );
+    expect(
+      element.shadowRoot?.querySelector('.key.is-target-shift')?.getAttribute('data-code'),
+    ).toBe('ShiftRight');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    typeKey(input, 'В', 'KeyD');
+
+    const commaKey = element.shadowRoot?.querySelector('.key.is-target') as HTMLElement;
+    expect(commaKey.dataset.code).toBe('Slash');
+    expect(commaKey.classList.contains('is-dual')).toBe(true);
+    expect(commaKey.classList.contains('is-shift-active')).toBe(true);
+    expect(
+      element.shadowRoot?.querySelector('.key.is-target-shift')?.getAttribute('data-code'),
+    ).toBe('ShiftLeft');
   });
 
   it('shows the layout banner after two wrong-layout keys', async () => {
@@ -77,23 +109,29 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
   });
 
-  it('keeps typing usable after the keyboard toggle', async () => {
+  it('keeps typing usable after toggling the keyboard off and back on', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);
     element.setAttribute('src', '/api/typing/texts/ABCDEF');
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
-    const toggle = element.shadowRoot?.querySelector('.keyboard-toggle');
-    expect(toggle).toBeInstanceOf(HTMLButtonElement);
-    (toggle as HTMLButtonElement).click();
+
+    const toggle = element.shadowRoot?.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    expect(keyboard.hidden).toBe(false);
+
+    toggle.click();
+    expect(keyboard.hidden).toBe(true);
+    expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('0');
+
     const input = element.shadowRoot?.querySelector('.typing-input');
     expect(element.shadowRoot?.activeElement).toBe(input);
     typeKey(input as HTMLInputElement, 'к', 'KeyR');
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
+
     typeKey(input as HTMLInputElement, 'F2', 'F2');
-    const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap');
-    expect(keyboard).toBeInstanceOf(HTMLElement);
-    expect((keyboard as HTMLElement).hidden).toBe(true);
+    expect(keyboard.hidden).toBe(false);
+    expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('1');
   });
 
   it('ignores held F2 repeats', async () => {
@@ -105,11 +143,11 @@ describe('stepindev-typing', () => {
     const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
     typeKey(input, 'F2', 'F2');
     const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
-    expect(keyboard.hidden).toBe(false);
+    expect(keyboard.hidden).toBe(true);
     input.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'F2', code: 'F2', bubbles: true, repeat: true }),
     );
-    expect(keyboard.hidden).toBe(false);
+    expect(keyboard.hidden).toBe(true);
   });
 });
 

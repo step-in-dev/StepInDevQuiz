@@ -2,28 +2,24 @@ import { findKeyForChar, KEYBOARD_LAYOUTS, type KeyHit, type KeySpec } from './k
 import type { TypingLanguage } from './typing-document';
 import type { TypingState } from './typing-engine';
 
+const wrongTimers = new WeakMap<HTMLElement, number>();
+
 export function renderKeyboard(
   container: HTMLElement,
   language: TypingLanguage,
   state: TypingState,
 ): void {
-  container.replaceChildren();
+  const existing = container.firstElementChild;
+  const keyboard =
+    existing instanceof HTMLElement &&
+    existing.classList.contains('keyboard') &&
+    existing.dataset.language === language
+      ? existing
+      : buildKeyboard(container, language);
+
   const expected = state.document.body[state.index] ?? '';
   const hit = expected.length > 0 ? findKeyForChar(language, expected) : null;
-  const keyboard = container.ownerDocument.createElement('div');
-  keyboard.className = 'keyboard';
-  keyboard.setAttribute('aria-hidden', 'true');
-
-  for (const row of KEYBOARD_LAYOUTS[language]) {
-    const rowEl = container.ownerDocument.createElement('div');
-    rowEl.className = 'keyboard-row';
-    for (const spec of row) {
-      rowEl.append(createKey(container.ownerDocument, spec, hit, state.lastErrorCode));
-    }
-    keyboard.append(rowEl);
-  }
-
-  container.append(keyboard);
+  syncTargets(keyboard, hit, state.lastErrorCode === null);
 }
 
 export function flashWrongKey(container: HTMLElement, code: string | null): void {
@@ -34,46 +30,120 @@ export function flashWrongKey(container: HTMLElement, code: string | null): void
   if (!(key instanceof HTMLElement)) {
     return;
   }
+  const previous = wrongTimers.get(key);
+  if (previous !== undefined) {
+    window.clearTimeout(previous);
+  }
   key.classList.add('is-wrong');
-  window.setTimeout(() => key.classList.remove('is-wrong'), 220);
+  const timer = window.setTimeout(() => {
+    key.classList.remove('is-wrong');
+    wrongTimers.delete(key);
+  }, 240);
+  wrongTimers.set(key, timer);
 }
 
-function createKey(
-  ownerDocument: Document,
-  spec: KeySpec,
-  hit: KeyHit | null,
-  lastErrorCode: string | null,
-): HTMLDivElement {
+function buildKeyboard(container: HTMLElement, language: TypingLanguage): HTMLDivElement {
+  container.replaceChildren();
+  const ownerDocument = container.ownerDocument;
+  const keyboard = ownerDocument.createElement('div');
+  keyboard.className = 'keyboard';
+  keyboard.dataset.language = language;
+  keyboard.setAttribute('aria-hidden', 'true');
+
+  for (const row of KEYBOARD_LAYOUTS[language]) {
+    const rowEl = ownerDocument.createElement('div');
+    rowEl.className = 'keyboard-row';
+    for (const spec of row) {
+      rowEl.append(createKey(ownerDocument, spec));
+    }
+    keyboard.append(rowEl);
+  }
+
+  container.append(keyboard);
+  return keyboard;
+}
+
+function createKey(ownerDocument: Document, spec: KeySpec): HTMLDivElement {
   const keyEl = ownerDocument.createElement('div');
-  keyEl.className = `key zone-${spec.zone}`;
+  const span = spec.span ?? 4;
+  keyEl.style.gridColumn = `span ${span}`;
+
+  if (spec.spacer) {
+    keyEl.className = 'key-spacer';
+    return keyEl;
+  }
+
+  keyEl.className = spec.modifier ? 'key is-mod' : `key zone-${spec.zone}`;
   keyEl.dataset.code = spec.code;
-  if (spec.width) {
-    keyEl.style.flexGrow = String(spec.width);
+  if (spec.code === 'Space') {
+    keyEl.classList.add('is-space');
   }
   if (spec.home) {
     keyEl.classList.add('is-home');
   }
-  markTarget(keyEl, spec, hit);
-  if (lastErrorCode && spec.code === lastErrorCode) {
-    keyEl.classList.add('is-wrong');
-  }
-  keyEl.textContent = spec.label ?? spec.unshifted;
+  appendLegend(ownerDocument, keyEl, spec);
   return keyEl;
 }
 
-function markTarget(keyEl: HTMLElement, spec: KeySpec, hit: KeyHit | null): void {
-  if (!hit) {
+function appendLegend(ownerDocument: Document, keyEl: HTMLElement, spec: KeySpec): void {
+  if (spec.label !== undefined) {
+    if (spec.label.length > 0) {
+      const label = ownerDocument.createElement('span');
+      label.className = 'key-label';
+      label.textContent = spec.label;
+      keyEl.append(label);
+    }
     return;
   }
-  if (spec.code === hit.code) {
-    keyEl.classList.add('is-target');
+
+  if (isDualSymbolKey(spec)) {
+    const shifted = ownerDocument.createElement('span');
+    shifted.className = 'key-shift';
+    shifted.textContent = spec.shifted;
+    const main = ownerDocument.createElement('span');
+    main.className = 'key-main';
+    main.textContent = spec.unshifted;
+    keyEl.classList.add('is-dual');
+    keyEl.append(shifted, main);
+    return;
   }
-  if (hit.needsShift && hit.shiftSide === 'left' && spec.code === 'ShiftLeft') {
-    keyEl.classList.add('is-target-shift');
+
+  const main = ownerDocument.createElement('span');
+  main.className = 'key-main';
+  main.textContent = isSingleLetterKey(spec) ? spec.shifted : spec.unshifted;
+  keyEl.append(main);
+}
+
+function syncTargets(keyboard: HTMLElement, hit: KeyHit | null, clearWrong: boolean): void {
+  const keys = keyboard.querySelectorAll<HTMLElement>('.key');
+  for (const keyEl of keys) {
+    const code = keyEl.dataset.code;
+    const isTarget = hit !== null && code === hit.code;
+    const isTargetShift = Boolean(
+      hit?.needsShift &&
+        ((hit.shiftSide === 'left' && code === 'ShiftLeft') ||
+          (hit.shiftSide === 'right' && code === 'ShiftRight')),
+    );
+
+    keyEl.classList.toggle('is-target', isTarget);
+    keyEl.classList.toggle('is-target-shift', isTargetShift);
+    keyEl.classList.toggle('is-shift-active', isTarget && hit.needsShift);
+    if (clearWrong) {
+      keyEl.classList.remove('is-wrong');
+    }
   }
-  if (hit.needsShift && hit.shiftSide === 'right' && spec.code === 'ShiftRight') {
-    keyEl.classList.add('is-target-shift');
-  }
+}
+
+function isSingleLetterKey(spec: KeySpec): boolean {
+  return (
+    spec.unshifted.length === 1 &&
+    spec.shifted !== spec.unshifted &&
+    spec.shifted === spec.unshifted.toUpperCase()
+  );
+}
+
+function isDualSymbolKey(spec: KeySpec): boolean {
+  return spec.unshifted.length > 0 && spec.shifted !== spec.unshifted && !isSingleLetterKey(spec);
 }
 
 function cssEscape(value: string): string {
