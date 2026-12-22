@@ -112,10 +112,10 @@ afterEach(() => {
 });
 
 describe('stepindev-typing-catalog', () => {
-  it('defaults to Russian and shows the keyboard trainer heading', async () => {
+  it('defaults to Russian and shows the catalog heading', async () => {
     stubCatalogFetch();
     const element = await mountCatalog();
-    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Клавиатурный тренажёр');
+    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
     expect(cardTitles(element)).toEqual([
       'Контрольный текст',
       'Дом и двор',
@@ -189,9 +189,7 @@ describe('stepindev-typing-catalog', () => {
       (node) => node.textContent === '← К списку текстов',
     ) as HTMLButtonElement;
     back.click();
-    await waitFor(
-      () => element.shadowRoot?.querySelector('h1')?.textContent === 'Клавиатурный тренажёр',
-    );
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 
     const doneCard = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
     expect(doneCard?.classList.contains('is-done')).toBe(true);
@@ -226,9 +224,7 @@ describe('stepindev-typing-catalog', () => {
       (node) => node.textContent === '← К списку текстов',
     ) as HTMLButtonElement;
     back.click();
-    await waitFor(
-      () => element.shadowRoot?.querySelector('h1')?.textContent === 'Клавиатурный тренажёр',
-    );
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
     expect(cardTitles(element)).toEqual(['Дом і двор']);
   });
 
@@ -247,7 +243,7 @@ describe('stepindev-typing-catalog', () => {
     await waitFor(() =>
       Boolean(element.shadowRoot?.querySelector('.typing-error')?.textContent?.includes('500')),
     );
-    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Клавиатурный тренажёр');
+    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
     expect(element.shadowRoot?.querySelectorAll('.catalog-card').length).toBeGreaterThan(0);
   });
 });
@@ -268,9 +264,7 @@ async function mountCatalog(): Promise<HTMLElement> {
   const element = document.createElement(TYPING_CATALOG_TAG);
   element.setAttribute('src', '/api/typing/catalog/ABCDEF');
   document.body.append(element);
-  await waitFor(
-    () => element.shadowRoot?.querySelector('h1')?.textContent === 'Клавиатурный тренажёр',
-  );
+  await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
   return element;
 }
 

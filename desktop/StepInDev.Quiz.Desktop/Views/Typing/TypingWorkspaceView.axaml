@@ -21,38 +21,65 @@
                 <ColumnDefinition Width="*" MinWidth="240" />
             </Grid.ColumnDefinitions>
 
-            <views:LibraryTreeView ItemIcon="{StaticResource TextDescriptionIcon}"
-                                   DragFormat="x-stepindev-typing-id"
-                                   CreateItemCommand="{Binding NewTextCommand}">
-                <views:LibraryTreeView.HeaderContent>
-                    <StackPanel>
-                        <Button Classes="typing-catalog-tile"
-                                Classes.active="{Binding IsCatalogSelected}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch"
-                                Margin="0,0,0,6"
-                                Command="{Binding SelectCatalogCommand}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <PathIcon Data="{StaticResource BookOpenIcon}"
-                                          Width="16"
-                                          Height="16"
-                                          Margin="0,0,8,0"
-                                          Foreground="{StaticResource AppAccentBrush}" />
-                                <TextBlock Grid.Column="1"
-                                           Text="Каталог текстов"
-                                           FontWeight="Medium"
+            <Grid Grid.Column="0"
+                  RowDefinitions="Auto,*"
+                  RowSpacing="8">
+                <Button Grid.Row="0"
+                        Classes="typing-catalog-tile"
+                        Classes.active="{Binding IsCatalogSelected}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Command="{Binding SelectCatalogCommand}">
+                    <Grid RowDefinitions="Auto,Auto"
+                          ColumnDefinitions="Auto,*,Auto"
+                          RowSpacing="3">
+                        <PathIcon Grid.Row="0"
+                                  Grid.Column="0"
+                                  Data="{StaticResource BookOpenIcon}"
+                                  Width="15"
+                                  Height="15"
+                                  Margin="0,0,6,0"
+                                  VerticalAlignment="Center"
+                                  Foreground="{StaticResource AppAccentBrush}" />
+                        <TextBlock Grid.Row="0"
+                                   Grid.Column="1"
+                                   Text="Каталог для учеников"
+                                   Classes="typing-catalog-title"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Border Grid.Row="0"
+                                Grid.Column="2"
+                                Classes="typing-code-pill"
+                                Margin="6,0,0,0"
+                                IsVisible="{Binding CatalogCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="4"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="Код"
+                                           Classes="typing-code-pill-label"
                                            VerticalAlignment="Center" />
-                                <Border Grid.Column="2"
-                                        Classes="typing-code-pill"
-                                        Margin="8,0,0,0">
-                                    <TextBlock Text="{Binding CatalogCode}"
-                                               FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               VerticalAlignment="Center" />
-                                </Border>
-                            </Grid>
-                        </Button>
+                                <TextBlock Text="{Binding CatalogCode}"
+                                           Classes="typing-code-pill-value"
+                                           FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="0"
+                                   Grid.ColumnSpan="3"
+                                   Text="Ученики выбирают текст сами"
+                                   Classes="typing-catalog-subtitle"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Button>
+
+                <views:LibraryTreeView Grid.Row="1"
+                                       ItemIcon="{StaticResource TextDescriptionIcon}"
+                                       DragFormat="x-stepindev-typing-id"
+                                       CreateItemCommand="{Binding NewTextCommand}">
+                    <views:LibraryTreeView.HeaderContent>
                         <Border Classes="typing-segment-track"
                                 Margin="0,0,0,6">
                             <UniformGrid Columns="4">
@@ -74,56 +101,56 @@
                                         Command="{Binding FilterBeCommand}" />
                             </UniformGrid>
                         </Border>
-                    </StackPanel>
-                </views:LibraryTreeView.HeaderContent>
-                <views:LibraryTreeView.Toolbar>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="2"
-                                VerticalAlignment="Center">
-                        <Button Classes="library-section-action"
-                                ToolTip.Tip="Новый текст"
-                                Command="{Binding NewTextCommand}">
-                            <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
-                        </Button>
-                        <Button Classes="library-section-action"
-                                ToolTip.Tip="Новая папка"
-                                Command="{Binding NewFolderCommand}">
-                            <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
-                        </Button>
-                        <Button Classes="library-section-action"
-                                ToolTip.Tip="Импорт .txt"
-                                Command="{Binding ImportTxtCommand}">
-                            <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
-                        </Button>
-                    </StackPanel>
-                </views:LibraryTreeView.Toolbar>
-                <views:LibraryTreeView.TreeContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Переименовать…"
-                                  Command="{Binding RenameFolderCommand}"
-                                  IsVisible="{Binding IsSingleFolderSelected}" />
-                        <MenuItem Header="Экспорт в .txt…"
-                                  Command="{Binding ExportSelectedCommand}"
-                                  IsVisible="{Binding IsSingleItemSelected}" />
-                        <MenuItem Header="Удалить…"
-                                  Command="{Binding DeleteSelectedCommand}" />
-                    </ContextMenu>
-                </views:LibraryTreeView.TreeContextMenu>
-                <views:LibraryTreeView.BuiltInContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Дублировать в мои тексты"
-                                  Command="{Binding DuplicateBuiltInCommand}"
-                                  IsVisible="{Binding IsBuiltInItemSelected}" />
-                    </ContextMenu>
-                </views:LibraryTreeView.BuiltInContextMenu>
-            </views:LibraryTreeView>
+                    </views:LibraryTreeView.HeaderContent>
+                    <views:LibraryTreeView.Toolbar>
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="2"
+                                    VerticalAlignment="Center">
+                            <Button Classes="library-section-action"
+                                    ToolTip.Tip="Новый текст"
+                                    Command="{Binding NewTextCommand}">
+                                <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
+                            </Button>
+                            <Button Classes="library-section-action"
+                                    ToolTip.Tip="Новая папка"
+                                    Command="{Binding NewFolderCommand}">
+                                <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
+                            </Button>
+                            <Button Classes="library-section-action"
+                                    ToolTip.Tip="Импорт .txt"
+                                    Command="{Binding ImportTxtCommand}">
+                                <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
+                            </Button>
+                        </StackPanel>
+                    </views:LibraryTreeView.Toolbar>
+                    <views:LibraryTreeView.TreeContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Переименовать…"
+                                      Command="{Binding RenameFolderCommand}"
+                                      IsVisible="{Binding IsSingleFolderSelected}" />
+                            <MenuItem Header="Экспорт в .txt…"
+                                      Command="{Binding ExportSelectedCommand}"
+                                      IsVisible="{Binding IsSingleItemSelected}" />
+                            <MenuItem Header="Удалить…"
+                                      Command="{Binding DeleteSelectedCommand}" />
+                        </ContextMenu>
+                    </views:LibraryTreeView.TreeContextMenu>
+                    <views:LibraryTreeView.BuiltInContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Дублировать в мои тексты"
+                                      Command="{Binding DuplicateBuiltInCommand}"
+                                      IsVisible="{Binding IsBuiltInItemSelected}" />
+                        </ContextMenu>
+                    </views:LibraryTreeView.BuiltInContextMenu>
+                </views:LibraryTreeView>
+            </Grid>
 
             <GridSplitter Grid.Column="1"
                           Classes="pane"
                           Background="Transparent" />
 
             <Panel Grid.Column="2">
-                <TextBlock Text="Выберите текст слева или откройте «Каталог текстов»"
+                <TextBlock Text="Выберите текст слева или откройте «Каталог для учеников»"
                            IsVisible="{Binding SelectedRightPane, Converter={x:Static ObjectConverters.IsNull}}"
                            Opacity="0.7"
                            VerticalAlignment="Center"

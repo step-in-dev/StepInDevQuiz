@@ -106,6 +106,41 @@ public sealed class TypingWorkspaceSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task CatalogCard_SitsAboveLibraryTreeAsStudentEntry()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+        var tile = CatalogTile(window);
+        var tree = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+
+        Assert.That(tile.GetVisualAncestors().OfType<LibraryTreeView>(), Is.Empty);
+        Assert.That(ToolTip.GetTip(tile), Is.Null);
+        var tileBottom = tile.TranslatePoint(new Point(0, tile.Bounds.Height), window)
+            ?? throw new AssertionException("Карточка каталога должна быть на окне.");
+        var treeTop = tree.TranslatePoint(new Point(0, 0), window)
+            ?? throw new AssertionException("Дерево текстов должно быть на окне.");
+        Assert.That(treeTop.Y - tileBottom.Y, Is.EqualTo(8).Within(0.5));
+
+        var labels = tile.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToArray();
+        Assert.That(labels, Does.Contain("Каталог для учеников"));
+        Assert.That(labels, Does.Contain("Ученики выбирают текст сами"));
+        Assert.That(labels, Does.Contain("Код"));
+        Assert.That(labels, Does.Contain(workspace.CatalogCode));
+
+        ClickCatalogTile(window);
+        await WaitForCatalog(workspace);
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "Каталог для учеников"
+                && block.FindAncestorOfType<TypingCatalogSettingsView>() is not null),
+            Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task ClickingALibraryHeader_KeepsTheOpenTextSelected()
     {
         using var host = new EditorTestHost();
@@ -536,6 +571,6 @@ public sealed class TypingWorkspaceSelectionTests
             await Task.Delay(25);
         }
 
-        Assert.Fail("Панель каталога текстов не открылась.");
+        Assert.Fail("Панель каталога для учеников не открылась.");
     }
 }

@@ -121,9 +121,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     wrap.append(this.#buildHeader(catalog, orderedItems, progress));
 
     if (catalog.items.length === 0) {
-      wrap.append(
-        emptyMessage(this.#shadow, 'Учитель пока не открыл тексты для клавиатурного тренажёра.'),
-      );
+      wrap.append(emptyMessage(this.#shadow, 'Учитель пока не открыл тексты в каталоге.'));
       this.#shadow.append(style, wrap);
       return;
     }
@@ -161,7 +159,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const header = this.#shadow.ownerDocument.createElement('header');
     header.className = 'catalog-header';
     const title = this.#shadow.ownerDocument.createElement('h1');
-    title.textContent = 'Клавиатурный тренажёр';
+    title.textContent = 'Каталог текстов';
     const controls = this.#shadow.ownerDocument.createElement('div');
     controls.className = 'catalog-controls';
     if (catalog.enabledLanguages.length > 1) {
