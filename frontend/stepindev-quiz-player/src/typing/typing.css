@@ -250,25 +250,9 @@
   color: var(--ink);
 }
 
-.ch.is-space.is-current::after {
-  content: "";
-  position: absolute;
-  left: 22%;
-  right: 22%;
-  bottom: 0.28rem;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--teal);
-  opacity: 0.65;
-}
-
 .ch.is-wrong {
   background: var(--wrong-bg);
   color: var(--wrong);
-}
-
-.ch.is-space.is-wrong::after {
-  background: var(--wrong);
 }
 
 .typing-box.is-shake {

@@ -68,7 +68,7 @@ export function renderTyping(
   text.className = 'typing-text is-instant';
   for (const char of documentModel.body) {
     const span = ownerDocument.createElement('span');
-    span.className = char === ' ' ? 'ch is-space' : 'ch';
+    span.className = 'ch';
     span.textContent = char === ' ' ? '\u00a0' : char;
     chars.push(span);
     text.append(span);
@@ -343,8 +343,7 @@ function paintHud(
 function paintChars(chars: HTMLSpanElement[], state: TypingState): void {
   for (let i = 0; i < chars.length; i++) {
     const span = chars[i]!;
-    const isSpace = span.classList.contains('is-space');
-    span.className = isSpace ? 'ch is-space' : 'ch';
+    span.className = 'ch';
     if (i < state.index) {
       span.classList.add('is-done');
     } else if (i === state.index) {
