@@ -28,11 +28,23 @@ describe('stepindev-typing', () => {
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
 
+    const stage = element.shadowRoot?.querySelector('.typing-stage') as HTMLElement;
     const keyboardWrap = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    const leftHand = element.shadowRoot?.querySelector('.hand-left') as HTMLElement;
+    const rightHand = element.shadowRoot?.querySelector('.hand-right') as HTMLElement;
+    expect(stage.hidden).toBe(false);
     expect(keyboardWrap.hidden).toBe(false);
+    expect(leftHand.hidden).toBe(false);
+    expect(rightHand.hidden).toBe(false);
     expect(element.shadowRoot?.querySelector('.keyboard')).toBeInstanceOf(HTMLElement);
+    expect(leftHand.querySelector('.hand-svg')).toBeInstanceOf(SVGSVGElement);
+    expect(rightHand.querySelector('.hand-svg')).toBeInstanceOf(SVGSVGElement);
+    expect(element.shadowRoot?.querySelector('.hand-dot.is-active')).toBeInstanceOf(SVGElement);
     expect(element.shadowRoot?.querySelector('.typing-caret')).toBeInstanceOf(HTMLElement);
     expect(element.shadowRoot?.querySelector('.keyboard-toggle')?.classList.contains('is-on')).toBe(
+      true,
+    );
+    expect(element.shadowRoot?.querySelector('.hands-toggle')?.classList.contains('is-on')).toBe(
       true,
     );
 
@@ -49,7 +61,10 @@ describe('stepindev-typing', () => {
       () => element.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
     );
     expect(element.shadowRoot?.querySelector('.summary')?.textContent).toContain('зн/мин');
+    expect(stage.hidden).toBe(true);
     expect(keyboardWrap.hidden).toBe(true);
+    expect(leftHand.hidden).toBe(true);
+    expect(rightHand.hidden).toBe(true);
   });
 
   it('highlights target key, shifted legend, and opposite Shift on the bottom letter row', async () => {
@@ -129,7 +144,7 @@ describe('stepindev-typing', () => {
     typeKey(input as HTMLInputElement, 'к', 'KeyR');
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
 
-    typeKey(input as HTMLInputElement, 'F2', 'F2');
+    toggle.click();
     expect(keyboard.hidden).toBe(false);
     expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('1');
   });
@@ -305,20 +320,99 @@ describe('stepindev-typing', () => {
     expect(leftover.defaultPrevented).toBe(false);
   });
 
-  it('ignores held F2 repeats', async () => {
+  it('does not toggle keyboard or hands on F2 or F3', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);
     element.setAttribute('src', '/api/typing/texts/ABCDEF');
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
     const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
-    typeKey(input, 'F2', 'F2');
     const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    const leftHand = element.shadowRoot?.querySelector('.hand-left') as HTMLElement;
+    const rightHand = element.shadowRoot?.querySelector('.hand-right') as HTMLElement;
+
+    const f2 = new KeyboardEvent('keydown', {
+      key: 'F2',
+      code: 'F2',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    const f3 = new KeyboardEvent('keydown', {
+      key: 'F3',
+      code: 'F3',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    input.dispatchEvent(f2);
+    input.dispatchEvent(f3);
+
+    expect(f2.defaultPrevented).toBe(false);
+    expect(f3.defaultPrevented).toBe(false);
+    expect(keyboard.hidden).toBe(false);
+    expect(leftHand.hidden).toBe(false);
+    expect(rightHand.hidden).toBe(false);
+  });
+
+  it('toggles hands independently, supports hands-only mode, and hides stage when both are off', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const stage = element.shadowRoot?.querySelector('.typing-stage') as HTMLElement;
+    const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    const leftHand = element.shadowRoot?.querySelector('.hand-left') as HTMLElement;
+    const rightHand = element.shadowRoot?.querySelector('.hand-right') as HTMLElement;
+    const keyboardBtn = element.shadowRoot?.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const handsBtn = element.shadowRoot?.querySelector('.hands-toggle') as HTMLButtonElement;
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+
+    handsBtn.click();
+    expect(leftHand.hidden).toBe(true);
+    expect(rightHand.hidden).toBe(true);
+    expect(keyboard.hidden).toBe(false);
+    expect(stage.hidden).toBe(false);
+    expect(localStorage.getItem('stepindev-typing-hands')).toBe('0');
+    expect(element.shadowRoot?.activeElement).toBe(input);
+
+    handsBtn.click();
+    keyboardBtn.click();
     expect(keyboard.hidden).toBe(true);
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'F2', code: 'F2', bubbles: true, repeat: true }),
-    );
-    expect(keyboard.hidden).toBe(true);
+    expect(leftHand.hidden).toBe(false);
+    expect(rightHand.hidden).toBe(false);
+    expect(stage.hidden).toBe(false);
+    expect(stage.classList.contains('has-hands')).toBe(true);
+    expect(stage.classList.contains('has-keyboard')).toBe(false);
+
+    handsBtn.click();
+    expect(stage.hidden).toBe(true);
+  });
+
+  it('lets a focused hands toggle keep Space for button activation', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const toggle = element.shadowRoot?.querySelector('.hands-toggle') as HTMLButtonElement;
+    toggle.focus();
+    const space = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    toggle.dispatchEvent(space);
+
+    expect(space.defaultPrevented).toBe(false);
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('к');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
   });
 });
 

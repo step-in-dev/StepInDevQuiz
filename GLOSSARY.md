@@ -40,7 +40,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | Session gate | `<stepindev-quiz-session>` (`session/quiz-session-element.ts`) | Collects ФИО, creates/resumes a per-tab `sessionStorage` attempt, locks already-submitted tabs, then mounts `<stepindev-player>` |
 | Student player | `<stepindev-player>` (`player/player-element.ts`) | Renders quiz questions, timer, practice checks, and answer recovery |
 | Crossword player | `<stepindev-crossword>` (`crossword/crossword-element.ts`) | Renders interactive student crossword grid and clues |
-| Typing player | `<stepindev-typing>` (`typing/typing-element.ts`) | Strict inline typing practice with speed (`зн/мин`), accuracy, wrong-layout banner, and optional visual keyboard |
+| Typing player | `<stepindev-typing>` (`typing/typing-element.ts`) | Strict inline typing practice with speed (`зн/мин`), accuracy, wrong-layout banner, optional visual keyboard, and finger-zone palm diagrams |
 | Typing catalog | `<stepindev-typing-catalog>` (`typing/typing-catalog-element.ts`) | Student catalog: language tabs, grouped category sections, quick-start CTA, browser-local progress, and text cards that open `<stepindev-typing>` |
 | Class-discussion host (review) | `ReviewWebHost`, `GET /review/{quizId}` + `<stepindev-quiz-review>` | Loopback-only browser view opened via «Обсудить с классом» for projector discussion; toggles «Частая ошибка» and «Верный ответ» overlays and sorts «По порядку» / «Сначала сложные» |
 

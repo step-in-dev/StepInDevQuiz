@@ -1,6 +1,15 @@
+:host {
+  --zone-pinky-bg: #f5dfdc;
+  --zone-ring-bg: #f7e9c8;
+  --zone-middle-bg: #dcefe0;
+  --zone-li-bg: #d5e8f7;
+  --zone-ri-bg: #e3dff6;
+  --zone-thumb-bg: #ece4d5;
+}
+
 /* Physical ANSI Stamina-inspired keyboard */
 .keyboard-wrap {
-  margin-top: 1.1rem;
+  box-sizing: border-box;
   padding: 0.8rem;
   background: #eae5db;
   border: 1px solid #d5cfc3;
@@ -76,41 +85,41 @@
 }
 
 .key.is-space {
-  --key-bg: #faf8f3;
-  --key-border: #ccc6bb;
-  --key-shadow: #b9b3a7;
+  --key-bg: var(--zone-thumb-bg);
+  --key-border: #cfc4b0;
+  --key-shadow: #bbb09b;
 }
 
 /* Symmetrical finger-zone colors (mirror left/right hands + clear center index split) */
 .zone-lp,
 .zone-rp {
-  --key-bg: #f5dfdc;
+  --key-bg: var(--zone-pinky-bg);
   --key-border: #deb8b2;
   --key-shadow: #cda19b;
 }
 
 .zone-lr,
 .zone-rr {
-  --key-bg: #f7e9c8;
+  --key-bg: var(--zone-ring-bg);
   --key-border: #dec68e;
   --key-shadow: #cbb072;
 }
 
 .zone-lm,
 .zone-rm {
-  --key-bg: #dcefe0;
+  --key-bg: var(--zone-middle-bg);
   --key-border: #adcfb4;
   --key-shadow: #94bd9d;
 }
 
 .zone-li {
-  --key-bg: #d5e8f7;
+  --key-bg: var(--zone-li-bg);
   --key-border: #9fc4e2;
   --key-shadow: #85b0d4;
 }
 
 .zone-ri {
-  --key-bg: #e3dff6;
+  --key-bg: var(--zone-ri-bg);
   --key-border: #bcb3e0;
   --key-shadow: #a59ad1;
 }

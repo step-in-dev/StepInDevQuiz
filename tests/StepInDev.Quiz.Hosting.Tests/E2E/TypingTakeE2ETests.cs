@@ -100,6 +100,53 @@ public sealed class TypingTakeE2ETests
     }
 
     [Test]
+    public async Task CustomText_ShowsHandsDiagramHighlightsOppositeThumbAndWrapsOnNarrowViewport()
+    {
+        var seeded = await SeedReadyText("кот сидит.");
+        await _page.SetViewportSizeAsync(1280, 800);
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+        var typing = _page.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync(seeded.Title);
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hand-left .hand-svg")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hand-right .hand-svg")).ToBeVisibleAsync();
+
+        // Typing "кот" ends on 'т' (KeyN, right index), so Space must highlight the left thumb.
+        await TypeBody(_page, "кот");
+        await Assertions.Expect(typing.Locator(".hand-left .hand-dot[data-finger='lt'].is-active"))
+            .ToHaveCountAsync(1);
+        await Assertions.Expect(typing.Locator(".hand-right .hand-dot.is-active"))
+            .ToHaveCountAsync(0);
+
+        // Toggle hands off independently of the keyboard and verify input stays focused.
+        await typing.Locator(".hands-toggle").ClickAsync();
+        await Assertions.Expect(typing.Locator(".hand-left")).ToBeHiddenAsync();
+        await Assertions.Expect(typing.Locator(".hand-right")).ToBeHiddenAsync();
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        Assert.That(
+            await typing.EvaluateAsync<bool>(
+                "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
+            Is.True);
+
+        await typing.Locator(".hands-toggle").ClickAsync();
+        await Assertions.Expect(typing.Locator(".hand-left .hand-svg")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hand-right .hand-svg")).ToBeVisibleAsync();
+
+        // On narrow viewports, both palms wrap underneath the keyboard.
+        await _page.SetViewportSizeAsync(800, 900);
+        var wrappedBelow = await typing.EvaluateAsync<bool>(
+            @"el => {
+                const kb = el.shadowRoot?.querySelector('.keyboard-wrap')?.getBoundingClientRect();
+                const left = el.shadowRoot?.querySelector('.hand-left')?.getBoundingClientRect();
+                const right = el.shadowRoot?.querySelector('.hand-right')?.getBoundingClientRect();
+                if (!kb || !left || !right) return false;
+                return left.top >= kb.bottom - 1 && right.top >= kb.bottom - 1;
+            }");
+        Assert.That(wrappedBelow, Is.True);
+    }
+
+    [Test]
     public async Task Catalog_FiltersBelarusianTextAndReturnsToList()
     {
         var catalog = await GetCatalogSettings();

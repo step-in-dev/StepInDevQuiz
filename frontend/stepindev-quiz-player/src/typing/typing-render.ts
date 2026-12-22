@@ -1,4 +1,6 @@
 import themeStyles from '../theme.css';
+import handsStyles from './hands.css';
+import { renderHands } from './hands-render';
 import keyboardStyles from './keyboard.css';
 import { flashWrongKey, renderKeyboard } from './keyboard-render';
 import { layoutBannerText } from './layout-detect';
@@ -10,10 +12,13 @@ import {
   createTypingState,
   type TypingState,
 } from './typing-engine';
+import { createHandsIcon, createKeyboardIcon } from './typing-icons';
 import { recordTypingCompletion } from './typing-progress';
+import { showTypingSummary } from './typing-summary';
 
 const KEYBOARD_STORAGE_KEY = 'stepindev-typing-keyboard';
-const sheet = themeStyles + typingStyles + keyboardStyles;
+const HANDS_STORAGE_KEY = 'stepindev-typing-hands';
+const sheet = themeStyles + typingStyles + keyboardStyles + handsStyles;
 
 export interface TypingCatalogNav {
   onBack?: () => void;
@@ -41,7 +46,8 @@ export function renderTyping(
   root.append(wrap);
 
   let state = createTypingState(documentModel);
-  let keyboardOn = readKeyboardPref();
+  let keyboardOn = readBoolPref(KEYBOARD_STORAGE_KEY);
+  let handsOn = readBoolPref(HANDS_STORAGE_KEY);
   let timer: number | null = null;
   let completionRecorded = false;
   const chars: HTMLSpanElement[] = [];
@@ -76,22 +82,39 @@ export function renderTyping(
   viewport.append(text);
   box.append(input, caret, viewport);
 
+  const stage = ownerDocument.createElement('div');
+  stage.className = 'typing-stage';
+  const leftHand = ownerDocument.createElement('div');
+  leftHand.className = 'hand-wrap hand-left';
+  leftHand.setAttribute('aria-hidden', 'true');
   const keyboard = ownerDocument.createElement('div');
   keyboard.className = 'keyboard-wrap';
+  const rightHand = ownerDocument.createElement('div');
+  rightHand.className = 'hand-wrap hand-right';
+  rightHand.setAttribute('aria-hidden', 'true');
+  stage.append(leftHand, keyboard, rightHand);
+
   const summary = ownerDocument.createElement('div');
   summary.className = 'summary';
   summary.hidden = true;
-  wrap.append(header.root, hud.root, banner, box, keyboard, summary);
+  wrap.append(header.root, hud.root, banner, box, stage, summary);
 
-  const syncKeyboardButton = (): void => {
-    hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
-    hud.keyboardBtn.setAttribute('aria-pressed', String(keyboardOn));
+  const syncToggleButtons = (): void => {
+    setToggleState(hud.keyboardBtn, keyboardOn);
+    setToggleState(hud.handsBtn, handsOn);
   };
 
   const toggleKeyboard = (): void => {
     keyboardOn = !keyboardOn;
-    writeKeyboardPref(keyboardOn);
-    syncKeyboardButton();
+    writeBoolPref(KEYBOARD_STORAGE_KEY, keyboardOn);
+    syncToggleButtons();
+    sync();
+  };
+
+  const toggleHands = (): void => {
+    handsOn = !handsOn;
+    writeBoolPref(HANDS_STORAGE_KEY, handsOn);
+    syncToggleButtons();
     sync();
   };
 
@@ -103,9 +126,20 @@ export function renderTyping(
     if (state.suspectedLayout) {
       banner.textContent = layoutBannerText(state.suspectedLayout, documentModel.language);
     }
-    keyboard.hidden = !keyboardOn || state.finishedAtMs !== null;
-    if (!keyboard.hidden) {
+    const isActive = state.finishedAtMs === null;
+    const showKeyboard = keyboardOn && isActive;
+    const showHands = handsOn && isActive;
+    stage.hidden = !showKeyboard && !showHands;
+    stage.classList.toggle('has-keyboard', showKeyboard);
+    stage.classList.toggle('has-hands', showHands);
+    keyboard.hidden = !showKeyboard;
+    leftHand.hidden = !showHands;
+    rightHand.hidden = !showHands;
+    if (showKeyboard) {
       renderKeyboard(keyboard, documentModel.language, state);
+    }
+    if (showHands) {
+      renderHands(leftHand, rightHand, documentModel.language, state);
     }
     if (state.finishedAtMs !== null) {
       if (!completionRecorded) {
@@ -113,7 +147,7 @@ export function renderTyping(
         const metrics = computeMetrics(state, state.finishedAtMs);
         recordTypingCompletion(documentModel.id, metrics.cpm, metrics.accuracy);
       }
-      showSummary(summary, state, nav, restart);
+      showTypingSummary(summary, state, nav, restart);
       stopTimer();
     }
     positionTape(text, chars, state.index);
@@ -138,16 +172,11 @@ export function renderTyping(
       return false;
     }
     if (event.repeat) {
-      if (event.key === 'F2' || event.key.length === 1) {
+      if (event.key.length === 1) {
         event.preventDefault();
         return true;
       }
       return false;
-    }
-    if (event.key === 'F2') {
-      event.preventDefault();
-      toggleKeyboard();
-      return true;
     }
     if (event.key.length !== 1) {
       return false;
@@ -211,7 +240,11 @@ export function renderTyping(
     toggleKeyboard();
     focusInput();
   });
-  syncKeyboardButton();
+  hud.handsBtn.addEventListener('click', () => {
+    toggleHands();
+    focusInput();
+  });
+  syncToggleButtons();
   queueMicrotask(focusInput);
   focusRafId = ownerDocument.defaultView?.requestAnimationFrame(focusInput) ?? null;
 
@@ -270,6 +303,7 @@ interface HudNodes {
   errors: HTMLElement;
   progress: HTMLElement;
   keyboardBtn: HTMLButtonElement;
+  handsBtn: HTMLButtonElement;
 }
 
 function buildHeader(
@@ -315,14 +349,44 @@ function buildHud(ownerDocument: Document): HudNodes {
   bar.className = 'progress-bar';
   progress.append(bar);
 
-  const keyboardBtn = ownerDocument.createElement('button');
-  keyboardBtn.type = 'button';
-  keyboardBtn.className = 'keyboard-toggle';
-  keyboardBtn.title = 'Показать или скрыть клавиатуру (F2)';
-  keyboardBtn.textContent = 'Клавиатура';
+  const toggles = ownerDocument.createElement('div');
+  toggles.className = 'hud-toggles';
+  const keyboardBtn = createToggleButton(
+    ownerDocument,
+    'keyboard-toggle',
+    'Показать или скрыть клавиатуру',
+    createKeyboardIcon(ownerDocument),
+  );
+  const handsBtn = createToggleButton(
+    ownerDocument,
+    'hands-toggle',
+    'Показать или скрыть подсказку пальцев',
+    createHandsIcon(ownerDocument),
+  );
+  toggles.append(keyboardBtn, handsBtn);
 
-  root.append(metrics, progress, keyboardBtn);
-  return { root, speed, accuracy, errors, progress: bar, keyboardBtn };
+  root.append(metrics, progress, toggles);
+  return { root, speed, accuracy, errors, progress: bar, keyboardBtn, handsBtn };
+}
+
+function createToggleButton(
+  ownerDocument: Document,
+  className: string,
+  label: string,
+  icon: SVGSVGElement,
+): HTMLButtonElement {
+  const button = ownerDocument.createElement('button');
+  button.type = 'button';
+  button.className = `hud-icon-toggle ${className}`;
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.append(icon);
+  return button;
+}
+
+function setToggleState(button: HTMLButtonElement, on: boolean): void {
+  button.classList.toggle('is-on', on);
+  button.setAttribute('aria-pressed', String(on));
 }
 
 function paintHud(
@@ -355,61 +419,6 @@ function paintChars(chars: HTMLSpanElement[], state: TypingState): void {
   }
 }
 
-function showSummary(
-  summary: HTMLElement,
-  state: TypingState,
-  nav: TypingCatalogNav,
-  restart: () => void,
-): void {
-  const metrics = computeMetrics(state, Date.now());
-  summary.hidden = false;
-  summary.replaceChildren();
-  const title = summary.ownerDocument.createElement('h2');
-  title.textContent = 'Текст завершён';
-  const stats = summary.ownerDocument.createElement('p');
-  stats.textContent = `Скорость: ${metrics.cpm} зн/мин · Точность: ${metrics.accuracy}% · Ошибки: ${state.errorCount} · Время: ${formatElapsed(metrics.elapsedMs)}`;
-  summary.append(title, stats);
-  if (metrics.weakChars.length > 0) {
-    const weak = summary.ownerDocument.createElement('p');
-    weak.className = 'weak-chars';
-    weak.textContent = `Чаще ошибались: ${metrics.weakChars.join(' ')}`;
-    summary.append(weak);
-  }
-  const actions = summary.ownerDocument.createElement('div');
-  actions.className = 'summary-actions';
-  actions.append(actionButton(summary.ownerDocument, 'Повторить', restart, true));
-  if (nav.onNext) {
-    actions.append(actionButton(summary.ownerDocument, 'Следующий текст', nav.onNext));
-  }
-  if (nav.onBack) {
-    actions.append(actionButton(summary.ownerDocument, 'К списку текстов', nav.onBack));
-  }
-  summary.append(actions);
-}
-
-function actionButton(
-  ownerDocument: Document,
-  label: string,
-  onClick: () => void,
-  primary = false,
-): HTMLButtonElement {
-  const button = ownerDocument.createElement('button');
-  button.type = 'button';
-  button.textContent = label;
-  if (primary) {
-    button.className = 'is-primary';
-  }
-  button.addEventListener('click', onClick);
-  return button;
-}
-
-function formatElapsed(elapsedMs: number): string {
-  const total = Math.max(0, Math.round(elapsedMs / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
-
 function positionTape(text: HTMLElement, chars: readonly HTMLSpanElement[], index: number): void {
   const current = chars[index];
   const offset = current ? current.offsetLeft : text.scrollWidth;
@@ -417,7 +426,7 @@ function positionTape(text: HTMLElement, chars: readonly HTMLSpanElement[], inde
 }
 
 function shouldLeaveKeyToControl(event: KeyboardEvent, state: TypingState): boolean {
-  if (state.finishedAtMs !== null && event.key !== 'F2') {
+  if (state.finishedAtMs !== null) {
     return true;
   }
   if (hasEditableControl(event)) {
@@ -468,17 +477,17 @@ function isEditableControl(node: EventTarget): boolean {
   );
 }
 
-function readKeyboardPref(): boolean {
+function readBoolPref(key: string): boolean {
   try {
-    return localStorage.getItem(KEYBOARD_STORAGE_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
 }
 
-function writeKeyboardPref(on: boolean): void {
+function writeBoolPref(key: string, on: boolean): void {
   try {
-    localStorage.setItem(KEYBOARD_STORAGE_KEY, on ? '1' : '0');
+    localStorage.setItem(key, on ? '1' : '0');
   } catch {
     // Ignore quota / private-mode failures.
   }

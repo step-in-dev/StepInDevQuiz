@@ -10,9 +10,18 @@
 
 .typing {
   box-sizing: border-box;
-  max-width: 56rem;
+  max-width: 74rem;
   margin: 0 auto;
   padding: 1.5rem 1.1rem 2.4rem;
+}
+
+.typing-header,
+.hud,
+.layout-banner,
+.typing-box,
+.summary {
+  max-width: 56rem;
+  margin-inline: auto;
 }
 
 .typing-header,
@@ -36,7 +45,7 @@
 }
 
 .lang-badge,
-.keyboard-toggle,
+.hud-icon-toggle,
 .summary-actions button {
   border: 1px solid var(--border);
   background: var(--surface);
@@ -52,13 +61,19 @@
 }
 
 .hud {
-  margin: 0.9rem 0 1rem;
+  margin: 0.9rem auto 1rem;
   padding: 0.65rem 0.85rem;
   gap: 0.75rem 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.6rem;
   box-shadow: 0 1px 2px var(--shadow);
+}
+
+.hud-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .hud-metrics {
@@ -87,7 +102,7 @@
   transition: width 120ms ease;
 }
 
-.keyboard-toggle,
+.hud-icon-toggle,
 .summary-actions button,
 .linkish {
   cursor: pointer;
@@ -100,16 +115,30 @@
     color 110ms ease;
 }
 
-.keyboard-toggle:hover,
+.hud-icon-toggle {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-icon-toggle svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  display: block;
+}
+
+.hud-icon-toggle:hover,
 .summary-actions button:hover {
   border-color: var(--teal);
 }
 
-.keyboard-toggle.is-on {
+.hud-icon-toggle.is-on {
   background: var(--wash);
   border-color: var(--teal);
   color: var(--teal);
-  font-weight: 600;
 }
 
 .summary-actions button.is-primary {
@@ -123,7 +152,7 @@
   filter: brightness(1.06);
 }
 
-.keyboard-toggle:focus-visible,
+.hud-icon-toggle:focus-visible,
 .summary-actions button:focus-visible,
 .linkish:focus-visible {
   outline: 2px solid var(--teal);
@@ -260,7 +289,7 @@
 }
 
 .layout-banner {
-  margin: 0 0 0.85rem;
+  margin: 0 auto 0.85rem;
   padding: 0.65rem 0.85rem;
   background: #fff4d6;
   color: var(--warning-ink);
