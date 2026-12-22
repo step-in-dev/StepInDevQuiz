@@ -2,7 +2,7 @@
 .typing-stage {
   margin-top: 1.1rem;
   display: grid;
-  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 56rem) minmax(6.5rem, 9rem);
+  grid-template-columns: minmax(7rem, 9rem) 56rem minmax(7rem, 9rem);
   justify-content: center;
   align-items: center;
   gap: 0.9rem;
@@ -101,7 +101,7 @@
 }
 
 /* Narrow viewports: move hands cleanly underneath the keyboard */
-@media (max-width: 959px) {
+@media (max-width: 1183px) {
   .typing-stage.has-keyboard.has-hands {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
