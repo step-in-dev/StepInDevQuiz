@@ -50,9 +50,23 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
         await Assertions.Expect(typing.Locator(".typing-caret")).ToBeVisibleAsync();
 
+        await typing.EvaluateAsync(
+            @"el => {
+                el.shadowRoot?.querySelector('.typing-input')?.blur();
+            }");
         await TypeKey(_page, "x");
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 1");
         await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
+        Assert.That(
+            await typing.EvaluateAsync<bool>(
+                "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
+            Is.True);
+
+        await typing.Locator("h1").ClickAsync();
+        Assert.That(
+            await typing.EvaluateAsync<bool>(
+                "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
+            Is.True);
 
         await typing.Locator(".keyboard-toggle").ClickAsync();
         await Assertions.Expect(typing.Locator(".keyboard-wrap")).ToBeHiddenAsync();
@@ -121,7 +135,19 @@ public sealed class TypingTakeE2ETests
     {
         await page.EvaluateAsync(
             @"key => {
-                document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+                let target = document.activeElement;
+                while (target?.shadowRoot?.activeElement) {
+                    target = target.shadowRoot.activeElement;
+                }
+                if (!target || target === document.body) {
+                    target = document;
+                }
+                target.dispatchEvent(new KeyboardEvent('keydown', {
+                    key,
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true
+                }));
             }",
             key);
     }

@@ -130,26 +130,27 @@ export function renderTyping(
     sync();
     void text.offsetWidth;
     text.classList.remove('is-instant');
-    input.focus();
+    focusInput();
   };
 
-  const onKeyDown = (event: KeyboardEvent): void => {
+  const onKeyDown = (event: KeyboardEvent): boolean => {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return false;
+    }
     if (event.repeat) {
       if (event.key === 'F2' || event.key.length === 1) {
         event.preventDefault();
+        return true;
       }
-      return;
+      return false;
     }
     if (event.key === 'F2') {
       event.preventDefault();
       toggleKeyboard();
-      return;
-    }
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
+      return true;
     }
     if (event.key.length !== 1) {
-      return;
+      return false;
     }
     event.preventDefault();
     const previousSeq = state.errorSeq;
@@ -164,14 +165,18 @@ export function renderTyping(
     if (hadNewError && !keyboard.hidden) {
       flashWrongKey(keyboard, state.lastErrorCode);
     }
+    return true;
   };
 
   const blockPaste = (event: Event): void => {
     event.preventDefault();
   };
 
+  let disposed = false;
+  let focusRafId: number | null = null;
+
   const focusInput = (): void => {
-    if (state.finishedAtMs === null) {
+    if (!disposed && state.finishedAtMs === null && input.isConnected) {
       input.focus();
     }
   };
@@ -180,14 +185,17 @@ export function renderTyping(
     if (event.composedPath().includes(input) || shouldLeaveKeyToControl(event, state)) {
       return;
     }
-    onKeyDown(event);
-    if (event.key === 'F2' || event.key.length === 1) {
+    if (onKeyDown(event)) {
       focusInput();
     }
   };
 
-  const onPointerDown = (event: PointerEvent): void => {
-    if (isInteractiveControl(event.composedPath()[0])) {
+  const onWrapClick = (event: MouseEvent): void => {
+    if (hasInteractiveControl(event)) {
+      return;
+    }
+    const selection = ownerDocument.defaultView?.getSelection();
+    if (selection && !selection.isCollapsed) {
       return;
     }
     focusInput();
@@ -199,15 +207,14 @@ export function renderTyping(
   ownerDocument.addEventListener('keydown', onDocumentKeyDown, true);
   ownerDocument.addEventListener('paste', blockPaste, true);
   ownerDocument.addEventListener('drop', blockPaste, true);
-  wrap.addEventListener('pointerdown', onPointerDown);
-  box.addEventListener('click', () => input.focus());
+  wrap.addEventListener('click', onWrapClick);
   hud.keyboardBtn.addEventListener('click', () => {
     toggleKeyboard();
-    input.focus();
+    focusInput();
   });
   syncKeyboardButton();
   queueMicrotask(focusInput);
-  ownerDocument.defaultView?.requestAnimationFrame(focusInput);
+  focusRafId = ownerDocument.defaultView?.requestAnimationFrame(focusInput) ?? null;
 
   const startTimer = (): void => {
     stopTimer();
@@ -231,11 +238,17 @@ export function renderTyping(
 
   return {
     dispose: () => {
+      disposed = true;
       stopTimer();
+      if (focusRafId !== null) {
+        ownerDocument.defaultView?.cancelAnimationFrame(focusRafId);
+        focusRafId = null;
+      }
       input.removeEventListener('keydown', onKeyDown);
       ownerDocument.removeEventListener('keydown', onDocumentKeyDown, true);
       ownerDocument.removeEventListener('paste', blockPaste, true);
       ownerDocument.removeEventListener('drop', blockPaste, true);
+      wrap.removeEventListener('click', onWrapClick);
     },
     focus: focusInput,
   };
@@ -409,14 +422,38 @@ function shouldLeaveKeyToControl(event: KeyboardEvent, state: TypingState): bool
   if (state.finishedAtMs !== null && event.key !== 'F2') {
     return true;
   }
+  if (hasEditableControl(event)) {
+    return true;
+  }
   if (event.key !== ' ' && event.key !== 'Enter') {
     return false;
   }
-  return isInteractiveControl(event.composedPath()[0]);
+  return hasInteractiveControl(event);
 }
 
-function isInteractiveControl(node: EventTarget | undefined): boolean {
-  return node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement;
+function hasInteractiveControl(event: Event): boolean {
+  return event.composedPath().some(isInteractiveControl);
+}
+
+function hasEditableControl(event: Event): boolean {
+  return event.composedPath().some(isEditableControl);
+}
+
+function isInteractiveControl(node: EventTarget): boolean {
+  return (
+    node instanceof HTMLButtonElement ||
+    node instanceof HTMLAnchorElement ||
+    isEditableControl(node)
+  );
+}
+
+function isEditableControl(node: EventTarget): boolean {
+  return (
+    node instanceof HTMLInputElement ||
+    node instanceof HTMLTextAreaElement ||
+    node instanceof HTMLSelectElement ||
+    (node instanceof HTMLElement && node.isContentEditable)
+  );
 }
 
 function readKeyboardPref(): boolean {

@@ -146,10 +146,143 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.activeElement).not.toBe(input);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'к', code: 'KeyR', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'к',
+        code: 'KeyR',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
     );
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
     expect(element.shadowRoot?.activeElement).toBe(input);
+  });
+
+  it('handles a composed keydown on the focused input once', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    input.focus();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'к',
+        code: 'KeyR',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+  });
+
+  it('leaves modified shortcuts alone without stealing focus', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    input.blur();
+    const copy = new KeyboardEvent('keydown', {
+      key: 'c',
+      code: 'KeyC',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    document.dispatchEvent(copy);
+    const alt = new KeyboardEvent('keydown', {
+      key: 'a',
+      code: 'KeyA',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    document.dispatchEvent(alt);
+
+    expect(copy.defaultPrevented).toBe(false);
+    expect(alt.defaultPrevented).toBe(false);
+    expect(element.shadowRoot?.activeElement).not.toBe(input);
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('к');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+  });
+
+  it('lets a focused keyboard toggle keep Space for button activation', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const toggle = element.shadowRoot?.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    toggle.focus();
+    const space = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    toggle.dispatchEvent(space);
+
+    expect(space.defaultPrevented).toBe(false);
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('к');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+  });
+
+  it('refocuses the input after a non-interactive click until the text is finished', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    const hud = element.shadowRoot?.querySelector('.hud') as HTMLElement;
+    input.blur();
+    hud.click();
+    expect(element.shadowRoot?.activeElement).toBe(input);
+
+    typeKey(input, 'к', 'KeyR');
+    typeKey(input, 'о', 'KeyJ');
+    typeKey(input, 'т', 'KeyN');
+    await waitFor(
+      () => element.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
+    );
+
+    input.blur();
+    hud.click();
+    const box = element.shadowRoot?.querySelector('.typing-box');
+    expect(box).toBeInstanceOf(HTMLElement);
+    (box as HTMLElement).click();
+    expect(element.shadowRoot?.activeElement).not.toBe(input);
+  });
+
+  it('stops handling document keystrokes after the player is removed', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    element.remove();
+    const leftover = new KeyboardEvent('keydown', {
+      key: 'к',
+      code: 'KeyR',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    document.dispatchEvent(leftover);
+    expect(leftover.defaultPrevented).toBe(false);
   });
 
   it('ignores held F2 repeats', async () => {
@@ -170,5 +303,7 @@ describe('stepindev-typing', () => {
 });
 
 function typeKey(input: HTMLInputElement, key: string, code: string): void {
-  input.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
+  input.dispatchEvent(
+    new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, composed: true }),
+  );
 }
