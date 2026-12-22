@@ -170,15 +170,44 @@ export function renderTyping(
     event.preventDefault();
   };
 
+  const focusInput = (): void => {
+    if (state.finishedAtMs === null) {
+      input.focus();
+    }
+  };
+
+  const onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (event.composedPath().includes(input) || shouldLeaveKeyToControl(event, state)) {
+      return;
+    }
+    onKeyDown(event);
+    if (event.key === 'F2' || event.key.length === 1) {
+      focusInput();
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (isInteractiveControl(event.composedPath()[0])) {
+      return;
+    }
+    focusInput();
+  };
+
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('paste', blockPaste);
   input.addEventListener('drop', blockPaste);
+  ownerDocument.addEventListener('keydown', onDocumentKeyDown, true);
+  ownerDocument.addEventListener('paste', blockPaste, true);
+  ownerDocument.addEventListener('drop', blockPaste, true);
+  wrap.addEventListener('pointerdown', onPointerDown);
   box.addEventListener('click', () => input.focus());
   hud.keyboardBtn.addEventListener('click', () => {
     toggleKeyboard();
     input.focus();
   });
   syncKeyboardButton();
+  queueMicrotask(focusInput);
+  ownerDocument.defaultView?.requestAnimationFrame(focusInput);
 
   const startTimer = (): void => {
     stopTimer();
@@ -204,8 +233,11 @@ export function renderTyping(
     dispose: () => {
       stopTimer();
       input.removeEventListener('keydown', onKeyDown);
+      ownerDocument.removeEventListener('keydown', onDocumentKeyDown, true);
+      ownerDocument.removeEventListener('paste', blockPaste, true);
+      ownerDocument.removeEventListener('drop', blockPaste, true);
     },
-    focus: () => input.focus(),
+    focus: focusInput,
   };
 }
 
@@ -371,6 +403,20 @@ function positionTape(text: HTMLElement, chars: readonly HTMLSpanElement[], inde
   const current = chars[index];
   const offset = current ? current.offsetLeft : text.scrollWidth;
   text.style.transform = `translate3d(${-offset}px, 0, 0)`;
+}
+
+function shouldLeaveKeyToControl(event: KeyboardEvent, state: TypingState): boolean {
+  if (state.finishedAtMs !== null && event.key !== 'F2') {
+    return true;
+  }
+  if (event.key !== ' ' && event.key !== 'Enter') {
+    return false;
+  }
+  return isInteractiveControl(event.composedPath()[0]);
+}
+
+function isInteractiveControl(node: EventTarget | undefined): boolean {
+  return node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement;
 }
 
 function readKeyboardPref(): boolean {

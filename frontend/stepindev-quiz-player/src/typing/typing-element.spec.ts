@@ -134,6 +134,24 @@ describe('stepindev-typing', () => {
     expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('1');
   });
 
+  it('accepts keystrokes from the page without focusing the input first', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    input.blur();
+    expect(element.shadowRoot?.activeElement).not.toBe(input);
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'к', code: 'KeyR', bubbles: true, cancelable: true }),
+    );
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
+    expect(element.shadowRoot?.activeElement).toBe(input);
+  });
+
   it('ignores held F2 repeats', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);

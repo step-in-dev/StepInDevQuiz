@@ -50,10 +50,7 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
         await Assertions.Expect(typing.Locator(".typing-caret")).ToBeVisibleAsync();
 
-        var input = typing.Locator(".typing-input");
-        await input.ClickAsync();
-
-        await TypeKey(input, "x");
+        await TypeKey(_page, "x");
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 1");
         await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
 
@@ -68,7 +65,7 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
         await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
 
-        await TypeBody(input, "кот ");
+        await TypeBody(_page, "кот ");
         await _page.WaitForFunctionAsync(
             @"() => {
                 const el = document.querySelector('stepindev-typing');
@@ -82,7 +79,7 @@ public sealed class TypingTakeE2ETests
                 return noScroll && Math.abs(curRect.left - center) < 4;
             }");
 
-        await TypeBody(input, "сидит.");
+        await TypeBody(_page, "сидит.");
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
         await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("зн/мин");
         await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("Точность");
@@ -102,9 +99,7 @@ public sealed class TypingTakeE2ETests
         var typing = root.Locator("stepindev-typing");
         await Assertions.Expect(typing.Locator("h1")).ToBeVisibleAsync();
         var body = await FetchCatalogText(catalog.Code, "be-warmup-01");
-        var input = typing.Locator(".typing-input");
-        await input.ClickAsync();
-        await TypeBody(input, body);
+        await TypeBody(_page, body);
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
 
         await typing.Locator("button.linkish").ClickAsync();
@@ -114,19 +109,19 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(doneCard.Locator(".catalog-done-badge")).ToHaveTextAsync("✓");
     }
 
-    private static async Task TypeBody(ILocator input, string body)
+    private static async Task TypeBody(IPage page, string body)
     {
         foreach (var ch in body)
         {
-            await TypeKey(input, ch.ToString());
+            await TypeKey(page, ch.ToString());
         }
     }
 
-    private static async Task TypeKey(ILocator input, string key)
+    private static async Task TypeKey(IPage page, string key)
     {
-        await input.EvaluateAsync(
-            @"(el, key) => {
-                el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        await page.EvaluateAsync(
+            @"key => {
+                document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
             }",
             key);
     }
