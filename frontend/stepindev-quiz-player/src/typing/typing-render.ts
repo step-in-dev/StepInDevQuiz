@@ -194,8 +194,7 @@ export function renderTyping(
     if (hasInteractiveControl(event)) {
       return;
     }
-    const selection = ownerDocument.defaultView?.getSelection();
-    if (selection && !selection.isCollapsed) {
+    if (hasExpandedSelection(root, ownerDocument)) {
       return;
     }
     focusInput();
@@ -433,6 +432,20 @@ function shouldLeaveKeyToControl(event: KeyboardEvent, state: TypingState): bool
 
 function hasInteractiveControl(event: Event): boolean {
   return event.composedPath().some(isInteractiveControl);
+}
+
+function hasExpandedSelection(root: ShadowRoot, ownerDocument: Document): boolean {
+  const shadowSelection = readShadowSelection(root);
+  if (shadowSelection && !shadowSelection.isCollapsed) {
+    return true;
+  }
+  const documentSelection = ownerDocument.defaultView?.getSelection();
+  return Boolean(documentSelection && !documentSelection.isCollapsed);
+}
+
+function readShadowSelection(root: ShadowRoot): Selection | null {
+  const shadowRoot = root as ShadowRoot & { getSelection?: () => Selection | null };
+  return shadowRoot.getSelection?.() ?? null;
 }
 
 function hasEditableControl(event: Event): boolean {

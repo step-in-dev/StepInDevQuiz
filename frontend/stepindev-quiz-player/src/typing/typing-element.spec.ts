@@ -266,6 +266,26 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.activeElement).not.toBe(input);
   });
 
+  it('keeps a shadow text selection instead of refocusing the input', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const shadow = element.shadowRoot as ShadowRoot & { getSelection?: () => Selection | null };
+    const input = shadow.querySelector('.typing-input') as HTMLInputElement;
+    const hud = shadow.querySelector('.hud') as HTMLElement;
+    Object.defineProperty(shadow, 'getSelection', {
+      configurable: true,
+      value: () => ({ isCollapsed: false }),
+    });
+
+    input.blur();
+    hud.click();
+    expect(shadow.activeElement).not.toBe(input);
+  });
+
   it('stops handling document keystrokes after the player is removed', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);
