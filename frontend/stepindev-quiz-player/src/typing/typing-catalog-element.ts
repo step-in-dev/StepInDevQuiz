@@ -214,12 +214,6 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     title.className = 'catalog-section-title';
     title.textContent = section.title;
     head.append(title);
-    if (section.subtitle) {
-      const desc = this.#shadow.ownerDocument.createElement('span');
-      desc.className = 'catalog-section-desc';
-      desc.textContent = section.subtitle;
-      head.append(desc);
-    }
     const done = completedCount(section.items, progress);
     const pill = this.#shadow.ownerDocument.createElement('span');
     pill.className =

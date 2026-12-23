@@ -163,6 +163,7 @@ describe('stepindev-typing-catalog', () => {
       { key: 'informatics', title: 'Информатика', progress: '0 из 1' },
       { key: 'hard', title: 'Сложные', progress: '0 из 1' },
     ]);
+    expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();
   });
 
   it('records completion, updates the card, and continues with the next text', async () => {

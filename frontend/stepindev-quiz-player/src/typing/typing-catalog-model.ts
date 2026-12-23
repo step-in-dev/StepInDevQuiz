@@ -11,7 +11,6 @@ export type CatalogSectionKey = 'custom' | TypingCategory | 'other';
 export interface CatalogSection {
   key: CatalogSectionKey;
   title: string;
-  subtitle: string;
   items: StudentTypingCatalogItem[];
 }
 
@@ -24,13 +23,13 @@ const SECTION_ORDER: CatalogSectionKey[] = [
   'other',
 ];
 
-const SECTION_META: Record<CatalogSectionKey, { title: string; subtitle: string }> = {
-  custom: { title: 'От учителя', subtitle: 'Задания класса' },
-  warmup: { title: categoryLabel('warmup'), subtitle: 'Короткие тексты для старта' },
-  general: { title: categoryLabel('general'), subtitle: 'Спокойный темп и связные абзацы' },
-  informatics: { title: categoryLabel('informatics'), subtitle: 'Термины и понятия по предмету' },
-  hard: { title: categoryLabel('hard'), subtitle: 'Цифры, пунктуация и скороговорки' },
-  other: { title: 'Другие тексты', subtitle: '' },
+const SECTION_TITLES: Record<CatalogSectionKey, string> = {
+  custom: 'От учителя',
+  warmup: categoryLabel('warmup'),
+  general: categoryLabel('general'),
+  informatics: categoryLabel('informatics'),
+  hard: categoryLabel('hard'),
+  other: 'Другие тексты',
 };
 
 export function resolveCatalogLanguage(
@@ -59,8 +58,7 @@ export function groupCatalogSections(items: StudentTypingCatalogItem[]): Catalog
     if (sectionItems.length === 0) {
       return [];
     }
-    const meta = SECTION_META[key];
-    return [{ key, title: meta.title, subtitle: meta.subtitle, items: sectionItems }];
+    return [{ key, title: SECTION_TITLES[key], items: sectionItems }];
   });
 }
 
