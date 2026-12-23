@@ -94,7 +94,7 @@ const FINGER_GEOMETRY: readonly FingerGeometry[] = [
     leftZone: 'lm',
     rightId: 'rm',
     rightZone: 'rm',
-    path: 'M 56 75 L 56 22 C 56 10, 74 10, 74 22 L 74 75 L 74 116 L 56 116 Z',
+    path: 'M 56 75 L 56 22 C 56 10, 74 10, 74 22 L 74 75 C 74 78, 78 78, 78 75 L 78 116 L 56 116 Z',
     dotX: 65,
     dotY: 24,
   },

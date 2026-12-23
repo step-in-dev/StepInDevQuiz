@@ -124,6 +124,7 @@ describe('renderHands', () => {
       left.querySelector(`.hand-finger[data-finger="${finger}"]`)?.getAttribute('d') ?? '';
     expect(fingerPath('lr').startsWith('M 35 81')).toBe(true);
     expect(fingerPath('lm').startsWith('M 56 75')).toBe(true);
+    expect(fingerPath('lm')).toContain('C 74 78, 78 78, 78 75');
     expect(fingerPath('li').startsWith('M 78 75')).toBe(true);
     expect(left.querySelector('.hand-belly')).toBeInstanceOf(SVGElement);
     expect(left.querySelector('clipPath')).toBeNull();
