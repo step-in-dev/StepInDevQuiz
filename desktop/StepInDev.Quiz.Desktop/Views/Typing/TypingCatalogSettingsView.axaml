@@ -64,12 +64,7 @@
                 CornerRadius="8"
                 Padding="16">
             <StackPanel Spacing="12">
-                <TextBlock Text="Доступны сразу все тексты: ученики открывают каталог и сами выбирают язык и текст."
-                           TextWrapping="Wrap"
-                           Opacity="0.85" />
-                <TextBlock Text="Чтобы выдать один конкретный текст, выберите его слева и используйте его собственный код."
-                           FontSize="12"
-                           Foreground="#5B6B7A"
+                <TextBlock Text="Доступны сразу все тексты: ученики открывают каталог и сами выбирают язык и текст. Чтобы выдать один конкретный текст, выберите его слева и используйте его собственный код."
                            TextWrapping="Wrap" />
                 <TextBlock Text="Языки"
                            FontSize="12"
@@ -93,8 +88,7 @@
                     <TextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
                 </Border>
                 <TextBlock Text="{Binding SummaryText}"
-                           IsVisible="{Binding HasAvailableTexts}"
-                           Opacity="0.8" />
+                           IsVisible="{Binding HasAvailableTexts}" />
             </StackPanel>
         </Border>
     </DockPanel>
