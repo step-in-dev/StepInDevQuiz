@@ -81,6 +81,13 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
 
     public void Detach() => _save.CancelPending();
 
+    internal void SyncCustomTexts(IReadOnlyList<TypingTextLibraryEntry> customTexts)
+    {
+        ArgumentNullException.ThrowIfNull(customTexts);
+        _customTexts = customTexts;
+        UpdateSummary();
+    }
+
     partial void OnEnableRuChanged(bool value) => QueueSave();
 
     partial void OnEnableEnChanged(bool value) => QueueSave();
@@ -128,9 +135,14 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
 
         try
         {
+            await SaveQuietAsync();
             Code = await _shell.Services.For<ITypingCatalogService>().UseAsync(service => service.RegenerateCode());
             _workspace.CatalogCode = Code;
             _workspace.NotifySuccess("Код обновлён");
+        }
+        catch (QuizSaveException)
+        {
+            // Already reported by the save indicator/toast.
         }
         catch (Exception ex)
         {

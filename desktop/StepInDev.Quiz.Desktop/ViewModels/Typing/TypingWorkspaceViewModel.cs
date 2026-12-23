@@ -106,6 +106,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         }
 
         var items = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
+        _catalog?.SyncCustomTexts(items);
         return items.Select(item => (LibraryItemNodeViewModel)new TypingTextNodeViewModel(item)).ToList();
     }
 

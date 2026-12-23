@@ -444,8 +444,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         Assert.That(workspace.IsCatalogSelected, Is.True);
         Assert.That(workspace.SelectedNode, Is.Null);
         Assert.That(catalog.EnableEn, Is.False);
-        Assert.That(host.Notifier.Errors, Is.Not.Empty);
-        Assert.That(host.Notifier.Errors, Has.All.EqualTo("Не удалось сохранить каталог."));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Не удалось сохранить каталог."]));
     }
 
     [Test]
