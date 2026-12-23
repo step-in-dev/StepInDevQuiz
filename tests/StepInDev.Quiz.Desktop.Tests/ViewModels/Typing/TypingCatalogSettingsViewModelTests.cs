@@ -64,7 +64,7 @@ public sealed class TypingCatalogSettingsViewModelTests
     }
 
     [Test]
-    public async Task TogglingCheckbox_UpdatesSummaryImmediatelyAndFlushesOnNavigation()
+    public async Task TogglingCheckbox_FlushesOnNavigation()
     {
         using var host = new EditorTestHost();
         var customId = Guid.NewGuid();
@@ -73,12 +73,9 @@ public sealed class TypingCatalogSettingsViewModelTests
         await workspace.LoadAsync();
         await workspace.SelectCatalogCommand.ExecuteAsync(null);
         var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
-        var before = catalog.AvailableCount;
 
         catalog.EnableRu = false;
 
-        Assert.That(catalog.AvailableCount, Is.LessThan(before));
-        Assert.That(catalog.SummaryText, Is.EqualTo($"Доступно текстов: {catalog.AvailableCount}"));
         Assert.That(host.TypingCatalog.UpdateCallCount, Is.EqualTo(0));
 
         await workspace.SelectNodeAsync(workspace.FindCustomNode(customId));
@@ -110,37 +107,6 @@ public sealed class TypingCatalogSettingsViewModelTests
         Assert.That(host.TypingCatalog.Settings.ShowCustom, Is.True);
         Assert.That(host.TypingCatalog.Settings.EnableBe, Is.True);
         Assert.That(host.TypingCatalog.Settings.ShowBuiltIn, Is.True);
-    }
-
-    [Test]
-    public async Task DeletingFolderWhileCatalogOpen_RefreshesAvailableCount()
-    {
-        using var host = new EditorTestHost();
-        var folderId = Guid.NewGuid();
-        var customId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(Details(customId, "Кот", "Кот сидит на окне.", folderId: folderId));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-        await workspace.SelectCatalogCommand.ExecuteAsync(null);
-        var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
-        catalog.ShowCustom = true;
-        await WaitUntilAsync(() =>
-            host.TypingCatalog.UpdateCallCount == 1 && host.Shell.SaveState == SaveState.Saved);
-        var withCustom = catalog.AvailableCount;
-        Assert.That(withCustom, Is.GreaterThan(60));
-
-        await workspace.SelectNodeAsync(workspace.FindFolderNode(folderId));
-        workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
-        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
-
-        Assert.That(workspace.SelectedRightPane, Is.SameAs(catalog));
-        Assert.That(host.TypingTexts.Items.ContainsKey(customId), Is.False);
-        Assert.That(catalog.AvailableCount, Is.EqualTo(withCustom - 1));
-
-        catalog.ShowBuiltIn = false;
-        Assert.That(catalog.AvailableCount, Is.EqualTo(0));
-        Assert.That(catalog.HasAvailableTexts, Is.False);
     }
 
     [Test]
@@ -197,9 +163,8 @@ public sealed class TypingCatalogSettingsViewModelTests
         Guid id,
         string title,
         string body,
-        TypingLanguage language = TypingLanguage.Ru,
-        Guid? folderId = null) =>
-        new(id, title, language, body, "AAAAAA", folderId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        TypingLanguage language = TypingLanguage.Ru) =>
+        new(id, title, language, body, "AAAAAA", null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

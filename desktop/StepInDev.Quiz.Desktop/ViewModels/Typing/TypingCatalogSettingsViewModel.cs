@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop;
-using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -14,8 +13,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     private bool _suppress;
     private bool _dirty;
     private int _editVersion;
-    private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
-    private IReadOnlyList<TypingTextLibraryEntry> _customTexts = [];
 
     public TypingCatalogSettingsViewModel(MainViewModel shell, TypingWorkspaceViewModel workspace)
     {
@@ -50,23 +47,10 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ShowCustom { get; set; }
 
-    [ObservableProperty]
-    public partial int AvailableCount { get; set; }
-
-    [ObservableProperty]
-    public partial string SummaryText { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool HasAvailableTexts { get; set; } = true;
-
     public async Task LoadAsync()
     {
         var settings = await _shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
-        _builtInTexts = await _shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts =>
-            Task.FromResult(texts.All));
-        _customTexts = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         Apply(settings);
-        UpdateSummary();
     }
 
     public async Task SaveQuietAsync()
@@ -80,13 +64,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     }
 
     public void Detach() => _save.CancelPending();
-
-    internal void SyncCustomTexts(IReadOnlyList<TypingTextLibraryEntry> customTexts)
-    {
-        ArgumentNullException.ThrowIfNull(customTexts);
-        _customTexts = customTexts;
-        UpdateSummary();
-    }
 
     partial void OnEnableRuChanged(bool value) => QueueSave();
 
@@ -159,7 +136,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
 
         _dirty = true;
         _editVersion++;
-        UpdateSummary();
         _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
@@ -189,26 +165,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         _shell.MarkSaved();
     }
 
-    private void UpdateSummary()
-    {
-        var count = 0;
-        if (ShowBuiltIn)
-        {
-            count += _builtInTexts.Count(text => IsLanguageEnabled(text.Language));
-        }
-
-        if (ShowCustom)
-        {
-            count += _customTexts.Count(text => text.IsReady && IsLanguageEnabled(text.Language));
-        }
-
-        AvailableCount = count;
-        HasAvailableTexts = count > 0;
-        SummaryText = count > 0
-            ? $"Доступно текстов: {count}"
-            : "Нет доступных текстов — включите хотя бы один язык и источник.";
-    }
-
     private void Apply(TypingCatalogSettings settings)
     {
         _save.CancelPending();
@@ -223,12 +179,4 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         _dirty = false;
         _workspace.CatalogCode = settings.Code;
     }
-
-    private bool IsLanguageEnabled(TypingLanguage language) => language switch
-    {
-        TypingLanguage.Ru => EnableRu,
-        TypingLanguage.En => EnableEn,
-        TypingLanguage.Be => EnableBe,
-        _ => false
-    };
 }
