@@ -77,11 +77,14 @@ function buildHeader(
     root.append(back, sep);
   }
 
+  const heading = ownerDocument.createElement('div');
+  heading.className = 'typing-heading';
   const title = ownerDocument.createElement('h1');
   title.textContent = documentModel.title;
   const badge = ownerDocument.createElement('span');
   badge.className = 'lang-badge';
   badge.textContent = languageBadge(documentModel.language);
+  heading.append(title, badge);
 
   const toggles = ownerDocument.createElement('div');
   toggles.className = 'hud-toggles';
@@ -98,7 +101,7 @@ function buildHeader(
     createHandsIcon(ownerDocument),
   );
   toggles.append(keyboardBtn, handsBtn);
-  root.append(title, badge, toggles);
+  root.append(heading, toggles);
   return { root, keyboardBtn, handsBtn };
 }
 

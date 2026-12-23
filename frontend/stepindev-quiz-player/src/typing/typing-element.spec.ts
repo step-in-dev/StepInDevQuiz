@@ -33,7 +33,7 @@ describe('stepindev-typing', () => {
     expect(hud?.querySelector('.hud-stats')).toBeInstanceOf(HTMLElement);
     expect(hud?.querySelector('.typing-header .keyboard-toggle')).toBeInstanceOf(HTMLButtonElement);
     expect(hud?.querySelector('.typing-header .hands-toggle')).toBeInstanceOf(HTMLButtonElement);
-    expect(hud?.querySelector('.lang-badge')?.textContent).toBe('RU');
+    expect(hud?.querySelector('.typing-heading .lang-badge')?.textContent).toBe('RU');
     expect(hud?.querySelector('.typing-back')).toBeNull();
     expect(hud?.querySelector('.typing-header-sep')).toBeNull();
   });

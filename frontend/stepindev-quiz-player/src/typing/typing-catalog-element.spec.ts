@@ -185,11 +185,12 @@ describe('stepindev-typing-catalog', () => {
       () => player?.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
     );
 
-    const back = player?.shadowRoot?.querySelector('.typing-back') as HTMLButtonElement;
-    expect(back.textContent).toBe('← К списку');
-    expect(back.getAttribute('aria-label')).toBe('К списку текстов');
+    const back = player?.shadowRoot?.querySelector('.typing-back');
+    expect(back).toBeInstanceOf(HTMLButtonElement);
+    expect(back?.textContent).toBe('← К списку');
+    expect(back?.getAttribute('aria-label')).toBe('К списку текстов');
     expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
-    back.click();
+    (back as HTMLButtonElement).click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 
     const doneCard = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
@@ -221,11 +222,12 @@ describe('stepindev-typing-catalog', () => {
       return player?.shadowRoot?.querySelector('h1')?.textContent === 'Дом і двор';
     });
     const player = element.shadowRoot?.querySelector(TYPING_TAG);
-    const back = player?.shadowRoot?.querySelector('.typing-back') as HTMLButtonElement;
-    expect(back.textContent).toBe('← К списку');
-    expect(back.getAttribute('aria-label')).toBe('К списку текстов');
+    const back = player?.shadowRoot?.querySelector('.typing-back');
+    expect(back).toBeInstanceOf(HTMLButtonElement);
+    expect(back?.textContent).toBe('← К списку');
+    expect(back?.getAttribute('aria-label')).toBe('К списку текстов');
     expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
-    back.click();
+    (back as HTMLButtonElement).click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
     expect(cardTitles(element)).toEqual(['Дом і двор']);
   });

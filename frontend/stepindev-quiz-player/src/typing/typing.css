@@ -51,9 +51,14 @@
   border-bottom: 1px solid rgba(197, 212, 209, 0.55);
 }
 
-.typing-header h1 {
-  margin: 0;
+.typing-heading {
+  flex: 1 1 12rem;
   min-width: 0;
+}
+
+.typing-header h1 {
+  display: inline;
+  margin: 0;
   font-size: 1.18rem;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -95,8 +100,10 @@
 }
 
 .lang-badge {
-  flex: 0 0 auto;
+  display: inline-block;
+  margin-left: 0.5rem;
   padding: 0.1rem 0.48rem;
+  vertical-align: middle;
   border-radius: 999px;
   background: var(--wash);
   color: var(--teal);
@@ -104,14 +111,6 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.35;
-}
-
-.hud-icon-toggle,
-.summary-actions button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: var(--radius-control);
 }
 
 .hud-toggles {
@@ -158,6 +157,10 @@
 
 .hud-icon-toggle,
 .summary-actions button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-control);
   cursor: pointer;
   padding: 0.36rem 0.75rem;
   font: inherit;
