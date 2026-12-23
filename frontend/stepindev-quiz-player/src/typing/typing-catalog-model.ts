@@ -4,7 +4,7 @@ import {
   type TypingCategory,
   type TypingLanguage,
 } from './typing-document';
-import type { TypingProgressEntry, TypingProgressMap } from './typing-progress';
+import type { TypingProgressMap } from './typing-progress';
 
 export type CatalogSectionKey = 'custom' | TypingCategory | 'other';
 
@@ -62,10 +62,6 @@ export function groupCatalogSections(items: StudentTypingCatalogItem[]): Catalog
   });
 }
 
-export function flattenCatalogSections(sections: CatalogSection[]): StudentTypingCatalogItem[] {
-  return sections.flatMap((section) => section.items);
-}
-
 export function completedCount(
   items: StudentTypingCatalogItem[],
   progress: TypingProgressMap,
@@ -73,39 +69,16 @@ export function completedCount(
   return items.filter((item) => progress[item.id] !== undefined).length;
 }
 
-export function quickStartLabel(
-  items: StudentTypingCatalogItem[],
-  progress: TypingProgressMap,
-): string {
-  const done = completedCount(items, progress);
-  return done > 0 && done < items.length ? 'Продолжить →' : 'Случайный текст →';
-}
-
-export function pickQuickStartItem(
-  items: StudentTypingCatalogItem[],
-  progress: TypingProgressMap,
-): StudentTypingCatalogItem | null {
-  const uncompleted = items.filter((item) => progress[item.id] === undefined);
-  const done = items.length - uncompleted.length;
-  if (done > 0 && uncompleted.length > 0) {
-    return uncompleted[0] ?? null;
-  }
-  const pool = uncompleted.length > 0 ? uncompleted : items;
-  return pool[Math.floor(Math.random() * pool.length)] ?? null;
-}
-
 export function progressLabel(done: number, total: number): string {
   return done === total ? `✓ ${done} из ${total}` : `${done} из ${total}`;
 }
 
-export function cardMeta(
-  item: StudentTypingCatalogItem,
-  entry: TypingProgressEntry | undefined,
-): string {
-  if (entry && entry.bestCpm > 0) {
-    return `~${item.charCount} зн. · ${entry.bestCpm} зн/мин`;
-  }
-  return `~${item.charCount} зн.`;
+export function charCountLabel(charCount: number): string {
+  return `~${charCount} зн.`;
+}
+
+export function sectionProgressPercent(done: number, total: number): number {
+  return total === 0 ? 0 : Math.round((done / total) * 100);
 }
 
 function sectionKeyFor(item: StudentTypingCatalogItem): CatalogSectionKey {

@@ -116,7 +116,7 @@ describe('stepindev-typing-catalog', () => {
     stubCatalogFetch();
     const element = await mountCatalog();
     expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
-    expect(cardTitles(element)).toEqual([
+    expect(rowTitles(element)).toEqual([
       'Контрольный текст',
       'Дом и двор',
       'Утро в школе',
@@ -124,9 +124,9 @@ describe('stepindev-typing-catalog', () => {
       'Алгоритм',
       'Скороговорка',
     ]);
-    expect(element.shadowRoot?.querySelector('.catalog-cta')?.textContent).toBe(
-      'Случайный текст →',
-    );
+    expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
+    expect(element.shadowRoot?.textContent).not.toContain('Случайный текст');
+    expect(element.shadowRoot?.textContent).not.toContain('Продолжить');
   });
 
   it('switches language and persists the choice', async () => {
@@ -135,12 +135,12 @@ describe('stepindev-typing-catalog', () => {
     const beTab = element.shadowRoot?.querySelector("button[data-lang='be']");
     expect(beTab).toBeInstanceOf(HTMLButtonElement);
     (beTab as HTMLButtonElement).click();
-    expect(cardTitles(element)).toEqual(['Дом і двор']);
+    expect(rowTitles(element)).toEqual(['Дом і двор']);
     expect(localStorage.getItem('stepindev-typing-language')).toBe('be');
 
     document.body.innerHTML = '';
     const remounted = await mountCatalog();
-    expect(cardTitles(remounted)).toEqual(['Дом і двор']);
+    expect(rowTitles(remounted)).toEqual(['Дом і двор']);
     expect(
       remounted.shadowRoot?.querySelector("button[data-lang='be']")?.getAttribute('aria-selected'),
     ).toBe('true');
@@ -154,37 +154,47 @@ describe('stepindev-typing-catalog', () => {
         key: (section as HTMLElement).dataset.section,
         title: section.querySelector('h2')?.textContent,
         progress: section.querySelector('.catalog-section-progress')?.textContent,
+        fill: (section.querySelector('.catalog-progress-fill') as HTMLElement | null)?.style.width,
       }),
     );
     expect(sections).toEqual([
-      { key: 'custom', title: 'От учителя', progress: '0 из 1' },
-      { key: 'warmup', title: 'Разминка', progress: '0 из 2' },
-      { key: 'general', title: 'Тексты', progress: '0 из 1' },
-      { key: 'informatics', title: 'Информатика', progress: '0 из 1' },
-      { key: 'hard', title: 'Сложные', progress: '0 из 1' },
+      { key: 'custom', title: 'От учителя', progress: '0 из 1', fill: '0%' },
+      { key: 'warmup', title: 'Разминка', progress: '0 из 2', fill: '0%' },
+      { key: 'general', title: 'Тексты', progress: '0 из 1', fill: '0%' },
+      { key: 'informatics', title: 'Информатика', progress: '0 из 1', fill: '0%' },
+      { key: 'hard', title: 'Сложные', progress: '0 из 1', fill: '0%' },
     ]);
     expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();
+    expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
   });
 
-  it('records completion, updates the card, and continues with the next text', async () => {
+  it('numbers pending rows uniformly across custom and built-in sections', async () => {
     stubCatalogFetch();
     const element = await mountCatalog();
-    const card = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
-    expect(card).toBeInstanceOf(HTMLButtonElement);
-    (card as HTMLButtonElement).click();
+    expect(sectionStatuses(element, 'custom')).toEqual(['1']);
+    expect(sectionStatuses(element, 'warmup')).toEqual(['1', '2']);
+    expect(
+      element.shadowRoot
+        ?.querySelector("[data-section='custom'] .catalog-row-status")
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  it('records completion and returns to a done row without a next-text action', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    const row = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
+    expect(row).toBeInstanceOf(HTMLButtonElement);
+    (row as HTMLButtonElement).click();
     await waitFor(() => {
       const player = element.shadowRoot?.querySelector(TYPING_TAG);
       return player?.shadowRoot?.querySelector('h1')?.textContent === 'Дом и двор';
     });
 
     const player = element.shadowRoot?.querySelector(TYPING_TAG);
-    const input = player?.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
-    typeKey(input, 'к', 'KeyR');
-    typeKey(input, 'о', 'KeyJ');
-    typeKey(input, 'т', 'KeyN');
-    await waitFor(
-      () => player?.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
-    );
+    await completeTyping(player, ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    expect(summaryButtons(player)).toEqual(['Повторить', 'К списку текстов']);
+    expect(player?.shadowRoot?.textContent).not.toContain('Следующий текст');
 
     const back = player?.shadowRoot?.querySelector('.typing-back');
     expect(back).toBeInstanceOf(HTMLButtonElement);
@@ -194,30 +204,71 @@ describe('stepindev-typing-catalog', () => {
     (back as HTMLButtonElement).click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 
-    const doneCard = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
-    expect(doneCard?.classList.contains('is-done')).toBe(true);
-    expect(doneCard?.querySelector('.catalog-done-badge')?.textContent).toBe('✓');
+    const doneRow = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
+    expect(doneRow?.classList.contains('is-done')).toBe(true);
+    expect(doneRow?.querySelector('.catalog-row-status.is-done')?.textContent).toBe('✓');
+    expect(doneRow?.querySelector('.catalog-row-status')?.getAttribute('aria-label')).toBe(
+      'Пройдено',
+    );
+    expect(doneRow?.querySelector('.catalog-row-title')?.getAttribute('title')).toBe('Дом и двор');
     expect(
       element.shadowRoot?.querySelector("[data-section='warmup'] .catalog-section-progress")
         ?.textContent,
     ).toBe('1 из 2');
-    expect(element.shadowRoot?.querySelector('.catalog-cta')?.textContent).toBe('Продолжить →');
+    expect(
+      (
+        element.shadowRoot?.querySelector(
+          "[data-section='warmup'] .catalog-progress-fill",
+        ) as HTMLElement | null
+      )?.style.width,
+    ).toBe('50%');
+    expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
     expect(JSON.parse(localStorage.getItem('stepindev-typing-progress') ?? '{}')).toHaveProperty(
       'ru-warmup-01',
     );
+  });
 
-    clickSelector(element, '.catalog-cta');
-    await waitFor(() => {
-      const nextPlayer = element.shadowRoot?.querySelector(TYPING_TAG);
-      return nextPlayer?.shadowRoot?.querySelector('h1')?.textContent === 'Контрольный текст';
-    });
+  it('marks a section complete after every row is done', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    await openAndComplete(element, 'ru-warmup-02', ['п', 'ё', 'с'], ['KeyG', 'KeyT', 'KeyC']);
+    await returnToCatalog(element);
+
+    const warmup = element.shadowRoot?.querySelector("[data-section='warmup']");
+    expect(warmup?.querySelector('.catalog-section-progress')?.textContent).toBe('✓ 2 из 2');
+    expect(
+      warmup?.querySelector('.catalog-section-progress')?.classList.contains('is-complete'),
+    ).toBe(true);
+    const fill = warmup?.querySelector('.catalog-progress-fill');
+    expect((fill as HTMLElement | null)?.style.width).toBe('100%');
+    expect(fill?.classList.contains('is-complete')).toBe(true);
+  });
+
+  it('shows saved speed and accuracy on a completed row', async () => {
+    localStorage.setItem(
+      'stepindev-typing-progress',
+      JSON.stringify({
+        'ru-warmup-01': { bestCpm: 59, bestAccuracy: 94.4 },
+      }),
+    );
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    const doneRow = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
+    expect(doneRow?.classList.contains('is-done')).toBe(true);
+    expect(doneRow?.querySelector('.catalog-row-status.is-done')?.textContent).toBe('✓');
+    expect(doneRow?.querySelector('.catalog-row-title')?.getAttribute('title')).toBe('Дом и двор');
+    const pill = doneRow?.querySelector('.catalog-speed-pill');
+    expect(pill?.textContent).toContain('59 зн/мин');
+    expect(pill?.querySelector('.catalog-speed-acc')?.textContent).toBe('94%');
   });
 
   it('launches a Belarusian text and returns to the catalog', async () => {
     stubCatalogFetch();
     const element = await mountCatalog();
     clickSelector(element, "button[data-lang='be']");
-    clickSelector(element, '.catalog-card');
+    clickSelector(element, '.catalog-row');
     await waitFor(() => {
       const player = element.shadowRoot?.querySelector(TYPING_TAG);
       return player?.shadowRoot?.querySelector('h1')?.textContent === 'Дом і двор';
@@ -230,10 +281,10 @@ describe('stepindev-typing-catalog', () => {
     expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
     (back as HTMLButtonElement).click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
-    expect(cardTitles(element)).toEqual(['Дом і двор']);
+    expect(rowTitles(element)).toEqual(['Дом і двор']);
   });
 
-  it('returns to the catalog when a card fails to load', async () => {
+  it('returns to the catalog when a row fails to load', async () => {
     stubFetch(async (input) => {
       const url = String(input);
       if (url.endsWith('/texts/ru-warmup-01')) {
@@ -242,14 +293,14 @@ describe('stepindev-typing-catalog', () => {
       return jsonResponse(catalog);
     });
     const element = await mountCatalog();
-    const card = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
-    expect(card).toBeInstanceOf(HTMLButtonElement);
-    (card as HTMLButtonElement).click();
+    const row = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
+    expect(row).toBeInstanceOf(HTMLButtonElement);
+    (row as HTMLButtonElement).click();
     await waitFor(() =>
       Boolean(element.shadowRoot?.querySelector('.typing-error')?.textContent?.includes('500')),
     );
     expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
-    expect(element.shadowRoot?.querySelectorAll('.catalog-card').length).toBeGreaterThan(0);
+    expect(element.shadowRoot?.querySelectorAll('.catalog-row').length).toBeGreaterThan(0);
   });
 });
 
@@ -273,10 +324,17 @@ async function mountCatalog(): Promise<HTMLElement> {
   return element;
 }
 
-function cardTitles(element: HTMLElement): Array<string | null> {
-  return [...(element.shadowRoot?.querySelectorAll('.catalog-card-title') ?? [])].map(
+function rowTitles(element: HTMLElement): Array<string | null> {
+  return [...(element.shadowRoot?.querySelectorAll('.catalog-row-title') ?? [])].map(
     (node) => node.textContent,
   );
+}
+
+function sectionStatuses(element: HTMLElement, section: string): Array<string | null> {
+  return [
+    ...(element.shadowRoot?.querySelectorAll(`[data-section='${section}'] .catalog-row-status`) ??
+      []),
+  ].map((node) => node.textContent);
 }
 
 function clickSelector(element: HTMLElement, selector: string): void {
@@ -287,4 +345,45 @@ function clickSelector(element: HTMLElement, selector: string): void {
 
 function typeKey(input: HTMLInputElement, key: string, code: string): void {
   input.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
+}
+
+function summaryButtons(player: Element | null | undefined): Array<string | null> {
+  return [...(player?.shadowRoot?.querySelectorAll('.summary button') ?? [])].map(
+    (node) => node.textContent,
+  );
+}
+
+async function completeTyping(
+  player: Element | null | undefined,
+  keys: string[],
+  codes: string[],
+): Promise<void> {
+  const input = player?.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+  for (const [index, key] of keys.entries()) {
+    typeKey(input, key, codes[index]!);
+  }
+  await waitFor(
+    () => player?.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
+  );
+}
+
+async function openAndComplete(
+  element: HTMLElement,
+  itemId: string,
+  keys: string[],
+  codes: string[],
+): Promise<void> {
+  const row = element.shadowRoot?.querySelector(`[data-item-id='${itemId}']`);
+  expect(row).toBeInstanceOf(HTMLButtonElement);
+  (row as HTMLButtonElement).click();
+  await waitFor(() => Boolean(element.shadowRoot?.querySelector(TYPING_TAG)));
+  await completeTyping(element.shadowRoot?.querySelector(TYPING_TAG), keys, codes);
+}
+
+async function returnToCatalog(element: HTMLElement): Promise<void> {
+  const player = element.shadowRoot?.querySelector(TYPING_TAG);
+  const back = player?.shadowRoot?.querySelector('.typing-back');
+  expect(back).toBeInstanceOf(HTMLButtonElement);
+  (back as HTMLButtonElement).click();
+  await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 }

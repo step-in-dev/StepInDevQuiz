@@ -22,7 +22,6 @@ const sheet = themeStyles + typingStyles + keyboardStyles + handsStyles;
 
 export interface TypingCatalogNav {
   onBack?: () => void;
-  onNext?: () => void;
 }
 
 export interface RenderTypingHandle {

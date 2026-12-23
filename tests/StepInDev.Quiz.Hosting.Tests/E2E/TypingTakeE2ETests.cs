@@ -170,19 +170,25 @@ public sealed class TypingTakeE2ETests
         var root = _page.Locator("stepindev-typing-catalog");
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
         await root.Locator("button[data-lang='be']").ClickAsync();
-        await root.Locator(".catalog-card", new() { HasText = "Дом і двор" }).ClickAsync();
+        await root.Locator(".catalog-row", new() { HasText = "Дом і двор" }).ClickAsync();
 
         var typing = root.Locator("stepindev-typing");
         await Assertions.Expect(typing.Locator("h1")).ToBeVisibleAsync();
         var body = await FetchCatalogText(catalog.Code, "be-warmup-01");
         await TypeBody(_page, body);
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
+        await Assertions.Expect(typing.Locator(".summary button", new() { HasText = "Повторить" }))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".summary button", new() { HasText = "К списку текстов" }))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".summary button", new() { HasText = "Следующий текст" }))
+            .ToHaveCountAsync(0);
 
         await typing.Locator("button.typing-back").ClickAsync();
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
-        var doneCard = root.Locator(".catalog-card.is-done", new() { HasText = "Дом і двор" });
-        await Assertions.Expect(doneCard).ToBeVisibleAsync();
-        await Assertions.Expect(doneCard.Locator(".catalog-done-badge")).ToHaveTextAsync("✓");
+        var doneRow = root.Locator(".catalog-row.is-done", new() { HasText = "Дом і двор" });
+        await Assertions.Expect(doneRow).ToBeVisibleAsync();
+        await Assertions.Expect(doneRow.Locator(".catalog-row-status.is-done")).ToHaveTextAsync("✓");
     }
 
     private static async Task TypeBody(IPage page, string body)

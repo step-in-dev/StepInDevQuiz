@@ -3,14 +3,12 @@ import themeStyles from '../theme.css';
 import catalogStyles from './typing-catalog.css';
 import {
   type CatalogSection,
-  cardMeta,
+  charCountLabel,
   completedCount,
-  flattenCatalogSections,
   groupCatalogSections,
-  pickQuickStartItem,
   progressLabel,
-  quickStartLabel,
   resolveCatalogLanguage,
+  sectionProgressPercent,
 } from './typing-catalog-model';
 import {
   languageLabel,
@@ -101,10 +99,6 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     return this.#catalog?.items.filter((item) => item.language === this.#language) ?? [];
   }
 
-  #orderedLanguageItems(): StudentTypingCatalogItem[] {
-    return flattenCatalogSections(groupCatalogSections(this.#languageItems()));
-  }
-
   #renderCatalog(): void {
     const catalog = this.#catalog;
     if (!catalog) {
@@ -116,9 +110,9 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     style.textContent = sheet;
     const wrap = this.#shadow.ownerDocument.createElement('div');
     wrap.className = 'catalog';
-    const orderedItems = this.#orderedLanguageItems();
+    const sections = groupCatalogSections(this.#languageItems());
     const progress = readTypingProgress();
-    wrap.append(this.#buildHeader(catalog, orderedItems, progress));
+    wrap.append(this.#buildHeader(catalog));
 
     if (catalog.items.length === 0) {
       wrap.append(emptyMessage(this.#shadow, 'Учитель пока не открыл тексты в каталоге.'));
@@ -126,13 +120,13 @@ export class StepindevTypingCatalogElement extends HTMLElement {
       return;
     }
 
-    if (orderedItems.length === 0) {
+    if (sections.length === 0) {
       wrap.append(emptyMessage(this.#shadow, 'Нет текстов на выбранном языке.'));
       this.#shadow.append(style, wrap);
       return;
     }
 
-    for (const section of groupCatalogSections(this.#languageItems())) {
+    for (const section of sections) {
       wrap.append(this.#buildSection(section, progress));
     }
     this.#shadow.append(style, wrap);
@@ -151,24 +145,15 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     this.#shadow.append(error);
   }
 
-  #buildHeader(
-    catalog: StudentTypingCatalogDocument,
-    orderedItems: StudentTypingCatalogItem[],
-    progress: TypingProgressMap,
-  ): HTMLElement {
+  #buildHeader(catalog: StudentTypingCatalogDocument): HTMLElement {
     const header = this.#shadow.ownerDocument.createElement('header');
     header.className = 'catalog-header';
     const title = this.#shadow.ownerDocument.createElement('h1');
     title.textContent = 'Каталог текстов';
-    const controls = this.#shadow.ownerDocument.createElement('div');
-    controls.className = 'catalog-controls';
+    header.append(title);
     if (catalog.enabledLanguages.length > 1) {
-      controls.append(this.#buildLanguageSwitcher(catalog));
+      header.append(this.#buildLanguageSwitcher(catalog));
     }
-    if (orderedItems.length > 0) {
-      controls.append(this.#buildQuickStart(orderedItems, progress));
-    }
-    header.append(title, controls);
     return header;
   }
 
@@ -192,79 +177,116 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     return tabs;
   }
 
-  #buildQuickStart(
-    orderedItems: StudentTypingCatalogItem[],
-    progress: TypingProgressMap,
-  ): HTMLButtonElement {
-    const button = this.#shadow.ownerDocument.createElement('button');
-    button.type = 'button';
-    button.className = 'catalog-cta';
-    button.textContent = quickStartLabel(orderedItems, progress);
-    button.addEventListener('click', () => this.#openQuickStart(orderedItems, progress));
-    return button;
-  }
-
   #buildSection(section: CatalogSection, progress: TypingProgressMap): HTMLElement {
     const root = this.#shadow.ownerDocument.createElement('section');
     root.className = 'catalog-section';
     root.dataset.section = section.key;
+    const done = completedCount(section.items, progress);
+    const total = section.items.length;
+    root.append(this.#buildSectionHead(section.title, done, total));
+    const list = this.#shadow.ownerDocument.createElement('ul');
+    list.className = 'catalog-list';
+    for (const [index, item] of section.items.entries()) {
+      const row = this.#shadow.ownerDocument.createElement('li');
+      row.append(this.#buildRow(item, index + 1, progress[item.id]));
+      list.append(row);
+    }
+    root.append(list);
+    return root;
+  }
+
+  #buildSectionHead(titleText: string, done: number, total: number): HTMLElement {
     const head = this.#shadow.ownerDocument.createElement('div');
     head.className = 'catalog-section-head';
     const title = this.#shadow.ownerDocument.createElement('h2');
     title.className = 'catalog-section-title';
-    title.textContent = section.title;
-    head.append(title);
-    const done = completedCount(section.items, progress);
+    title.textContent = titleText;
+    const right = this.#shadow.ownerDocument.createElement('div');
+    right.className = 'catalog-section-right';
+    const complete = done === total;
+    const track = this.#shadow.ownerDocument.createElement('div');
+    track.className = 'catalog-progress-track';
+    track.setAttribute('aria-hidden', 'true');
+    const fill = this.#shadow.ownerDocument.createElement('div');
+    fill.className = complete ? 'catalog-progress-fill is-complete' : 'catalog-progress-fill';
+    fill.style.width = `${sectionProgressPercent(done, total)}%`;
+    track.append(fill);
     const pill = this.#shadow.ownerDocument.createElement('span');
-    pill.className =
-      done === section.items.length
-        ? 'catalog-section-progress is-complete'
-        : 'catalog-section-progress';
-    pill.textContent = progressLabel(done, section.items.length);
-    head.append(pill);
-    const grid = this.#shadow.ownerDocument.createElement('div');
-    grid.className = 'catalog-grid';
-    for (const item of section.items) {
-      grid.append(this.#buildCard(item, progress[item.id]));
-    }
-    root.append(head, grid);
-    return root;
+    pill.className = complete ? 'catalog-section-progress is-complete' : 'catalog-section-progress';
+    pill.textContent = progressLabel(done, total);
+    right.append(track, pill);
+    head.append(title, right);
+    return head;
   }
 
-  #buildCard(
+  #buildRow(
     item: StudentTypingCatalogItem,
+    order: number,
     entry: TypingProgressEntry | undefined,
   ): HTMLButtonElement {
-    const card = this.#shadow.ownerDocument.createElement('button');
-    card.type = 'button';
-    card.className = entry ? 'catalog-card is-done' : 'catalog-card';
-    card.dataset.itemId = item.id;
-    const head = this.#shadow.ownerDocument.createElement('div');
-    head.className = 'catalog-card-head';
-    const title = this.#shadow.ownerDocument.createElement('strong');
-    title.className = 'catalog-card-title';
-    title.textContent = item.title;
-    head.append(title);
-    if (entry) {
-      const badge = this.#shadow.ownerDocument.createElement('span');
-      badge.className = 'catalog-done-badge';
-      badge.setAttribute('aria-label', 'Пройдено');
-      badge.textContent = '✓';
-      head.append(badge);
-    }
-    const meta = this.#shadow.ownerDocument.createElement('span');
-    meta.className = 'catalog-card-meta';
-    meta.textContent = cardMeta(item, entry);
-    card.append(head, meta);
-    card.addEventListener('click', () => void this.#openItem(item.id));
-    return card;
+    const row = this.#shadow.ownerDocument.createElement('button');
+    row.type = 'button';
+    row.className = entry ? 'catalog-row is-done' : 'catalog-row';
+    row.dataset.itemId = item.id;
+    row.append(this.#buildRowStatus(order, entry !== undefined), this.#buildRowTitle(item.title));
+    row.append(this.#buildRowMeta(item, entry));
+    row.addEventListener('click', () => void this.#openItem(item.id));
+    return row;
   }
 
-  #openQuickStart(orderedItems: StudentTypingCatalogItem[], progress: TypingProgressMap): void {
-    const pick = pickQuickStartItem(orderedItems, progress);
-    if (pick) {
-      void this.#openItem(pick.id);
+  #buildRowStatus(order: number, done: boolean): HTMLSpanElement {
+    const status = this.#shadow.ownerDocument.createElement('span');
+    status.className = done ? 'catalog-row-status is-done' : 'catalog-row-status';
+    if (done) {
+      status.setAttribute('aria-label', 'Пройдено');
+      status.textContent = '✓';
+    } else {
+      status.setAttribute('aria-hidden', 'true');
+      status.textContent = String(order);
     }
+    return status;
+  }
+
+  #buildRowTitle(titleText: string): HTMLSpanElement {
+    const title = this.#shadow.ownerDocument.createElement('span');
+    title.className = 'catalog-row-title';
+    title.title = titleText;
+    title.textContent = titleText;
+    return title;
+  }
+
+  #buildRowMeta(
+    item: StudentTypingCatalogItem,
+    entry: TypingProgressEntry | undefined,
+  ): HTMLSpanElement {
+    const meta = this.#shadow.ownerDocument.createElement('span');
+    meta.className = 'catalog-row-meta';
+    const chars = this.#shadow.ownerDocument.createElement('span');
+    chars.className = 'catalog-row-chars';
+    chars.textContent = charCountLabel(item.charCount);
+    meta.append(chars);
+    if (entry && entry.bestCpm > 0) {
+      meta.append(this.#buildSpeedPill(entry));
+    }
+    const arrow = this.#shadow.ownerDocument.createElement('span');
+    arrow.className = 'catalog-row-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '→';
+    meta.append(arrow);
+    return meta;
+  }
+
+  #buildSpeedPill(entry: TypingProgressEntry): HTMLSpanElement {
+    const pill = this.#shadow.ownerDocument.createElement('span');
+    pill.className = 'catalog-speed-pill';
+    pill.append(`${entry.bestCpm} зн/мин`);
+    if (entry.bestAccuracy > 0) {
+      const accuracy = this.#shadow.ownerDocument.createElement('span');
+      accuracy.className = 'catalog-speed-acc';
+      accuracy.textContent = `${Math.round(entry.bestAccuracy)}%`;
+      pill.append(accuracy);
+    }
+    return pill;
   }
 
   #setLanguage(language: TypingLanguage): void {
@@ -294,23 +316,11 @@ export class StepindevTypingCatalogElement extends HTMLElement {
       this.#shadow.append(player);
       player.loadDocument(documentModel, {
         onBack: () => this.#renderCatalog(),
-        onNext: () => void this.#openNext(itemId),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось загрузить текст.';
       this.#showCatalogError(message);
     }
-  }
-
-  async #openNext(currentId: string): Promise<void> {
-    const items = this.#orderedLanguageItems();
-    if (items.length === 0) {
-      this.#renderCatalog();
-      return;
-    }
-    const index = items.findIndex((item) => item.id === currentId);
-    const next = items[(index + 1) % items.length] ?? items[0]!;
-    await this.#openItem(next.id);
   }
 }
 

@@ -24,9 +24,6 @@ export function showTypingSummary(
   const actions = summary.ownerDocument.createElement('div');
   actions.className = 'summary-actions';
   actions.append(actionButton(summary.ownerDocument, 'Повторить', restart, true));
-  if (nav.onNext) {
-    actions.append(actionButton(summary.ownerDocument, 'Следующий текст', nav.onNext));
-  }
   if (nav.onBack) {
     actions.append(actionButton(summary.ownerDocument, 'К списку текстов', nav.onBack));
   }
