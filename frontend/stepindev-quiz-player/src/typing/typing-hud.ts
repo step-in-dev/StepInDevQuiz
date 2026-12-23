@@ -1,0 +1,146 @@
+import { languageBadge, type StudentTypingTextDocument } from './typing-document';
+import { computeMetrics, type TypingState } from './typing-engine';
+import { createHandsIcon, createKeyboardIcon } from './typing-icons';
+import type { TypingCatalogNav } from './typing-render';
+
+export interface TypingHudNodes {
+  root: HTMLElement;
+  speed: HTMLElement;
+  accuracy: HTMLElement;
+  errors: HTMLElement;
+  progress: HTMLElement;
+  keyboardBtn: HTMLButtonElement;
+  handsBtn: HTMLButtonElement;
+}
+
+export function buildTypingHud(
+  ownerDocument: Document,
+  documentModel: StudentTypingTextDocument,
+  nav: TypingCatalogNav,
+): TypingHudNodes {
+  const root = ownerDocument.createElement('section');
+  root.className = 'hud';
+  root.setAttribute('aria-label', 'Сведения о тексте и статистика');
+
+  const header = buildHeader(ownerDocument, documentModel, nav);
+  const stats = buildStats(ownerDocument);
+  root.append(header.root, stats.root);
+  return {
+    root,
+    speed: stats.speed,
+    accuracy: stats.accuracy,
+    errors: stats.errors,
+    progress: stats.progress,
+    keyboardBtn: header.keyboardBtn,
+    handsBtn: header.handsBtn,
+  };
+}
+
+export function setHudToggleState(button: HTMLButtonElement, on: boolean): void {
+  button.classList.toggle('is-on', on);
+  button.setAttribute('aria-pressed', String(on));
+}
+
+export function paintTypingHud(
+  hud: TypingHudNodes,
+  state: TypingState,
+  language: StudentTypingTextDocument['language'],
+): void {
+  const metrics = computeMetrics(state, Date.now());
+  hud.speed.textContent =
+    language === 'en'
+      ? `Скорость: ${metrics.cpm} зн/мин · ${metrics.wpm} WPM`
+      : `Скорость: ${metrics.cpm} зн/мин`;
+  hud.accuracy.textContent = `Точность: ${metrics.accuracy}%`;
+  hud.errors.textContent = `Ошибки: ${state.errorCount}`;
+  hud.progress.style.width = `${metrics.progress}%`;
+}
+
+function buildHeader(
+  ownerDocument: Document,
+  documentModel: StudentTypingTextDocument,
+  nav: TypingCatalogNav,
+): { root: HTMLElement; keyboardBtn: HTMLButtonElement; handsBtn: HTMLButtonElement } {
+  const root = ownerDocument.createElement('header');
+  root.className = 'typing-header';
+  if (nav.onBack) {
+    const back = ownerDocument.createElement('button');
+    back.type = 'button';
+    back.className = 'typing-back';
+    back.textContent = '← К списку';
+    back.setAttribute('aria-label', 'К списку текстов');
+    back.title = 'К списку текстов';
+    back.addEventListener('click', nav.onBack);
+    const sep = ownerDocument.createElement('span');
+    sep.className = 'typing-header-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    root.append(back, sep);
+  }
+
+  const title = ownerDocument.createElement('h1');
+  title.textContent = documentModel.title;
+  const badge = ownerDocument.createElement('span');
+  badge.className = 'lang-badge';
+  badge.textContent = languageBadge(documentModel.language);
+
+  const toggles = ownerDocument.createElement('div');
+  toggles.className = 'hud-toggles';
+  const keyboardBtn = createToggleButton(
+    ownerDocument,
+    'keyboard-toggle',
+    'Показать или скрыть клавиатуру',
+    createKeyboardIcon(ownerDocument),
+  );
+  const handsBtn = createToggleButton(
+    ownerDocument,
+    'hands-toggle',
+    'Показать или скрыть подсказку пальцев',
+    createHandsIcon(ownerDocument),
+  );
+  toggles.append(keyboardBtn, handsBtn);
+  root.append(title, badge, toggles);
+  return { root, keyboardBtn, handsBtn };
+}
+
+function buildStats(ownerDocument: Document): {
+  root: HTMLElement;
+  speed: HTMLElement;
+  accuracy: HTMLElement;
+  errors: HTMLElement;
+  progress: HTMLElement;
+} {
+  const root = ownerDocument.createElement('div');
+  root.className = 'hud-stats';
+  const metrics = ownerDocument.createElement('div');
+  metrics.className = 'hud-metrics';
+  const speed = ownerDocument.createElement('span');
+  speed.className = 'hud-stat';
+  const accuracy = ownerDocument.createElement('span');
+  accuracy.className = 'hud-stat';
+  const errors = ownerDocument.createElement('span');
+  errors.className = 'hud-stat';
+  metrics.append(speed, accuracy, errors);
+
+  const progress = ownerDocument.createElement('div');
+  progress.className = 'progress';
+  const bar = ownerDocument.createElement('div');
+  bar.className = 'progress-bar';
+  progress.append(bar);
+  root.append(metrics, progress);
+  return { root, speed, accuracy, errors, progress: bar };
+}
+
+function createToggleButton(
+  ownerDocument: Document,
+  className: string,
+  label: string,
+  icon: SVGSVGElement,
+): HTMLButtonElement {
+  const button = ownerDocument.createElement('button');
+  button.type = 'button';
+  button.className = `hud-icon-toggle ${className}`;
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.append(icon);
+  return button;
+}

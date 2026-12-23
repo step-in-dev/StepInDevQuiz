@@ -178,7 +178,7 @@ public sealed class TypingTakeE2ETests
         await TypeBody(_page, body);
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
 
-        await typing.Locator("button.linkish").ClickAsync();
+        await typing.Locator("button.typing-back").ClickAsync();
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
         var doneCard = root.Locator(".catalog-card.is-done", new() { HasText = "Дом і двор" });
         await Assertions.Expect(doneCard).ToBeVisibleAsync();

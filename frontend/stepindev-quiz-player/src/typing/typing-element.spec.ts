@@ -21,6 +21,23 @@ afterEach(() => {
 });
 
 describe('stepindev-typing', () => {
+  it('renders a unified HUD card without catalog back navigation', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const hud = element.shadowRoot?.querySelector('.hud');
+    expect(hud?.querySelector('.typing-header')).toBeInstanceOf(HTMLElement);
+    expect(hud?.querySelector('.hud-stats')).toBeInstanceOf(HTMLElement);
+    expect(hud?.querySelector('.typing-header .keyboard-toggle')).toBeInstanceOf(HTMLButtonElement);
+    expect(hud?.querySelector('.typing-header .hands-toggle')).toBeInstanceOf(HTMLButtonElement);
+    expect(hud?.querySelector('.lang-badge')?.textContent).toBe('RU');
+    expect(hud?.querySelector('.typing-back')).toBeNull();
+    expect(hud?.querySelector('.typing-header-sep')).toBeNull();
+  });
+
   it('mounts with keyboard enabled by default, blocks mistakes, and shows the summary', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);

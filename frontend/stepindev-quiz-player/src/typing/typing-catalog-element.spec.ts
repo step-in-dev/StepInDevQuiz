@@ -185,9 +185,10 @@ describe('stepindev-typing-catalog', () => {
       () => player?.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
     );
 
-    const back = [...(player?.shadowRoot?.querySelectorAll('button') ?? [])].find(
-      (node) => node.textContent === '← К списку текстов',
-    ) as HTMLButtonElement;
+    const back = player?.shadowRoot?.querySelector('.typing-back') as HTMLButtonElement;
+    expect(back.textContent).toBe('← К списку');
+    expect(back.getAttribute('aria-label')).toBe('К списку текстов');
+    expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
     back.click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 
@@ -220,9 +221,10 @@ describe('stepindev-typing-catalog', () => {
       return player?.shadowRoot?.querySelector('h1')?.textContent === 'Дом і двор';
     });
     const player = element.shadowRoot?.querySelector(TYPING_TAG);
-    const back = [...(player?.shadowRoot?.querySelectorAll('button') ?? [])].find(
-      (node) => node.textContent === '← К списку текстов',
-    ) as HTMLButtonElement;
+    const back = player?.shadowRoot?.querySelector('.typing-back') as HTMLButtonElement;
+    expect(back.textContent).toBe('← К списку');
+    expect(back.getAttribute('aria-label')).toBe('К списку текстов');
+    expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
     back.click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
     expect(cardTitles(element)).toEqual(['Дом і двор']);

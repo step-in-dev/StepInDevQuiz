@@ -5,14 +5,14 @@ import keyboardStyles from './keyboard.css';
 import { flashWrongKey, renderKeyboard } from './keyboard-render';
 import { layoutBannerText } from './layout-detect';
 import typingStyles from './typing.css';
-import { languageBadge, type StudentTypingTextDocument } from './typing-document';
+import type { StudentTypingTextDocument } from './typing-document';
 import {
   applyKeyInput,
   computeMetrics,
   createTypingState,
   type TypingState,
 } from './typing-engine';
-import { createHandsIcon, createKeyboardIcon } from './typing-icons';
+import { buildTypingHud, paintTypingHud, setHudToggleState } from './typing-hud';
 import { recordTypingCompletion } from './typing-progress';
 import { showTypingSummary } from './typing-summary';
 
@@ -52,8 +52,7 @@ export function renderTyping(
   let completionRecorded = false;
   const chars: HTMLSpanElement[] = [];
 
-  const header = buildHeader(ownerDocument, documentModel, nav);
-  const hud = buildHud(ownerDocument);
+  const hud = buildTypingHud(ownerDocument, documentModel, nav);
   const banner = ownerDocument.createElement('div');
   banner.className = 'layout-banner';
   banner.hidden = true;
@@ -97,11 +96,11 @@ export function renderTyping(
   const summary = ownerDocument.createElement('div');
   summary.className = 'summary';
   summary.hidden = true;
-  wrap.append(header.root, hud.root, banner, box, stage, summary);
+  wrap.append(hud.root, banner, box, stage, summary);
 
   const syncToggleButtons = (): void => {
-    setToggleState(hud.keyboardBtn, keyboardOn);
-    setToggleState(hud.handsBtn, handsOn);
+    setHudToggleState(hud.keyboardBtn, keyboardOn);
+    setHudToggleState(hud.handsBtn, handsOn);
   };
 
   const toggleKeyboard = (): void => {
@@ -121,7 +120,7 @@ export function renderTyping(
   const sync = (): void => {
     paintChars(chars, state);
     box.classList.toggle('has-error', state.lastErrorKey !== null);
-    paintHud(hud, state, documentModel.language);
+    paintTypingHud(hud, state, documentModel.language);
     banner.hidden = state.suspectedLayout === null;
     if (state.suspectedLayout) {
       banner.textContent = layoutBannerText(state.suspectedLayout, documentModel.language);
@@ -252,7 +251,7 @@ export function renderTyping(
     stopTimer();
     timer = window.setInterval(() => {
       if (state.finishedAtMs === null && state.startedAtMs !== null) {
-        paintHud(hud, state, documentModel.language);
+        paintTypingHud(hud, state, documentModel.language);
       }
     }, 500);
   };
@@ -294,114 +293,6 @@ export function renderTypingError(root: ShadowRoot, message: string): void {
   error.className = 'typing-error';
   error.textContent = message;
   root.append(style, error);
-}
-
-interface HudNodes {
-  root: HTMLElement;
-  speed: HTMLElement;
-  accuracy: HTMLElement;
-  errors: HTMLElement;
-  progress: HTMLElement;
-  keyboardBtn: HTMLButtonElement;
-  handsBtn: HTMLButtonElement;
-}
-
-function buildHeader(
-  ownerDocument: Document,
-  documentModel: StudentTypingTextDocument,
-  nav: TypingCatalogNav,
-): { root: HTMLElement } {
-  const root = ownerDocument.createElement('header');
-  root.className = 'typing-header';
-  if (nav.onBack) {
-    const back = ownerDocument.createElement('button');
-    back.type = 'button';
-    back.className = 'linkish';
-    back.textContent = '← К списку текстов';
-    back.addEventListener('click', nav.onBack);
-    root.append(back);
-  }
-  const title = ownerDocument.createElement('h1');
-  title.textContent = documentModel.title;
-  const badge = ownerDocument.createElement('span');
-  badge.className = 'lang-badge';
-  badge.textContent = languageBadge(documentModel.language);
-  root.append(title, badge);
-  return { root };
-}
-
-function buildHud(ownerDocument: Document): HudNodes {
-  const root = ownerDocument.createElement('div');
-  root.className = 'hud';
-  const metrics = ownerDocument.createElement('div');
-  metrics.className = 'hud-metrics';
-  const speed = ownerDocument.createElement('span');
-  speed.className = 'hud-stat';
-  const accuracy = ownerDocument.createElement('span');
-  accuracy.className = 'hud-stat';
-  const errors = ownerDocument.createElement('span');
-  errors.className = 'hud-stat';
-  metrics.append(speed, accuracy, errors);
-
-  const progress = ownerDocument.createElement('div');
-  progress.className = 'progress';
-  const bar = ownerDocument.createElement('div');
-  bar.className = 'progress-bar';
-  progress.append(bar);
-
-  const toggles = ownerDocument.createElement('div');
-  toggles.className = 'hud-toggles';
-  const keyboardBtn = createToggleButton(
-    ownerDocument,
-    'keyboard-toggle',
-    'Показать или скрыть клавиатуру',
-    createKeyboardIcon(ownerDocument),
-  );
-  const handsBtn = createToggleButton(
-    ownerDocument,
-    'hands-toggle',
-    'Показать или скрыть подсказку пальцев',
-    createHandsIcon(ownerDocument),
-  );
-  toggles.append(keyboardBtn, handsBtn);
-
-  root.append(metrics, progress, toggles);
-  return { root, speed, accuracy, errors, progress: bar, keyboardBtn, handsBtn };
-}
-
-function createToggleButton(
-  ownerDocument: Document,
-  className: string,
-  label: string,
-  icon: SVGSVGElement,
-): HTMLButtonElement {
-  const button = ownerDocument.createElement('button');
-  button.type = 'button';
-  button.className = `hud-icon-toggle ${className}`;
-  button.title = label;
-  button.setAttribute('aria-label', label);
-  button.append(icon);
-  return button;
-}
-
-function setToggleState(button: HTMLButtonElement, on: boolean): void {
-  button.classList.toggle('is-on', on);
-  button.setAttribute('aria-pressed', String(on));
-}
-
-function paintHud(
-  hud: HudNodes,
-  state: TypingState,
-  language: StudentTypingTextDocument['language'],
-): void {
-  const metrics = computeMetrics(state, Date.now());
-  hud.speed.textContent =
-    language === 'en'
-      ? `Скорость: ${metrics.cpm} зн/мин · ${metrics.wpm} WPM`
-      : `Скорость: ${metrics.cpm} зн/мин`;
-  hud.accuracy.textContent = `Точность: ${metrics.accuracy}%`;
-  hud.errors.textContent = `Ошибки: ${state.errorCount}`;
-  hud.progress.style.width = `${metrics.progress}%`;
 }
 
 function paintChars(chars: HTMLSpanElement[], state: TypingState): void {
