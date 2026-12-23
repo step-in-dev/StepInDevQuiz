@@ -100,11 +100,10 @@ public sealed class TypingWorkspaceFolderFilterTests
         await workspace.SelectCatalogCommand.ExecuteAsync(null);
         var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
         catalog.EnableEn = false;
-        await WaitUntilAsync(() => host.TypingCatalog.UpdateCallCount > 0);
-        var saved = host.TypingCatalog.UpdateCallCount;
+        Assert.That(host.TypingCatalog.UpdateCallCount, Is.EqualTo(0));
 
         await workspace.SelectNodeAsync(workspace.FindFolderNode(folderId));
-        Assert.That(host.TypingCatalog.UpdateCallCount, Is.GreaterThan(saved));
+        Assert.That(host.TypingCatalog.UpdateCallCount, Is.EqualTo(1));
 
         Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
         Assert.That(workspace.SelectedRightPane, Is.SameAs(catalog));
@@ -486,19 +485,4 @@ public sealed class TypingWorkspaceFolderFilterTests
         TypingLanguage language = TypingLanguage.Ru,
         Guid? folderId = null) =>
         new(id, title, language, body, "AAAAAA", folderId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 50; attempt++)
-        {
-            if (condition())
-            {
-                return;
-            }
-
-            await Task.Delay(20);
-        }
-
-        Assert.Fail("Условие не выполнилось.");
-    }
 }

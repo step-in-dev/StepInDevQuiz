@@ -10,7 +10,12 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly TypingWorkspaceViewModel _workspace;
+    private readonly DebouncedSaveController _save;
     private bool _suppress;
+    private bool _dirty;
+    private int _editVersion;
+    private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
+    private IReadOnlyList<TypingTextLibraryEntry> _customTexts = [];
 
     public TypingCatalogSettingsViewModel(MainViewModel shell, TypingWorkspaceViewModel workspace)
     {
@@ -18,6 +23,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(workspace);
         _shell = shell;
         _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
     }
 
     internal Func<string, Task<bool>>? CopyTextAsync { get; set; }
@@ -56,21 +62,24 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     public async Task LoadAsync()
     {
         var settings = await _shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
+        _builtInTexts = await _shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts =>
+            Task.FromResult(texts.All));
+        _customTexts = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         Apply(settings);
-        await RefreshCountAsync();
+        UpdateSummary();
     }
 
     public async Task SaveQuietAsync()
     {
-        try
+        if (!_dirty)
         {
-            await PersistAsync();
+            return;
         }
-        catch (Exception ex)
-        {
-            throw new QuizSaveException(ex);
-        }
+
+        await _save.SaveNowAsync(PersistNowAsync);
     }
+
+    public void Detach() => _save.CancelPending();
 
     partial void OnEnableRuChanged(bool value) => QueueSave();
 
@@ -136,63 +145,49 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
             return;
         }
 
-        _ = PersistFromAutosaveAsync();
+        _dirty = true;
+        _editVersion++;
+        UpdateSummary();
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
-    private async Task PersistFromAutosaveAsync()
+    private async Task PersistNowAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await PersistAsync();
-        }
-        catch (Exception)
-        {
-            // PersistAsync already reported the failure.
-        }
-    }
-
-    private async Task PersistAsync()
-    {
-        if (_suppress)
+        if (!_dirty)
         {
             return;
         }
 
-        try
+        var editVersion = _editVersion;
+        var request = new UpdateTypingCatalogSettingsRequest(
+            EnableRu,
+            EnableEn,
+            EnableBe,
+            ShowBuiltIn,
+            ShowCustom);
+        await _shell.Services.For<ITypingCatalogService>().UseAsync(service =>
+            service.UpdateSettings(request, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (editVersion != _editVersion)
         {
-            _shell.BeginSaving();
-            await _shell.Services.For<ITypingCatalogService>().UseAsync(service =>
-                service.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
-                    EnableRu,
-                    EnableEn,
-                    EnableBe,
-                    ShowBuiltIn,
-                    ShowCustom)));
-            _shell.MarkSaved();
-            await RefreshCountAsync();
+            return;
         }
-        catch (Exception ex)
-        {
-            _shell.MarkSaveFailed(ex);
-            _workspace.NotifyCaughtError(ex);
-            throw;
-        }
+
+        _dirty = false;
+        _shell.MarkSaved();
     }
 
-    private async Task RefreshCountAsync()
+    private void UpdateSummary()
     {
-        var builtIn = await _shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts =>
-            Task.FromResult(texts.All));
-        var custom = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         var count = 0;
         if (ShowBuiltIn)
         {
-            count += builtIn.Count(text => IsLanguageEnabled(text.Language));
+            count += _builtInTexts.Count(text => IsLanguageEnabled(text.Language));
         }
 
         if (ShowCustom)
         {
-            count += custom.Count(text => text.IsReady && IsLanguageEnabled(text.Language));
+            count += _customTexts.Count(text => text.IsReady && IsLanguageEnabled(text.Language));
         }
 
         AvailableCount = count;
@@ -204,6 +199,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
 
     private void Apply(TypingCatalogSettings settings)
     {
+        _save.CancelPending();
         _suppress = true;
         Code = settings.Code;
         EnableRu = settings.EnableRu;
@@ -212,6 +208,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         ShowBuiltIn = settings.ShowBuiltIn;
         ShowCustom = settings.ShowCustom;
         _suppress = false;
+        _dirty = false;
         _workspace.CatalogCode = settings.Code;
     }
 

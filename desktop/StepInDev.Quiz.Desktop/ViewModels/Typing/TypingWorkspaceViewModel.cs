@@ -180,6 +180,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override void ClearOpenedItem()
     {
         DetachEditor();
+        _catalog?.Detach();
         SelectedRightPane = null;
         Shell.ResetSaveStatus();
     }
