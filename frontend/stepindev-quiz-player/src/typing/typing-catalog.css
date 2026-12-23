@@ -217,11 +217,6 @@
   white-space: nowrap;
 }
 
-.catalog-row-chars,
-.catalog-speed-pill {
-  white-space: nowrap;
-}
-
 .catalog-speed-pill {
   display: inline-flex;
   gap: 0.35rem;

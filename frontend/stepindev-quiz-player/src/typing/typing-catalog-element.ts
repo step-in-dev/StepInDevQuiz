@@ -280,12 +280,12 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #buildSpeedPill(entry: TypingProgressEntry): HTMLSpanElement {
     const pill = this.#shadow.ownerDocument.createElement('span');
     pill.className = 'catalog-speed-pill';
-    pill.append(`${entry.bestCpm} зн/мин `);
+    pill.append(`${entry.bestCpm} зн/мин`);
     if (entry.bestAccuracy > 0) {
       const accuracy = this.#shadow.ownerDocument.createElement('span');
       accuracy.className = 'catalog-speed-acc';
       accuracy.textContent = `${Math.round(entry.bestAccuracy)}%`;
-      pill.append(accuracy);
+      pill.append(' ', accuracy);
     }
     return pill;
   }
