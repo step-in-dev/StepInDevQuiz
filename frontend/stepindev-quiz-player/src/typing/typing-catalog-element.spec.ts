@@ -201,15 +201,21 @@ describe('stepindev-typing-catalog', () => {
     expect(back?.textContent).toBe('← К списку');
     expect(back?.getAttribute('aria-label')).toBe('К списку текстов');
     expect(player?.shadowRoot?.querySelector('.typing-header-sep')).toBeInstanceOf(HTMLElement);
-    (back as HTMLButtonElement).click();
+    const summaryBack = [...(player?.shadowRoot?.querySelectorAll('.summary button') ?? [])].find(
+      (button) => button.textContent === 'К списку текстов',
+    );
+    expect(summaryBack).toBeInstanceOf(HTMLButtonElement);
+    (summaryBack as HTMLButtonElement).click();
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Каталог текстов');
 
     const doneRow = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
     expect(doneRow?.classList.contains('is-done')).toBe(true);
     expect(doneRow?.querySelector('.catalog-row-status.is-done')?.textContent).toBe('✓');
+    expect(doneRow?.querySelector('.catalog-row-status')?.getAttribute('role')).toBe('img');
     expect(doneRow?.querySelector('.catalog-row-status')?.getAttribute('aria-label')).toBe(
       'Пройдено',
     );
+    expect(doneRow?.querySelector('.catalog-speed-pill')).toBeNull();
     expect(doneRow?.querySelector('.catalog-row-title')?.getAttribute('title')).toBe('Дом и двор');
     expect(
       element.shadowRoot?.querySelector("[data-section='warmup'] .catalog-section-progress")
@@ -260,7 +266,7 @@ describe('stepindev-typing-catalog', () => {
     expect(doneRow?.querySelector('.catalog-row-status.is-done')?.textContent).toBe('✓');
     expect(doneRow?.querySelector('.catalog-row-title')?.getAttribute('title')).toBe('Дом и двор');
     const pill = doneRow?.querySelector('.catalog-speed-pill');
-    expect(pill?.textContent).toContain('59 зн/мин');
+    expect(pill?.textContent).toBe('59 зн/мин 94%');
     expect(pill?.querySelector('.catalog-speed-acc')?.textContent).toBe('94%');
   });
 

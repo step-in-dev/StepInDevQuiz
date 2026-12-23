@@ -238,6 +238,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const status = this.#shadow.ownerDocument.createElement('span');
     status.className = done ? 'catalog-row-status is-done' : 'catalog-row-status';
     if (done) {
+      status.setAttribute('role', 'img');
       status.setAttribute('aria-label', 'Пройдено');
       status.textContent = '✓';
     } else {
@@ -279,7 +280,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #buildSpeedPill(entry: TypingProgressEntry): HTMLSpanElement {
     const pill = this.#shadow.ownerDocument.createElement('span');
     pill.className = 'catalog-speed-pill';
-    pill.append(`${entry.bestCpm} зн/мин`);
+    pill.append(`${entry.bestCpm} зн/мин `);
     if (entry.bestAccuracy > 0) {
       const accuracy = this.#shadow.ownerDocument.createElement('span');
       accuracy.className = 'catalog-speed-acc';

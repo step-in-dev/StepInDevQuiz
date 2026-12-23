@@ -10,7 +10,7 @@
 
 .catalog {
   box-sizing: border-box;
-  max-width: 56rem;
+  max-width: calc(56rem + 2.3rem);
   margin: 0 auto;
   padding: 1.6rem 1.15rem 3rem;
 }
@@ -214,6 +214,12 @@
   color: var(--muted);
   font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.catalog-row-chars,
+.catalog-speed-pill {
+  white-space: nowrap;
 }
 
 .catalog-speed-pill {
