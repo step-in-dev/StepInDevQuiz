@@ -32,7 +32,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.typing-catalog-subtitle">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="#5B6B7A" />
     </Style>
     <Style Selector="Border.typing-code-pill">
