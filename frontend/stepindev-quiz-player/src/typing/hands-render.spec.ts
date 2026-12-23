@@ -114,4 +114,19 @@ describe('renderHands', () => {
     expect(getActiveDots(left)).toEqual([]);
     expect(getActiveDots(right)).toEqual(['ri']);
   });
+
+  it('starts finger fills on the outline cleft vertices and covers the palm with a belly path', () => {
+    const left = document.createElement('div');
+    const right = document.createElement('div');
+    renderHands(left, right, 'en', makeState('en', 'f', 0));
+
+    const fingerPath = (finger: string): string =>
+      left.querySelector(`.hand-finger[data-finger="${finger}"]`)?.getAttribute('d') ?? '';
+    expect(fingerPath('lr').startsWith('M 35 81')).toBe(true);
+    expect(fingerPath('lm').startsWith('M 56 75')).toBe(true);
+    expect(fingerPath('li').startsWith('M 78 75')).toBe(true);
+    expect(left.querySelector('.hand-belly')).toBeInstanceOf(SVGElement);
+    expect(left.querySelector('clipPath')).toBeNull();
+    expect(left.querySelector('[id]')).toBeNull();
+  });
 });

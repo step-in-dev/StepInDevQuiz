@@ -16,8 +16,8 @@ const RIGHT_HAND_ZONES: ReadonlySet<FingerZone> = new Set(['ri', 'rm', 'rr', 'rp
 // Canonical left-hand palm silhouette (pinky left, thumb inward right), viewBox 0 0 132 152.
 // Outer contour traces clockwise from bottom-left wrist up pinky, across fingertips, down thumb, to bottom-right wrist.
 const HAND_OUTLINE_PATH = [
-  'M 28 148',
-  'C 25 135, 19 121, 16 105',
+  'M 31 142',
+  'C 26 134, 19 121, 16 105',
   'C 13 88, 12 72, 10 56',
   'C 9 47, 23 45, 25 54',
   'L 31 82',
@@ -37,12 +37,29 @@ const HAND_OUTLINE_PATH = [
   'L 111 72',
   'C 116 62, 130 69, 124 80',
   'L 106 112',
-  'C 100 124, 92 136, 89 148',
+  'C 101 122, 94 133, 87 142',
+  'Q 87 148, 80 148',
+  'L 38 148',
+  'Q 31 148, 31 142',
+  'Z',
+].join(' ');
+
+// White palm belly painted over the finger fills so the knuckles meet one smooth arch.
+const HAND_BELLY_PATH = [
+  'M 16.4 102',
+  'C 34 94, 60 93, 82 97',
+  'C 93 99.5, 100 104, 104.5 110',
+  'L 106 112',
+  'C 101 122, 94 133, 87 142',
+  'Q 87 148, 80 148',
+  'L 38 148',
+  'Q 31 148, 31 142',
+  'C 26 134, 19 121, 16 105',
+  'C 16.1 104, 16.2 103, 16.4 102',
   'Z',
 ].join(' ');
 
 interface FingerGeometry {
-  slot: number;
   leftId: FingerId;
   leftZone: Exclude<FingerZone, 'mod'>;
   rightId: FingerId;
@@ -52,55 +69,50 @@ interface FingerGeometry {
   dotY: number;
 }
 
-// Five seamless finger zone fills that blend into the palm surface along a curved arch.
+// Finger fills start on the outline cleft vertices and extend into the palm under the belly.
 const FINGER_GEOMETRY: readonly FingerGeometry[] = [
   {
-    slot: 0,
     leftId: 'lp',
     leftZone: 'lp',
     rightId: 'rp',
     rightZone: 'rp',
-    path: 'M 15 106 C 13 88, 12 72, 10 56 C 9 47, 23 45, 25 54 L 31 82 C 33 88, 35 95, 36 102 Q 25 109, 15 106 Z',
-    dotX: 18,
+    path: 'M 35 81 L 35 116 L 18 116 C 17 112, 16.2 108, 16 105 C 13 88, 12 72, 10 56 C 9 47, 23 45, 25 54 L 31 82 C 32 85, 35 84, 35 81 Z',
+    dotX: 17,
     dotY: 57,
   },
   {
-    slot: 1,
     leftId: 'lr',
     leftZone: 'lr',
     rightId: 'rr',
     rightZone: 'rr',
-    path: 'M 33 82 L 33 34 C 33 23, 50 23, 50 34 L 52 75 L 54 96 Q 43 102, 34 97 Z',
+    path: 'M 35 81 L 33 34 C 33 23, 50 23, 50 34 L 52 75 C 52 78, 56 78, 56 75 L 56 116 L 35 116 Z',
     dotX: 41.5,
     dotY: 36,
   },
   {
-    slot: 2,
     leftId: 'lm',
     leftZone: 'lm',
     rightId: 'rm',
     rightZone: 'rm',
-    path: 'M 54 75 L 56 22 C 56 10, 74 10, 74 22 L 74 75 L 75 96 Q 64 101, 53 96 Z',
+    path: 'M 56 75 L 56 22 C 56 10, 74 10, 74 22 L 74 75 L 74 116 L 56 116 Z',
     dotX: 65,
     dotY: 24,
   },
   {
-    slot: 3,
     leftId: 'li',
     leftZone: 'li',
     rightId: 'ri',
     rightZone: 'ri',
-    path: 'M 75 75 L 81 32 C 81 21, 98 22, 98 33 L 94 86 L 91 101 Q 81 103, 74 96 Z',
+    path: 'M 78 75 L 81 32 C 81 21, 98 22, 98 33 L 94 86 C 94 90, 99 92, 102 88 L 102 116 L 78 116 Z',
     dotX: 89.5,
     dotY: 34,
   },
   {
-    slot: 4,
     leftId: 'lt',
     leftZone: 'thumb',
     rightId: 'rt',
     rightZone: 'thumb',
-    path: 'M 94 88 C 96 92, 100 92, 102 88 L 111 72 C 116 62, 130 69, 124 80 L 106 112 Q 97 115, 89 109 Z',
+    path: 'M 102 88 L 111 72 C 116 62, 130 69, 124 80 L 106 112 L 98 118 L 92 102 L 94 86 C 94 90, 99 92, 102 88 Z',
     dotX: 116,
     dotY: 77,
   },
@@ -193,7 +205,7 @@ function buildHandSvg(ownerDocument: Document, side: HandSide): SVGSVGElement {
     }),
   );
 
-  // Layer 1: Seamless colored finger zones
+  // Layer 1: Colored finger zones starting on the outline cleft vertices
   for (const finger of FINGER_GEOMETRY) {
     const fingerId = side === 'left' ? finger.leftId : finger.rightId;
     const zone = side === 'left' ? finger.leftZone : finger.rightZone;
@@ -204,6 +216,14 @@ function buildHandSvg(ownerDocument: Document, side: HandSide): SVGSVGElement {
     path.dataset.finger = fingerId;
     group.append(path);
   }
+
+  // Layer 1b: Smooth white palm belly covering the finger-fill bottoms
+  group.append(
+    svgEl(ownerDocument, 'path', {
+      class: 'hand-belly',
+      d: HAND_BELLY_PATH,
+    }),
+  );
 
   // Layer 2: Unified outer contour
   group.append(

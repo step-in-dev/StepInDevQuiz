@@ -112,6 +112,21 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".hand-left .hand-svg")).ToBeVisibleAsync();
         await Assertions.Expect(typing.Locator(".hand-right .hand-svg")).ToBeVisibleAsync();
 
+        var sideBySide = await typing.EvaluateAsync<bool>(
+            @"el => {
+                const hud = el.shadowRoot?.querySelector('.hud')?.getBoundingClientRect();
+                const box = el.shadowRoot?.querySelector('.typing-box')?.getBoundingClientRect();
+                const kb = el.shadowRoot?.querySelector('.keyboard-wrap')?.getBoundingClientRect();
+                const left = el.shadowRoot?.querySelector('.hand-left')?.getBoundingClientRect();
+                const right = el.shadowRoot?.querySelector('.hand-right')?.getBoundingClientRect();
+                if (!hud || !box || !kb || !left || !right) return false;
+                const aligned = Math.abs(hud.width - box.width) < 2 && Math.abs(box.width - kb.width) < 2;
+                const beside = left.right <= kb.left + 1 && right.left >= kb.right - 1
+                    && left.bottom > kb.top && right.bottom > kb.top;
+                return aligned && beside;
+            }");
+        Assert.That(sideBySide, Is.True);
+
         // Typing "кот" ends on 'т' (KeyN, right index), so Space must highlight the left thumb.
         await TypeBody(_page, "кот");
         await Assertions.Expect(typing.Locator(".hand-left .hand-dot[data-finger='lt'].is-active"))

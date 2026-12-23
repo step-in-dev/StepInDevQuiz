@@ -8,12 +8,6 @@
   gap: 0.9rem;
 }
 
-.typing-stage[hidden],
-.hand-wrap[hidden],
-.keyboard-wrap[hidden] {
-  display: none;
-}
-
 .hand-wrap {
   display: flex;
   justify-content: center;
@@ -27,7 +21,7 @@
 }
 
 /* Hands only: center both palms cleanly under the typing tape */
-.typing-stage.has-hands:not(.has-keyboard) {
+.typing-stage.has-hands:not(.has-keyboard):not([hidden]) {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -47,7 +41,8 @@
   filter: drop-shadow(0 2px 4px rgba(10, 61, 56, 0.08));
 }
 
-.hand-palm {
+.hand-palm,
+.hand-belly {
   fill: var(--surface);
 }
 
@@ -100,8 +95,15 @@
   opacity: 1;
 }
 
-/* Narrow viewports: move hands cleanly underneath the keyboard */
-@media (max-width: 1183px) {
+.typing-stage[hidden],
+.hand-wrap[hidden],
+.keyboard-wrap[hidden] {
+  display: none;
+}
+
+/* Narrow viewports: move hands cleanly underneath the keyboard.
+   75.5rem = 74rem stage+padding plus ~1.5rem classic-scrollbar headroom. */
+@media (max-width: 75.5rem) {
   .typing-stage.has-keyboard.has-hands {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
