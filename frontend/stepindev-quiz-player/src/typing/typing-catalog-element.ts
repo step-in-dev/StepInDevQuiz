@@ -225,6 +225,20 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     resetTypingSession();
     this.#confirmingReset = false;
     this.#renderCatalog();
+    this.#focusAfterReset();
+  }
+
+  #focusAfterReset(): void {
+    const activeTab = this.#shadow.querySelector<HTMLButtonElement>('.lang-tab.is-active');
+    if (activeTab) {
+      activeTab.focus();
+      return;
+    }
+    const title = this.#shadow.querySelector('h1');
+    if (title instanceof HTMLElement) {
+      title.tabIndex = -1;
+      title.focus();
+    }
   }
 
   #cancelReset(): void {
@@ -378,7 +392,10 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     if (!src) {
       return;
     }
-    this.#confirmingReset = false;
+    if (this.#confirmingReset) {
+      this.#confirmingReset = false;
+      this.#renderCatalog();
+    }
 
     try {
       const response = await fetch(`${src}/texts/${encodeURIComponent(itemId)}`, {

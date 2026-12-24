@@ -208,19 +208,31 @@ public sealed class TypingTakeE2ETests
             .ToBeVisibleAsync();
         await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
 
+        await root.Locator("button[data-lang='be']").ClickAsync();
+        await Assertions.Expect(root.Locator("button[data-lang='be']"))
+            .ToHaveAttributeAsync("aria-selected", "true");
+        await _page.ReloadAsync();
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
+        await Assertions.Expect(root.Locator("button[data-lang='be']"))
+            .ToHaveAttributeAsync("aria-selected", "true");
+        await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
+
         await AssertFreshCatalogTab(catalogUrl);
 
         await root.Locator(".catalog-reset").ClickAsync();
         await root.Locator(".catalog-reset-cancel").ClickAsync();
-        await Assertions.Expect(root.Locator(".catalog-row.is-done", new() { HasText = "Дом и двор" }))
-            .ToBeVisibleAsync();
         await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
+        await Assertions.Expect(root.Locator("button[data-lang='be']"))
+            .ToHaveAttributeAsync("aria-selected", "true");
 
         await root.Locator(".catalog-reset").ClickAsync();
         await root.Locator(".catalog-reset-ok").ClickAsync();
-        await Assertions.Expect(root.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
         await Assertions.Expect(root.Locator(".catalog-reset")).ToHaveCountAsync(0);
+        await Assertions.Expect(root.Locator("button[data-lang='be']"))
+            .ToHaveAttributeAsync("aria-selected", "true");
 
+        await root.Locator("button[data-lang='ru']").ClickAsync();
+        await Assertions.Expect(root.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
         await root.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
         await AssertHintsVisible(root.Locator("stepindev-typing"));
     }
@@ -316,6 +328,8 @@ public sealed class TypingTakeE2ETests
             await Assertions.Expect(otherRoot.Locator("h1")).ToHaveTextAsync("Каталог текстов");
             await Assertions.Expect(otherRoot.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
             await Assertions.Expect(otherRoot.Locator(".catalog-reset")).ToHaveCountAsync(0);
+            await Assertions.Expect(otherRoot.Locator("button[data-lang='ru']"))
+                .ToHaveAttributeAsync("aria-selected", "true");
             await otherRoot.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
             await AssertHintsVisible(otherRoot.Locator("stepindev-typing"));
         }

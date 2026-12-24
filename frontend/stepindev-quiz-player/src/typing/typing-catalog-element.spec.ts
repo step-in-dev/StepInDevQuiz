@@ -372,9 +372,9 @@ describe('stepindev-typing-catalog', () => {
     );
 
     clickSelector(element, '.catalog-reset');
-    const confirm = element.shadowRoot?.querySelector('.catalog-reset-confirm');
-    expect(confirm).toBeInstanceOf(HTMLElement);
-    confirm?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const confirmOk = element.shadowRoot?.querySelector('.catalog-reset-ok');
+    expect(confirmOk).toBeInstanceOf(HTMLButtonElement);
+    confirmOk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
     expect(
       element.shadowRoot
@@ -408,6 +408,9 @@ describe('stepindev-typing-catalog', () => {
     expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBeNull();
     expect(sessionStorage.getItem('stepindev-typing-hands')).toBeNull();
     expect(sessionStorage.getItem('stepindev-typing-language')).toBe('be');
+    expect(element.shadowRoot?.activeElement).toBe(
+      element.shadowRoot?.querySelector("button[data-lang='be']"),
+    );
 
     clickSelector(element, "button[data-lang='ru']");
     const doneRow = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
@@ -452,6 +455,46 @@ describe('stepindev-typing-catalog', () => {
     expect(element.shadowRoot?.querySelector('.catalog-reset-confirm')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
     expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
+  });
+
+  it('hides reset on an empty catalog even when session progress exists', async () => {
+    sessionStorage.setItem(
+      'stepindev-typing-progress',
+      JSON.stringify({ 'ru-warmup-01': { bestCpm: 59, bestAccuracy: 94 } }),
+    );
+    stubFetch(async () => jsonResponse({ ...catalog, items: [] }));
+    const element = await mountCatalog();
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeNull();
+    expect(element.shadowRoot?.textContent).toContain('Учитель пока не открыл тексты в каталоге.');
+  });
+
+  it('hides reset confirmation while a text is loading', async () => {
+    let releaseText: ((value: Response) => void) | undefined;
+    stubFetch(async (input) => {
+      const url = String(input);
+      const match = /\/texts\/([^/?]+)$/.exec(url);
+      if (match?.[1] === 'ru-warmup-02') {
+        return await new Promise<Response>((resolve) => {
+          releaseText = resolve;
+        });
+      }
+      if (match) {
+        const text = texts[decodeURIComponent(match[1]!)];
+        return text ? jsonResponse(text) : jsonResponse({ error: 'нет' }, 404);
+      }
+      return jsonResponse(catalog);
+    });
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    clickSelector(element, '.catalog-reset');
+    clickSelector(element, "[data-item-id='ru-warmup-02']");
+    await waitFor(() => element.shadowRoot?.querySelector('.catalog-reset-confirm') === null);
+    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
+    expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
+    expect(releaseText).toBeTypeOf('function');
+    releaseText?.(jsonResponse(texts['ru-warmup-02']));
+    await waitFor(() => Boolean(element.shadowRoot?.querySelector(TYPING_TAG)));
   });
 });
 
