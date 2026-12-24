@@ -20,8 +20,10 @@ import {
 } from './typing-document';
 import { defineTypingElement, type StepindevTypingElement } from './typing-element';
 import {
+  hasTypingResettableState,
   readSavedLanguage,
   readTypingProgress,
+  resetTypingSession,
   type TypingProgressEntry,
   type TypingProgressMap,
   writeSavedLanguage,
@@ -38,6 +40,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #bootId = 0;
   #catalog: StudentTypingCatalogDocument | null = null;
   #language: TypingLanguage = 'ru';
+  #confirmingReset = false;
 
   constructor() {
     super();
@@ -112,7 +115,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     wrap.className = 'catalog';
     const sections = groupCatalogSections(this.#languageItems());
     const progress = readTypingProgress();
-    wrap.append(this.#buildHeader(catalog));
+    wrap.append(this.#buildHeader(catalog, progress));
 
     if (catalog.items.length === 0) {
       wrap.append(emptyMessage(this.#shadow, 'Учитель пока не открыл тексты в каталоге.'));
@@ -145,16 +148,90 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     this.#shadow.append(error);
   }
 
-  #buildHeader(catalog: StudentTypingCatalogDocument): HTMLElement {
+  #buildHeader(catalog: StudentTypingCatalogDocument, progress: TypingProgressMap): HTMLElement {
     const header = this.#shadow.ownerDocument.createElement('header');
     header.className = 'catalog-header';
     const title = this.#shadow.ownerDocument.createElement('h1');
     title.textContent = 'Каталог текстов';
     header.append(title);
-    if (catalog.enabledLanguages.length > 1) {
-      header.append(this.#buildLanguageSwitcher(catalog));
+    const showReset = catalog.items.length > 0 && hasTypingResettableState(progress);
+    const showLanguages = catalog.enabledLanguages.length > 1;
+    if (showReset || showLanguages) {
+      header.append(this.#buildHeaderActions(catalog, showReset, showLanguages));
     }
     return header;
+  }
+
+  #buildHeaderActions(
+    catalog: StudentTypingCatalogDocument,
+    showReset: boolean,
+    showLanguages: boolean,
+  ): HTMLElement {
+    const actions = this.#shadow.ownerDocument.createElement('div');
+    actions.className = 'catalog-header-actions';
+    if (showReset) {
+      actions.append(this.#buildResetControl());
+    }
+    if (showLanguages) {
+      actions.append(this.#buildLanguageSwitcher(catalog));
+    }
+    return actions;
+  }
+
+  #buildResetControl(): HTMLElement {
+    if (!this.#confirmingReset) {
+      const button = this.#shadow.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.className = 'catalog-reset';
+      button.textContent = 'Сбросить';
+      button.title = 'Сбросить прогресс и вернуть подсказки';
+      button.setAttribute('aria-label', 'Сбросить прогресс и вернуть подсказки');
+      button.addEventListener('click', () => this.#beginResetConfirm());
+      return button;
+    }
+
+    const group = this.#shadow.ownerDocument.createElement('div');
+    group.className = 'catalog-reset-confirm';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Подтверждение сброса');
+    const ok = this.#shadow.ownerDocument.createElement('button');
+    ok.type = 'button';
+    ok.className = 'catalog-reset-ok';
+    ok.textContent = 'Сбросить?';
+    ok.addEventListener('click', () => this.#applyReset());
+    const cancel = this.#shadow.ownerDocument.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'catalog-reset-cancel';
+    cancel.textContent = 'Отмена';
+    cancel.addEventListener('click', () => this.#cancelReset(true));
+    group.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.#cancelReset(true);
+      }
+    });
+    group.append(ok, cancel);
+    return group;
+  }
+
+  #beginResetConfirm(): void {
+    this.#confirmingReset = true;
+    this.#renderCatalog();
+    this.#shadow.querySelector<HTMLButtonElement>('.catalog-reset-ok')?.focus();
+  }
+
+  #applyReset(): void {
+    resetTypingSession();
+    this.#confirmingReset = false;
+    this.#renderCatalog();
+  }
+
+  #cancelReset(restoreFocus: boolean): void {
+    this.#confirmingReset = false;
+    this.#renderCatalog();
+    if (restoreFocus) {
+      this.#shadow.querySelector<HTMLButtonElement>('.catalog-reset')?.focus();
+    }
   }
 
   #buildLanguageSwitcher(catalog: StudentTypingCatalogDocument): HTMLElement {
@@ -292,6 +369,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
 
   #setLanguage(language: TypingLanguage): void {
     this.#language = language;
+    this.#confirmingReset = false;
     writeSavedLanguage(language);
     this.#renderCatalog();
   }
@@ -301,6 +379,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     if (!src) {
       return;
     }
+    this.#confirmingReset = false;
 
     try {
       const response = await fetch(`${src}/texts/${encodeURIComponent(itemId)}`, {

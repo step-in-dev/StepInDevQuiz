@@ -31,6 +31,63 @@
   letter-spacing: -0.015em;
 }
 
+.catalog-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.65rem;
+  align-items: center;
+}
+
+.catalog-reset,
+.catalog-reset-ok,
+.catalog-reset-cancel {
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.catalog-reset:hover,
+.catalog-reset-cancel:hover {
+  border-color: var(--border-strong);
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.catalog-reset-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.catalog-reset-ok {
+  border-color: var(--bad);
+  background: var(--bad-wash);
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.catalog-reset-ok:hover {
+  background: var(--bad);
+  color: var(--surface);
+}
+
+.catalog-reset:focus-visible,
+.catalog-reset-ok:focus-visible,
+.catalog-reset-cancel:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
 .lang-segment {
   display: inline-flex;
   overflow: hidden;
@@ -273,7 +330,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .catalog-row,
-  .catalog-row-arrow {
+  .catalog-row-arrow,
+  .catalog-reset,
+  .catalog-reset-ok,
+  .catalog-reset-cancel {
     transition: none;
   }
 

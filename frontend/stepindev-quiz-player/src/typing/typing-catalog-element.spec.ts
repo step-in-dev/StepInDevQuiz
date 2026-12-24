@@ -108,6 +108,7 @@ const texts: Record<string, StudentTypingTextDocument> = {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  sessionStorage.clear();
   localStorage.clear();
 });
 
@@ -136,7 +137,8 @@ describe('stepindev-typing-catalog', () => {
     expect(beTab).toBeInstanceOf(HTMLButtonElement);
     (beTab as HTMLButtonElement).click();
     expect(rowTitles(element)).toEqual(['Дом і двор']);
-    expect(localStorage.getItem('stepindev-typing-language')).toBe('be');
+    expect(sessionStorage.getItem('stepindev-typing-language')).toBe('be');
+    expect(localStorage.length).toBe(0);
 
     document.body.innerHTML = '';
     const remounted = await mountCatalog();
@@ -229,9 +231,10 @@ describe('stepindev-typing-catalog', () => {
       )?.style.width,
     ).toBe('50%');
     expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('stepindev-typing-progress') ?? '{}')).toHaveProperty(
+    expect(JSON.parse(sessionStorage.getItem('stepindev-typing-progress') ?? '{}')).toHaveProperty(
       'ru-warmup-01',
     );
+    expect(localStorage.length).toBe(0);
   });
 
   it('marks a section complete after every row is done', async () => {
@@ -253,7 +256,7 @@ describe('stepindev-typing-catalog', () => {
   });
 
   it('shows saved speed and accuracy on a completed row', async () => {
-    localStorage.setItem(
+    sessionStorage.setItem(
       'stepindev-typing-progress',
       JSON.stringify({
         'ru-warmup-01': { bestCpm: 59, bestAccuracy: 94.4 },
@@ -307,6 +310,130 @@ describe('stepindev-typing-catalog', () => {
     );
     expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
     expect(element.shadowRoot?.querySelectorAll('.catalog-row').length).toBeGreaterThan(0);
+  });
+
+  it('hides the reset button on a clean session', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('shows the reset button after completing a text or hiding hints', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+
+    document.body.innerHTML = '';
+    sessionStorage.clear();
+    sessionStorage.setItem('stepindev-typing-keyboard', '0');
+    const hinted = await mountCatalog();
+    expect(hinted.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+
+    document.body.innerHTML = '';
+    sessionStorage.clear();
+    sessionStorage.setItem('stepindev-typing-hands', '0');
+    const handsHinted = await mountCatalog();
+    expect(handsHinted.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('asks to confirm reset and keeps progress after cancel or Escape', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+
+    clickSelector(element, '.catalog-reset');
+    expect(element.shadowRoot?.querySelector('.catalog-reset-ok')?.textContent).toBe('Сбросить?');
+    expect(element.shadowRoot?.querySelector('.catalog-reset-cancel')?.textContent).toBe('Отмена');
+    expect(
+      element.shadowRoot
+        ?.querySelector("[data-item-id='ru-warmup-01']")
+        ?.classList.contains('is-done'),
+    ).toBe(true);
+    expect(element.shadowRoot?.activeElement).toBe(
+      element.shadowRoot?.querySelector('.catalog-reset-ok'),
+    );
+
+    clickSelector(element, '.catalog-reset-cancel');
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+    expect(
+      element.shadowRoot
+        ?.querySelector("[data-item-id='ru-warmup-01']")
+        ?.classList.contains('is-done'),
+    ).toBe(true);
+    expect(element.shadowRoot?.activeElement).toBe(
+      element.shadowRoot?.querySelector('.catalog-reset'),
+    );
+
+    clickSelector(element, '.catalog-reset');
+    const confirm = element.shadowRoot?.querySelector('.catalog-reset-confirm');
+    expect(confirm).toBeInstanceOf(HTMLElement);
+    confirm?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+    expect(
+      element.shadowRoot
+        ?.querySelector("[data-item-id='ru-warmup-01']")
+        ?.classList.contains('is-done'),
+    ).toBe(true);
+    expect(element.shadowRoot?.activeElement).toBe(
+      element.shadowRoot?.querySelector('.catalog-reset'),
+    );
+    expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
+  });
+
+  it('clears progress and restores hints while keeping the selected language', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    sessionStorage.setItem('stepindev-typing-keyboard', '0');
+    sessionStorage.setItem('stepindev-typing-hands', '0');
+    clickSelector(element, "button[data-lang='be']");
+    expect(rowTitles(element)).toEqual(['Дом і двор']);
+
+    clickSelector(element, '.catalog-reset');
+    clickSelector(element, '.catalog-reset-ok');
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeNull();
+    expect(rowTitles(element)).toEqual(['Дом і двор']);
+    expect(
+      element.shadowRoot?.querySelector("button[data-lang='be']")?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(sessionStorage.getItem('stepindev-typing-progress')).toBeNull();
+    expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBeNull();
+    expect(sessionStorage.getItem('stepindev-typing-hands')).toBeNull();
+    expect(sessionStorage.getItem('stepindev-typing-language')).toBe('be');
+
+    clickSelector(element, "button[data-lang='ru']");
+    const doneRow = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
+    expect(doneRow?.classList.contains('is-done')).toBe(false);
+    expect(
+      element.shadowRoot?.querySelector("[data-section='warmup'] .catalog-section-progress")
+        ?.textContent,
+    ).toBe('0 из 2');
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('closes the reset confirmation when switching language', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    clickSelector(element, '.catalog-reset');
+    expect(element.shadowRoot?.querySelector('.catalog-reset-ok')).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+
+    clickSelector(element, "button[data-lang='be']");
+    expect(element.shadowRoot?.querySelector('.catalog-reset-confirm')).toBeNull();
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+    expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
+    expect(rowTitles(element)).toEqual(['Дом і двор']);
   });
 });
 

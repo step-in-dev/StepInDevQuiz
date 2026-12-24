@@ -13,11 +13,15 @@ import {
   type TypingState,
 } from './typing-engine';
 import { buildTypingHud, paintTypingHud, setHudToggleState } from './typing-hud';
-import { recordTypingCompletion } from './typing-progress';
+import {
+  readHandsVisible,
+  readKeyboardVisible,
+  recordTypingCompletion,
+  writeHandsVisible,
+  writeKeyboardVisible,
+} from './typing-progress';
 import { showTypingSummary } from './typing-summary';
 
-const KEYBOARD_STORAGE_KEY = 'stepindev-typing-keyboard';
-const HANDS_STORAGE_KEY = 'stepindev-typing-hands';
 const sheet = themeStyles + typingStyles + keyboardStyles + handsStyles;
 
 export interface TypingCatalogNav {
@@ -45,8 +49,8 @@ export function renderTyping(
   root.append(wrap);
 
   let state = createTypingState(documentModel);
-  let keyboardOn = readBoolPref(KEYBOARD_STORAGE_KEY);
-  let handsOn = readBoolPref(HANDS_STORAGE_KEY);
+  let keyboardOn = readKeyboardVisible();
+  let handsOn = readHandsVisible();
   let timer: number | null = null;
   let completionRecorded = false;
   const chars: HTMLSpanElement[] = [];
@@ -104,14 +108,14 @@ export function renderTyping(
 
   const toggleKeyboard = (): void => {
     keyboardOn = !keyboardOn;
-    writeBoolPref(KEYBOARD_STORAGE_KEY, keyboardOn);
+    writeKeyboardVisible(keyboardOn);
     syncToggleButtons();
     sync();
   };
 
   const toggleHands = (): void => {
     handsOn = !handsOn;
-    writeBoolPref(HANDS_STORAGE_KEY, handsOn);
+    writeHandsVisible(handsOn);
     syncToggleButtons();
     sync();
   };
@@ -365,20 +369,4 @@ function isEditableControl(node: EventTarget): boolean {
     node instanceof HTMLSelectElement ||
     (node instanceof HTMLElement && node.isContentEditable)
   );
-}
-
-function readBoolPref(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-function writeBoolPref(key: string, on: boolean): void {
-  try {
-    localStorage.setItem(key, on ? '1' : '0');
-  } catch {
-    // Ignore quota / private-mode failures.
-  }
 }

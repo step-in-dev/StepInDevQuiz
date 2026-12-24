@@ -17,6 +17,7 @@ const sample: StudentTypingTextDocument = {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  sessionStorage.clear();
   localStorage.clear();
 });
 
@@ -154,7 +155,8 @@ describe('stepindev-typing', () => {
 
     toggle.click();
     expect(keyboard.hidden).toBe(true);
-    expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('0');
+    expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBe('0');
+    expect(localStorage.getItem('stepindev-typing-keyboard')).toBeNull();
 
     const input = element.shadowRoot?.querySelector('.typing-input');
     expect(element.shadowRoot?.activeElement).toBe(input);
@@ -163,7 +165,8 @@ describe('stepindev-typing', () => {
 
     toggle.click();
     expect(keyboard.hidden).toBe(false);
-    expect(localStorage.getItem('stepindev-typing-keyboard')).toBe('1');
+    expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBe('1');
+    expect(localStorage.getItem('stepindev-typing-keyboard')).toBeNull();
   });
 
   it('accepts keystrokes from the page without focusing the input first', async () => {
@@ -393,7 +396,8 @@ describe('stepindev-typing', () => {
     expect(rightHand.hidden).toBe(true);
     expect(keyboard.hidden).toBe(false);
     expect(stage.hidden).toBe(false);
-    expect(localStorage.getItem('stepindev-typing-hands')).toBe('0');
+    expect(sessionStorage.getItem('stepindev-typing-hands')).toBe('0');
+    expect(localStorage.getItem('stepindev-typing-hands')).toBeNull();
     expect(element.shadowRoot?.activeElement).toBe(input);
 
     handsBtn.click();

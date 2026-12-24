@@ -191,6 +191,40 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(doneRow.Locator(".catalog-row-status.is-done")).ToHaveTextAsync("✓");
     }
 
+    [Test]
+    public async Task Catalog_IsolatesTabsAndResetsSessionInPlace()
+    {
+        var catalog = await GetCatalogSettings();
+        var catalogUrl = $"{_factory.BaseAddress}/take/{catalog.Code}";
+        await _page.GotoAsync(catalogUrl);
+
+        var root = _page.Locator("stepindev-typing-catalog");
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
+        await Assertions.Expect(root.Locator(".catalog-reset")).ToHaveCountAsync(0);
+
+        await CompleteCatalogRow(_page, root, catalog.Code, "ru-warmup-01", "Дом и двор");
+        await HideCatalogHintsAndReturn(root);
+        await Assertions.Expect(root.Locator(".catalog-row.is-done", new() { HasText = "Дом и двор" }))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
+
+        await AssertFreshCatalogTab(catalogUrl);
+
+        await root.Locator(".catalog-reset").ClickAsync();
+        await root.Locator(".catalog-reset-cancel").ClickAsync();
+        await Assertions.Expect(root.Locator(".catalog-row.is-done", new() { HasText = "Дом и двор" }))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
+
+        await root.Locator(".catalog-reset").ClickAsync();
+        await root.Locator(".catalog-reset-ok").ClickAsync();
+        await Assertions.Expect(root.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
+        await Assertions.Expect(root.Locator(".catalog-reset")).ToHaveCountAsync(0);
+
+        await root.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+        await AssertHintsVisible(root.Locator("stepindev-typing"));
+    }
+
     private static async Task TypeBody(IPage page, string body)
     {
         foreach (var ch in body)
@@ -241,5 +275,61 @@ public sealed class TypingTakeE2ETests
         var taking = scope.ServiceProvider.GetRequiredService<ITypingTakingService>();
         var document = await taking.GetStudentCatalogText(catalogCode, itemId);
         return document.Body;
+    }
+
+    private async Task CompleteCatalogRow(
+        IPage page,
+        ILocator root,
+        string catalogCode,
+        string itemId,
+        string title)
+    {
+        await root.Locator(".catalog-row", new() { HasText = title }).ClickAsync();
+        var typing = root.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync(title);
+        await TypeBody(page, await FetchCatalogText(catalogCode, itemId));
+        await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
+        await typing.Locator("button.typing-back").ClickAsync();
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
+    }
+
+    private static async Task HideCatalogHintsAndReturn(ILocator root)
+    {
+        await root.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+        var typing = root.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync("Дом и двор");
+        await typing.Locator(".keyboard-toggle").ClickAsync();
+        await typing.Locator(".hands-toggle").ClickAsync();
+        await Assertions.Expect(typing.Locator(".keyboard-wrap")).ToBeHiddenAsync();
+        await Assertions.Expect(typing.Locator(".hand-left")).ToBeHiddenAsync();
+        await typing.Locator("button.typing-back").ClickAsync();
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
+    }
+
+    private async Task AssertFreshCatalogTab(string catalogUrl)
+    {
+        var otherPage = await _context.NewPageAsync();
+        try
+        {
+            await otherPage.GotoAsync(catalogUrl);
+            var otherRoot = otherPage.Locator("stepindev-typing-catalog");
+            await Assertions.Expect(otherRoot.Locator("h1")).ToHaveTextAsync("Каталог текстов");
+            await Assertions.Expect(otherRoot.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
+            await Assertions.Expect(otherRoot.Locator(".catalog-reset")).ToHaveCountAsync(0);
+            await otherRoot.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+            await AssertHintsVisible(otherRoot.Locator("stepindev-typing"));
+        }
+        finally
+        {
+            await otherPage.CloseAsync();
+        }
+    }
+
+    private static async Task AssertHintsVisible(ILocator typing)
+    {
+        await Assertions.Expect(typing.Locator("h1")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hand-left .hand-svg")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hand-right .hand-svg")).ToBeVisibleAsync();
     }
 }

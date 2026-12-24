@@ -1,3 +1,4 @@
+import { storageGet, storageRemove, storageSet } from '../storage';
 import type { TypingLanguage } from './typing-document';
 
 export interface TypingProgressEntry {
@@ -9,13 +10,15 @@ export type TypingProgressMap = Record<string, TypingProgressEntry>;
 
 const PROGRESS_KEY = 'stepindev-typing-progress';
 const LANGUAGE_KEY = 'stepindev-typing-language';
+const KEYBOARD_KEY = 'stepindev-typing-keyboard';
+const HANDS_KEY = 'stepindev-typing-hands';
 
 export function readTypingProgress(): TypingProgressMap {
+  const raw = storageGet(PROGRESS_KEY);
+  if (!raw) {
+    return {};
+  }
   try {
-    const raw = globalThis.localStorage.getItem(PROGRESS_KEY);
-    if (!raw) {
-      return {};
-    }
     return parseProgressMap(JSON.parse(raw) as unknown);
   } catch {
     return {};
@@ -34,29 +37,45 @@ export function recordTypingCompletion(
     bestAccuracy: Math.max(previous?.bestAccuracy ?? 0, finiteNumber(accuracy)),
   };
   progress[itemId] = next;
-  try {
-    globalThis.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  } catch {
-    // Ignore quota / private-mode failures.
-  }
+  storageSet(PROGRESS_KEY, JSON.stringify(progress));
   return next;
 }
 
 export function readSavedLanguage(): TypingLanguage | null {
-  try {
-    const value = globalThis.localStorage.getItem(LANGUAGE_KEY);
-    return isTypingLanguage(value) ? value : null;
-  } catch {
-    return null;
-  }
+  const value = storageGet(LANGUAGE_KEY);
+  return isTypingLanguage(value) ? value : null;
 }
 
 export function writeSavedLanguage(language: TypingLanguage): void {
-  try {
-    globalThis.localStorage.setItem(LANGUAGE_KEY, language);
-  } catch {
-    // Ignore quota / private-mode failures.
-  }
+  storageSet(LANGUAGE_KEY, language);
+}
+
+export function readKeyboardVisible(): boolean {
+  return storageGet(KEYBOARD_KEY) !== '0';
+}
+
+export function writeKeyboardVisible(visible: boolean): void {
+  storageSet(KEYBOARD_KEY, visible ? '1' : '0');
+}
+
+export function readHandsVisible(): boolean {
+  return storageGet(HANDS_KEY) !== '0';
+}
+
+export function writeHandsVisible(visible: boolean): void {
+  storageSet(HANDS_KEY, visible ? '1' : '0');
+}
+
+export function hasTypingResettableState(
+  progress: TypingProgressMap = readTypingProgress(),
+): boolean {
+  return Object.keys(progress).length > 0 || !readKeyboardVisible() || !readHandsVisible();
+}
+
+export function resetTypingSession(): void {
+  storageRemove(PROGRESS_KEY);
+  storageRemove(KEYBOARD_KEY);
+  storageRemove(HANDS_KEY);
 }
 
 function parseProgressMap(raw: unknown): TypingProgressMap {
