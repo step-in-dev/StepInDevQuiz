@@ -82,6 +82,22 @@ describe('typing progress storage', () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it('ignores leftover localStorage typing keys', () => {
+    localStorage.setItem(
+      'stepindev-typing-progress',
+      JSON.stringify({ 'ru-warmup-01': { bestCpm: 120, bestAccuracy: 90 } }),
+    );
+    localStorage.setItem('stepindev-typing-language', 'be');
+    localStorage.setItem('stepindev-typing-keyboard', '0');
+    localStorage.setItem('stepindev-typing-hands', '0');
+
+    expect(readTypingProgress()).toEqual({});
+    expect(readSavedLanguage()).toBeNull();
+    expect(readKeyboardVisible()).toBe(true);
+    expect(readHandsVisible()).toBe(true);
+    expect(hasTypingResettableState()).toBe(false);
+  });
+
   it('clears progress and hint preferences while keeping the selected language', () => {
     recordTypingCompletion('ru-warmup-01', 120, 90);
     writeSavedLanguage('be');

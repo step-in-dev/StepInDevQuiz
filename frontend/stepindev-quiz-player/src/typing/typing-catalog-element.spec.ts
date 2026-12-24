@@ -435,6 +435,24 @@ describe('stepindev-typing-catalog', () => {
     expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
     expect(rowTitles(element)).toEqual(['Дом і двор']);
   });
+
+  it('closes the reset confirmation when opening a text', async () => {
+    stubCatalogFetch();
+    const element = await mountCatalog();
+    await openAndComplete(element, 'ru-warmup-01', ['к', 'о', 'т'], ['KeyR', 'KeyJ', 'KeyN']);
+    await returnToCatalog(element);
+    clickSelector(element, '.catalog-reset');
+    expect(element.shadowRoot?.querySelector('.catalog-reset-ok')).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+
+    clickSelector(element, "[data-item-id='ru-warmup-02']");
+    await waitFor(() => Boolean(element.shadowRoot?.querySelector(TYPING_TAG)));
+    await returnToCatalog(element);
+    expect(element.shadowRoot?.querySelector('.catalog-reset-confirm')).toBeNull();
+    expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeInstanceOf(HTMLButtonElement);
+    expect(sessionStorage.getItem('stepindev-typing-progress')).toContain('ru-warmup-01');
+  });
 });
 
 function stubCatalogFetch(): void {

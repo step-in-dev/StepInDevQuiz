@@ -103,6 +103,7 @@
   border-right: 1px solid var(--border);
   background: transparent;
   color: var(--ink);
+  font: inherit;
   cursor: pointer;
 }
 

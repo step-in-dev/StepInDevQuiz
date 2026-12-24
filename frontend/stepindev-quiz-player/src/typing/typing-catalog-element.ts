@@ -68,6 +68,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
 
   async #boot(): Promise<void> {
     const bootId = ++this.#bootId;
+    this.#confirmingReset = false;
     const src = this.getAttribute('src');
     if (!src) {
       renderTypingError(this.#shadow, 'Не указан адрес каталога текстов.');
@@ -203,11 +204,11 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     cancel.type = 'button';
     cancel.className = 'catalog-reset-cancel';
     cancel.textContent = 'Отмена';
-    cancel.addEventListener('click', () => this.#cancelReset(true));
+    cancel.addEventListener('click', () => this.#cancelReset());
     group.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        this.#cancelReset(true);
+        this.#cancelReset();
       }
     });
     group.append(ok, cancel);
@@ -226,12 +227,10 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     this.#renderCatalog();
   }
 
-  #cancelReset(restoreFocus: boolean): void {
+  #cancelReset(): void {
     this.#confirmingReset = false;
     this.#renderCatalog();
-    if (restoreFocus) {
-      this.#shadow.querySelector<HTMLButtonElement>('.catalog-reset')?.focus();
-    }
+    this.#shadow.querySelector<HTMLButtonElement>('.catalog-reset')?.focus();
   }
 
   #buildLanguageSwitcher(catalog: StudentTypingCatalogDocument): HTMLElement {
