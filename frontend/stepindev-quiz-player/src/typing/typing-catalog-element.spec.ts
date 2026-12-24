@@ -156,16 +156,19 @@ describe('stepindev-typing-catalog', () => {
         key: (section as HTMLElement).dataset.section,
         title: section.querySelector('h2')?.textContent,
         progress: section.querySelector('.catalog-section-progress')?.textContent,
-        fill: (section.querySelector('.catalog-progress-fill') as HTMLElement | null)?.style.width,
+        zone: ['zone-lr', 'zone-lp', 'zone-lm', 'zone-li', 'zone-ri'].find((name) =>
+          section.classList.contains(name),
+        ),
       }),
     );
     expect(sections).toEqual([
-      { key: 'custom', title: 'От учителя', progress: '0 из 1', fill: '0%' },
-      { key: 'warmup', title: 'Разминка', progress: '0 из 2', fill: '0%' },
-      { key: 'general', title: 'Тексты', progress: '0 из 1', fill: '0%' },
-      { key: 'informatics', title: 'Информатика', progress: '0 из 1', fill: '0%' },
-      { key: 'hard', title: 'Сложные', progress: '0 из 1', fill: '0%' },
+      { key: 'custom', title: 'От учителя', progress: '0 из 1', zone: 'zone-lr' },
+      { key: 'warmup', title: 'Разминка', progress: '0 из 2', zone: 'zone-lp' },
+      { key: 'general', title: 'Тексты', progress: '0 из 1', zone: 'zone-lm' },
+      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zone: 'zone-li' },
+      { key: 'hard', title: 'Сложные', progress: '0 из 1', zone: 'zone-ri' },
     ]);
+    expect(element.shadowRoot?.querySelector('.catalog-progress-track')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
   });
@@ -224,12 +227,9 @@ describe('stepindev-typing-catalog', () => {
         ?.textContent,
     ).toBe('1 из 2');
     expect(
-      (
-        element.shadowRoot?.querySelector(
-          "[data-section='warmup'] .catalog-progress-fill",
-        ) as HTMLElement | null
-      )?.style.width,
-    ).toBe('50%');
+      element.shadowRoot?.querySelector("[data-section='warmup'] .catalog-section-progress b")
+        ?.textContent,
+    ).toBe('1');
     expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
     expect(JSON.parse(sessionStorage.getItem('stepindev-typing-progress') ?? '{}')).toHaveProperty(
       'ru-warmup-01',
@@ -250,9 +250,6 @@ describe('stepindev-typing-catalog', () => {
     expect(
       warmup?.querySelector('.catalog-section-progress')?.classList.contains('is-complete'),
     ).toBe(true);
-    const fill = warmup?.querySelector('.catalog-progress-fill');
-    expect((fill as HTMLElement | null)?.style.width).toBe('100%');
-    expect(fill?.classList.contains('is-complete')).toBe(true);
   });
 
   it('shows saved speed and accuracy on a completed row', async () => {

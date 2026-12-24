@@ -1,0 +1,42 @@
+:host {
+  --zone-pinky-bg: #f5dfdc;
+  --zone-ring-bg: #f7e9c8;
+  --zone-middle-bg: #dcefe0;
+  --zone-li-bg: #d5e8f7;
+  --zone-ri-bg: #e3dff6;
+  --zone-thumb-bg: #ece4d5;
+}
+
+/* Symmetrical finger-zone colors (mirror left/right hands + clear center index split) */
+.zone-lp,
+.zone-rp {
+  --key-bg: var(--zone-pinky-bg);
+  --key-border: #deb8b2;
+  --key-shadow: #cda19b;
+}
+
+.zone-lr,
+.zone-rr {
+  --key-bg: var(--zone-ring-bg);
+  --key-border: #dec68e;
+  --key-shadow: #cbb072;
+}
+
+.zone-lm,
+.zone-rm {
+  --key-bg: var(--zone-middle-bg);
+  --key-border: #adcfb4;
+  --key-shadow: #94bd9d;
+}
+
+.zone-li {
+  --key-bg: var(--zone-li-bg);
+  --key-border: #9fc4e2;
+  --key-shadow: #85b0d4;
+}
+
+.zone-ri {
+  --key-bg: var(--zone-ri-bg);
+  --key-border: #bcb3e0;
+  --key-shadow: #a59ad1;
+}

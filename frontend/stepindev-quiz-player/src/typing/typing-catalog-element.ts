@@ -1,14 +1,14 @@
 import { TYPING_CATALOG_TAG, TYPING_TAG } from '../constants';
 import themeStyles from '../theme.css';
+import keyZoneStyles from './key-zones.css';
 import catalogStyles from './typing-catalog.css';
 import {
   type CatalogSection,
   charCountLabel,
   completedCount,
   groupCatalogSections,
-  progressLabel,
   resolveCatalogLanguage,
-  sectionProgressPercent,
+  SECTION_ZONES,
 } from './typing-catalog-model';
 import {
   languageLabel,
@@ -30,7 +30,7 @@ import {
 } from './typing-progress';
 import { renderTypingError } from './typing-render';
 
-const sheet = themeStyles + catalogStyles;
+const sheet = themeStyles + keyZoneStyles + catalogStyles;
 
 export class StepindevTypingCatalogElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
@@ -270,6 +270,10 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #buildSection(section: CatalogSection, progress: TypingProgressMap): HTMLElement {
     const root = this.#shadow.ownerDocument.createElement('section');
     root.className = 'catalog-section';
+    const zone = SECTION_ZONES[section.key];
+    if (zone) {
+      root.classList.add(zone);
+    }
     root.dataset.section = section.key;
     const done = completedCount(section.items, progress);
     const total = section.items.length;
@@ -291,21 +295,15 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const title = this.#shadow.ownerDocument.createElement('h2');
     title.className = 'catalog-section-title';
     title.textContent = titleText;
-    const right = this.#shadow.ownerDocument.createElement('div');
-    right.className = 'catalog-section-right';
     const complete = done === total;
-    const track = this.#shadow.ownerDocument.createElement('div');
-    track.className = 'catalog-progress-track';
-    track.setAttribute('aria-hidden', 'true');
-    const fill = this.#shadow.ownerDocument.createElement('div');
-    fill.className = complete ? 'catalog-progress-fill is-complete' : 'catalog-progress-fill';
-    fill.style.width = `${sectionProgressPercent(done, total)}%`;
-    track.append(fill);
-    const pill = this.#shadow.ownerDocument.createElement('span');
-    pill.className = complete ? 'catalog-section-progress is-complete' : 'catalog-section-progress';
-    pill.textContent = progressLabel(done, total);
-    right.append(track, pill);
-    head.append(title, right);
+    const progress = this.#shadow.ownerDocument.createElement('span');
+    progress.className = complete
+      ? 'catalog-section-progress is-complete'
+      : 'catalog-section-progress';
+    const count = this.#shadow.ownerDocument.createElement('b');
+    count.textContent = String(done);
+    progress.append(complete ? '✓ ' : '', count, ` из ${total}`);
+    head.append(title, progress);
     return head;
   }
 

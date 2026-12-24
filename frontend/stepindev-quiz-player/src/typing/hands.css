@@ -54,7 +54,7 @@
   stroke-linejoin: round;
 }
 
-/* Reuse shared zone variables defined in keyboard.css */
+/* Reuse shared zone variables defined in key-zones.css */
 .hand-finger.zone-lp,
 .hand-finger.zone-rp {
   fill: var(--zone-pinky-bg);

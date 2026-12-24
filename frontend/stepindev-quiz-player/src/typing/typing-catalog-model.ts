@@ -32,6 +32,16 @@ const SECTION_TITLES: Record<CatalogSectionKey, string> = {
   other: 'Другие тексты',
 };
 
+/** Finger-zone class from key-zones.css; null keeps the neutral key colour. */
+export const SECTION_ZONES: Record<CatalogSectionKey, string | null> = {
+  custom: 'zone-lr',
+  warmup: 'zone-lp',
+  general: 'zone-lm',
+  informatics: 'zone-li',
+  hard: 'zone-ri',
+  other: null,
+};
+
 export function resolveCatalogLanguage(
   enabled: TypingLanguage[],
   saved: TypingLanguage | null,
@@ -69,16 +79,8 @@ export function completedCount(
   return items.filter((item) => progress[item.id] !== undefined).length;
 }
 
-export function progressLabel(done: number, total: number): string {
-  return done === total ? `✓ ${done} из ${total}` : `${done} из ${total}`;
-}
-
 export function charCountLabel(charCount: number): string {
   return `~${charCount} зн.`;
-}
-
-export function sectionProgressPercent(done: number, total: number): number {
-  return total === 0 ? 0 : Math.round((done / total) * 100);
 }
 
 function sectionKeyFor(item: StudentTypingCatalogItem): CatalogSectionKey {

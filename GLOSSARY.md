@@ -41,7 +41,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | Student player | `<stepindev-player>` (`player/player-element.ts`) | Renders quiz questions, timer, practice checks, and answer recovery |
 | Crossword player | `<stepindev-crossword>` (`crossword/crossword-element.ts`) | Renders interactive student crossword grid and clues |
 | Typing player | `<stepindev-typing>` (`typing/typing-element.ts`) | Strict inline typing practice with speed (`зн/мин`), accuracy, wrong-layout banner, optional visual keyboard, and finger-zone palm diagrams |
-| Typing catalog | `<stepindev-typing-catalog>` (`typing/typing-catalog-element.ts`) | Student catalog: language tabs, grouped category sections, per-tab session progress (`sessionStorage`) with a quick reset action, and text rows that open `<stepindev-typing>` |
+| Typing catalog | `<stepindev-typing-catalog>` (`typing/typing-catalog-element.ts`) | Student catalog: language tabs, grouped category sections with a numeric progress count («N из M») and key-shaped row numbers, per-tab session progress (`sessionStorage`) with a quick reset action, and text rows that open `<stepindev-typing>` |
 | Class-discussion host (review) | `ReviewWebHost`, `GET /review/{quizId}` + `<stepindev-quiz-review>` | Loopback-only browser view opened via «Обсудить с классом» for projector discussion; toggles «Частая ошибка» and «Верный ответ» overlays and sorts «По порядку» / «Сначала сложные» |
 
 ## Desktop UI regions

@@ -1,6 +1,7 @@
 import themeStyles from '../theme.css';
 import handsStyles from './hands.css';
 import { renderHands } from './hands-render';
+import keyZoneStyles from './key-zones.css';
 import keyboardStyles from './keyboard.css';
 import { flashWrongKey, renderKeyboard } from './keyboard-render';
 import { layoutBannerText } from './layout-detect';
@@ -22,7 +23,7 @@ import {
 } from './typing-progress';
 import { showTypingSummary } from './typing-summary';
 
-const sheet = themeStyles + typingStyles + keyboardStyles + handsStyles;
+const sheet = themeStyles + typingStyles + keyZoneStyles + keyboardStyles + handsStyles;
 
 export interface TypingCatalogNav {
   onBack?: () => void;
