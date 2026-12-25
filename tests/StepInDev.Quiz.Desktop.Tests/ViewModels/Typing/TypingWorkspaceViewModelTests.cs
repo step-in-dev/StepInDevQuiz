@@ -68,6 +68,9 @@ public sealed class TypingWorkspaceViewModelTests
         var russian = LanguageGroups(workspace).Single(node => node.Title == "Русский");
         russian.IsExpanded = false;
         var english = LanguageGroups(workspace).Single(node => node.Title == "English");
+        english.IsExpanded = true;
+        Category(english, "Тексты").IsExpanded = true;
+        english.IsExpanded = false;
         Assert.That(english.IsExpanded, Is.False);
 
         workspace.SearchText = "seashells";
@@ -85,6 +88,8 @@ public sealed class TypingWorkspaceViewModelTests
         english = LanguageGroups(workspace).Single(node => node.Title == "English");
         Assert.That(russian.IsExpanded, Is.False);
         Assert.That(english.IsExpanded, Is.False);
+        Assert.That(Category(english, "Тексты").IsExpanded, Is.True);
+        Assert.That(Category(english, "Разминка").IsExpanded, Is.False);
         Assert.That(workspace.ShowCustomSection, Is.True);
     }
 

@@ -197,7 +197,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
         node.UpdateFromEditor(editor);
         MarkItemUpdated(node);
-        if (ShouldReprojectAfterSave(node))
+        if (!IsDateGrouped && HasSearchText)
         {
             _ = ReprojectKeepingSelectionAsync();
         }
@@ -355,9 +355,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private BuiltInTypingText? BuiltInText(string id) =>
         _builtInTexts.FirstOrDefault(text => text.Id == id);
-
-    private bool ShouldReprojectAfterSave(TypingTextNodeViewModel node) =>
-        !IsDateGrouped && (HasSearchText || FindVisibleItemNode(node.Id) is null);
 
     internal Task OpenCustomAsync(Guid id) => NavigateToAsync(LibraryTarget.CustomItem(id));
 
