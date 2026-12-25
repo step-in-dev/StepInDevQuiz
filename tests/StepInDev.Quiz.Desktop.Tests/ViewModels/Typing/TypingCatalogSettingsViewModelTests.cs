@@ -126,7 +126,6 @@ public sealed class TypingCatalogSettingsViewModelTests
         Assert.That(host.TypingCatalog.UpdateCallCount, Is.EqualTo(1));
         Assert.That(host.TypingCatalog.Settings.EnableEn, Is.False);
         Assert.That(catalog.Code, Is.Not.EqualTo(originalCode));
-        Assert.That(workspace.CatalogCode, Is.EqualTo(catalog.Code));
         Assert.That(host.Notifier.Successes, Does.Contain("Код обновлён"));
     }
 

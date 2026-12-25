@@ -18,7 +18,6 @@ public sealed class TypingWorkspaceViewModelTests
 
         await workspace.LoadAsync();
 
-        Assert.That(workspace.CatalogCode, Is.EqualTo(host.TypingCatalog.Settings.Code));
         Assert.That(workspace.FindCustomNode(id), Is.Not.Null);
         Assert.That(CustomTexts(workspace).Count(), Is.EqualTo(1));
         Assert.That(BuiltInTexts(workspace).Count(), Is.EqualTo(60));

@@ -24,9 +24,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     [ObservableProperty]
     public partial TypingLanguage? SelectedLanguageFilter { get; set; }
 
-    [ObservableProperty]
-    public partial string CatalogCode { get; set; } = string.Empty;
-
     public bool IsCatalogSelected => ActiveTarget == CatalogTarget;
 
     [ObservableProperty]
@@ -95,11 +92,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
     {
-        if (string.IsNullOrEmpty(CatalogCode))
-        {
-            CatalogCode = (await Shell.Services.For<ITypingCatalogService>().UseAsync(s => s.GetSettings())).Code;
-        }
-
         if (_builtInTexts.Count == 0)
         {
             _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(t => Task.FromResult(t.All));

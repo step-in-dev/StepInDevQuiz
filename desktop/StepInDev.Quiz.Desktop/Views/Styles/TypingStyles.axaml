@@ -35,27 +35,6 @@
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="#5B6B7A" />
     </Style>
-    <Style Selector="Border.typing-code-pill">
-        <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="6,2" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.typing-catalog-tile.active Border.typing-code-pill">
-        <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppTextSelectionBrush}" />
-    </Style>
-    <Style Selector="TextBlock.typing-code-pill-label">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="Foreground" Value="#5B6B7A" />
-    </Style>
-    <Style Selector="TextBlock.typing-code-pill-value">
-        <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-    </Style>
 
     <Style Selector="Border.typing-segment-track">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />

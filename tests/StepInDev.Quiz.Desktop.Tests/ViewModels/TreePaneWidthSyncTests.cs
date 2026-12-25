@@ -158,7 +158,6 @@ public sealed class TreePaneWidthSyncTests
         Assert.That(
             host.Shell.TypingWorkspace.FindCustomNode(id) is not null,
             Is.True);
-        Assert.That(host.Shell.TypingWorkspace.CatalogCode, Is.EqualTo(host.TypingCatalog.Settings.Code));
     }
 
     [Test]

@@ -114,7 +114,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         {
             await SaveQuietAsync();
             Code = await _shell.Services.For<ITypingCatalogService>().UseAsync(service => service.RegenerateCode());
-            _workspace.CatalogCode = Code;
             _workspace.NotifySuccess("Код обновлён");
         }
         catch (QuizSaveException)
@@ -177,6 +176,5 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         ShowCustom = settings.ShowCustom;
         _suppress = false;
         _dirty = false;
-        _workspace.CatalogCode = settings.Code;
     }
 }

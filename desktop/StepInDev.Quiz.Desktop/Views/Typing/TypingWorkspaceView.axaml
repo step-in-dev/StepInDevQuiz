@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
-             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              xmlns:views="using:StepInDev.Quiz.Desktop.Views"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.TypingWorkspaceView"
@@ -31,7 +30,7 @@
                         HorizontalContentAlignment="Stretch"
                         Command="{Binding SelectCatalogCommand}">
                     <Grid RowDefinitions="Auto,Auto"
-                          ColumnDefinitions="Auto,*,Auto"
+                          ColumnDefinitions="Auto,*"
                           RowSpacing="3">
                         <PathIcon Grid.Row="0"
                                   Grid.Column="0"
@@ -48,26 +47,9 @@
                                    TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
-                        <Border Grid.Row="0"
-                                Grid.Column="2"
-                                Classes="typing-code-pill"
-                                Margin="6,0,0,0"
-                                IsVisible="{Binding CatalogCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="4"
-                                        VerticalAlignment="Center">
-                                <TextBlock Text="Код"
-                                           Classes="typing-code-pill-label"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding CatalogCode}"
-                                           Classes="typing-code-pill-value"
-                                           FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
                         <TextBlock Grid.Row="1"
                                    Grid.Column="0"
-                                   Grid.ColumnSpan="3"
+                                   Grid.ColumnSpan="2"
                                    Text="Ученики выбирают текст сами"
                                    Classes="typing-catalog-subtitle"
                                    TextWrapping="NoWrap"

@@ -128,8 +128,8 @@ public sealed class TypingWorkspaceSelectionTests
         var labels = tile.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToArray();
         Assert.That(labels, Does.Contain("Каталог для учеников"));
         Assert.That(labels, Does.Contain("Ученики выбирают текст сами"));
-        Assert.That(labels, Does.Contain("Код"));
-        Assert.That(labels, Does.Contain(workspace.CatalogCode));
+        Assert.That(labels, Does.Not.Contain("Код"));
+        Assert.That(labels, Does.Not.Contain(host.TypingCatalog.Settings.Code));
 
         ClickCatalogTile(window);
         await WaitForCatalog(workspace);
