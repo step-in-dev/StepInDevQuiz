@@ -115,7 +115,7 @@ public static class TypingReadiness
         var tab = accusative ? "табуляцию" : "табуляция";
         return (hasBreak, hasTab) switch
         {
-            (true, true) => $"переносы строк и {tab}",
+            (true, true) => accusative ? "переносы строк и табуляцию" : "переносы строк, табуляция",
             (true, false) => "переносы строк",
             _ => tab
         };

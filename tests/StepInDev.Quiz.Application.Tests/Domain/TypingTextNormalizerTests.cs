@@ -279,6 +279,6 @@ public sealed class TypingTextNormalizerTests
     public void DiagnoseLayout_MixedLineBreaksTabsAndOffLayout_MentionsBoth()
     {
         var diagnosis = TypingReadiness.DiagnoseLayout("Привет\n\t@", TypingLanguage.Ru);
-        Assert.That(diagnosis.Summary, Does.Contain("переносы строк и табуляция"));
+        Assert.That(diagnosis.Summary, Does.Contain("переносы строк, табуляция и символы"));
     }
 }
