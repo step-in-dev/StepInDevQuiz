@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
-using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Crosswords;
@@ -187,24 +186,13 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         return new CrosswordPackageImportResult(importedIds, allFolderNames);
     }
 
-    private async Task<string> NextUniqueCode(CancellationToken cancellationToken)
-    {
-        if (_joinCodes is not null)
-        {
-            return await _joinCodes.GenerateUnique(cancellationToken);
-        }
-
-        for (var attempt = 0; attempt < 16; attempt++)
-        {
-            var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, cancellationToken))
-            {
-                return code;
-            }
-        }
-
-        throw new InvalidOperationException("Не удалось подобрать уникальный код кроссворда.");
-    }
+    private Task<string> NextUniqueCode(CancellationToken cancellationToken) =>
+        _joinCodes is not null
+            ? _joinCodes.GenerateUnique(cancellationToken)
+            : JoinCodeService.GenerateUniqueAsync(
+                _repository.IsCodeTaken,
+                "Не удалось подобрать уникальный код кроссворда.",
+                cancellationToken);
 
     private async Task<Guid> EnsureFolder(
         string name,

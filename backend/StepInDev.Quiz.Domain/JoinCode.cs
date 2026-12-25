@@ -59,5 +59,5 @@ public static class JoinCode
         string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
 
     private static bool HasOnlyAlphabetChars(string normalized) =>
-        !normalized.Any(character => !Alphabet.Contains(character));
+        normalized.All(Alphabet.Contains);
 }

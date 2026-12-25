@@ -67,10 +67,14 @@ internal static class JoinCodeRegistrySync
             switch (entry.State)
             {
                 case EntityState.Added:
-                    StageAdded(db, owner, staged, pendingWrites);
+                    StageUpsert(db, owner, isAdded: true, staged, pendingWrites);
                     break;
                 case EntityState.Modified:
-                    StageModified(db, entry, owner, staged, pendingWrites);
+                    if (entry.Property("Code").IsModified)
+                    {
+                        StageUpsert(db, owner, isAdded: false, staged, pendingWrites);
+                    }
+
                     break;
                 case EntityState.Deleted:
                     StageDeleted(db, owner, staged);
@@ -102,41 +106,13 @@ internal static class JoinCodeRegistrySync
         return owners;
     }
 
-    private static void StageAdded(
+    private static void StageUpsert(
         QuizDbContext db,
         OwnerDescriptor owner,
+        bool isAdded,
         List<StagedRecord> staged,
         List<OwnerDescriptor> pendingWrites)
     {
-        var existing = FindLocal(db, owner);
-        if (existing is not null)
-        {
-            StageLocalCodeUpdate(db, existing, owner.Code, staged);
-        }
-        else
-        {
-            var record = CreateStub(owner, owner.Code);
-            db.JoinCodes.Add(record);
-            staged.Add(new StagedRecord(record, WasNew: true, string.Empty, EntityState.Detached));
-        }
-
-        pendingWrites.Add(owner);
-    }
-
-    private static void StageModified(
-        QuizDbContext db,
-        EntityEntry entry,
-        OwnerDescriptor owner,
-        List<StagedRecord> staged,
-        List<OwnerDescriptor> pendingWrites)
-    {
-        var codeProperty = entry.Property("Code");
-        if (!codeProperty.IsModified
-            || string.Equals(codeProperty.OriginalValue as string, owner.Code, StringComparison.Ordinal))
-        {
-            return;
-        }
-
         var existing = FindLocal(db, owner);
         if (existing is not null)
         {
@@ -145,8 +121,16 @@ internal static class JoinCodeRegistrySync
         else
         {
             var stub = CreateStub(owner, owner.Code);
-            var recordEntry = db.JoinCodes.Attach(stub);
-            recordEntry.Property(record => record.Code).IsModified = true;
+            if (isAdded)
+            {
+                db.JoinCodes.Add(stub);
+            }
+            else
+            {
+                var recordEntry = db.JoinCodes.Attach(stub);
+                recordEntry.Property(record => record.Code).IsModified = true;
+            }
+
             staged.Add(new StagedRecord(stub, WasNew: true, string.Empty, EntityState.Detached));
         }
 
@@ -231,7 +215,7 @@ internal static class JoinCodeRegistrySync
         var duplicate = pendingWrites.FirstOrDefault(write => !seen.Add(write.Code));
         if (duplicate is not null)
         {
-            throw duplicate.CreateConflictException(duplicate.Code);
+            throw CreateConflictException(duplicate);
         }
     }
 
@@ -279,9 +263,22 @@ internal static class JoinCodeRegistrySync
                     || !string.Equals(record.EntityId, write.EntityId, StringComparison.Ordinal)));
             if (taken)
             {
-                throw write.CreateConflictException(write.Code);
+                throw CreateConflictException(write);
             }
         }
+    }
+
+    private static Exception CreateConflictException(OwnerDescriptor owner)
+    {
+        var message = $"Код «{owner.Code}» уже занят.";
+        return owner.EntityType switch
+        {
+            JoinCodeEntityTypes.Quiz => new InvalidQuizException(message),
+            JoinCodeEntityTypes.Crossword => new InvalidCrosswordException(message),
+            JoinCodeEntityTypes.TypingText or JoinCodeEntityTypes.TypingCatalog =>
+                new InvalidTypingTextException(message),
+            _ => new InvalidOperationException(message)
+        };
     }
 
     private static bool TryDescribeOwner(EntityEntry entry, out OwnerDescriptor owner)
@@ -289,32 +286,19 @@ internal static class JoinCodeRegistrySync
         switch (entry.Entity)
         {
             case QuizAggregate quiz:
-                owner = new OwnerDescriptor(
-                    JoinCodeEntityTypes.Quiz,
-                    FormatGuid(quiz.Id),
-                    quiz.Code,
-                    static code => new InvalidQuizException($"Код «{code}» уже занят."));
+                owner = new OwnerDescriptor(JoinCodeEntityTypes.Quiz, FormatGuid(quiz.Id), quiz.Code);
                 return true;
             case Crossword crossword:
-                owner = new OwnerDescriptor(
-                    JoinCodeEntityTypes.Crossword,
-                    FormatGuid(crossword.Id),
-                    crossword.Code,
-                    static code => new InvalidCrosswordException($"Код «{code}» уже занят."));
+                owner = new OwnerDescriptor(JoinCodeEntityTypes.Crossword, FormatGuid(crossword.Id), crossword.Code);
                 return true;
             case TypingText text:
-                owner = new OwnerDescriptor(
-                    JoinCodeEntityTypes.TypingText,
-                    FormatGuid(text.Id),
-                    text.Code,
-                    static code => new InvalidTypingTextException($"Код «{code}» уже занят."));
+                owner = new OwnerDescriptor(JoinCodeEntityTypes.TypingText, FormatGuid(text.Id), text.Code);
                 return true;
             case TypingCatalogConfig config:
                 owner = new OwnerDescriptor(
                     JoinCodeEntityTypes.TypingCatalog,
                     config.Id.ToString(CultureInfo.InvariantCulture),
-                    config.Code,
-                    static code => new InvalidTypingTextException($"Код «{code}» уже занят."));
+                    config.Code);
                 return true;
             default:
                 owner = default!;
@@ -324,11 +308,7 @@ internal static class JoinCodeRegistrySync
 
     private static string FormatGuid(Guid id) => id.ToString("D").ToUpperInvariant();
 
-    private sealed record OwnerDescriptor(
-        string EntityType,
-        string EntityId,
-        string Code,
-        Func<string, Exception> CreateConflictException);
+    private sealed record OwnerDescriptor(string EntityType, string EntityId, string Code);
 
     private sealed record StagedRecord(
         JoinCodeRecord Record,

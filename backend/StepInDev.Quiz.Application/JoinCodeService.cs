@@ -35,17 +35,26 @@ public sealed class JoinCodeService : IJoinCodeService
         return await _joinCodes.ResolveUserCode(normalized, cancellationToken);
     }
 
-    public async Task<string> GenerateUnique(CancellationToken cancellationToken = default)
+    public Task<string> GenerateUnique(CancellationToken cancellationToken = default) =>
+        GenerateUniqueAsync(
+            _joinCodes.IsCodeTaken,
+            "Не удалось подобрать уникальный код.",
+            cancellationToken);
+
+    internal static async Task<string> GenerateUniqueAsync(
+        Func<string, CancellationToken, Task<bool>> isCodeTaken,
+        string errorMessage,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _joinCodes.IsCodeTaken(code, cancellationToken))
+            if (!await isCodeTaken(code, cancellationToken))
             {
                 return code;
             }
         }
 
-        throw new InvalidOperationException("Не удалось подобрать уникальный код.");
+        throw new InvalidOperationException(errorMessage);
     }
 }

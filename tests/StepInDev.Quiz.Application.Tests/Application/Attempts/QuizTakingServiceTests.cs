@@ -243,22 +243,6 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
-    public async Task ExistsByCode_FindsCreatedQuiz_AndRejectsUnknown()
-    {
-        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
-        var repository = new FakeQuizRepository();
-        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-        var taking = CreateTaking(repository);
-        var id = await quizService.Create();
-        var content = await quizService.GetById(id);
-
-        Assert.That(await taking.ExistsByCode(content.Code), Is.True);
-        Assert.That(await taking.ExistsByCode(content.Code.ToLowerInvariant()), Is.True);
-        Assert.That(await taking.ExistsByCode("ZZZZZZ"), Is.False);
-        Assert.That(await taking.ExistsByCode("bad"), Is.False);
-    }
-
-    [Test]
     public async Task GetStudentDocument_ShufflesOrderStepsAwayFromStoredOrder()
     {
         var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
@@ -701,15 +685,14 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-        var taking = CreateTaking(repository);
         var id = await quizService.Create();
         var before = await quizService.GetById(id);
 
         var regenerated = await quizService.RegenerateCode(id);
 
         Assert.That(regenerated, Is.Not.EqualTo(before.Code));
-        Assert.That(await taking.ExistsByCode(before.Code), Is.False);
-        Assert.That(await taking.ExistsByCode(regenerated), Is.True);
+        Assert.That(await repository.GetByCode(before.Code), Is.Null);
+        Assert.That((await repository.GetByCode(regenerated))?.Id, Is.EqualTo(id));
     }
 
     private static QuizTakingService CreateTaking(

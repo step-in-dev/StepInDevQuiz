@@ -29,17 +29,6 @@ public sealed class QuizTakingService : IQuizTakingService
         _attempts = attempts;
     }
 
-    public async Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default)
-    {
-        var normalized = JoinCode.TryNormalizeUserCode(code);
-        if (normalized is null)
-        {
-            return false;
-        }
-
-        return await _repository.IsCodeTaken(normalized, cancellationToken);
-    }
-
     public async Task<StudentTestDocument> GetStudentDocument(
         string code,
         Guid? attemptId = null,

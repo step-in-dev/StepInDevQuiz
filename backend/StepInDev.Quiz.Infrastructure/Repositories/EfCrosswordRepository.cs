@@ -102,26 +102,34 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
         }
         catch (DbUpdateException)
         {
-            var pendingFolders = _db.ChangeTracker.Entries<CrosswordFolder>()
-                .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
-                .Select(entry => entry.Entity)
-                .ToList();
-
-            var existingFolders = await _db.CrosswordFolders
-                .AsNoTracking()
-                .ToListAsync(CancellationToken.None);
-
-            foreach (var folder in pendingFolders)
-            {
-                var conflict = existingFolders.FirstOrDefault(existing =>
-                    existing.Id != folder.Id && existing.Name == folder.Name);
-                if (conflict is not null)
-                {
-                    throw new InvalidCrosswordException($"Папка «{folder.Name}» уже существует.");
-                }
-            }
-
+            await ThrowIfDuplicateFolderName(CancellationToken.None);
             throw;
+        }
+    }
+
+    private async Task ThrowIfDuplicateFolderName(CancellationToken cancellationToken)
+    {
+        var pendingFolders = _db.ChangeTracker.Entries<CrosswordFolder>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToList();
+        if (pendingFolders.Count == 0)
+        {
+            return;
+        }
+
+        var existingFolders = await _db.CrosswordFolders
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        foreach (var folder in pendingFolders)
+        {
+            var conflict = existingFolders.FirstOrDefault(existing =>
+                existing.Id != folder.Id && existing.Name == folder.Name);
+            if (conflict is not null)
+            {
+                throw new InvalidCrosswordException($"Папка «{folder.Name}» уже существует.");
+            }
         }
     }
 }

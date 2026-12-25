@@ -18,7 +18,7 @@
   "frontend/stepindev-quiz-player/src/session/quiz-session.spec.ts": 628,
   "tests/StepInDev.Quiz.Application.Tests/Application/Attempts/QuizAnalyticsServiceTests.cs": 781,
   "tests/StepInDev.Quiz.Application.Tests/Application/Attempts/QuizAttemptServiceTests.cs": 930,
-  "tests/StepInDev.Quiz.Application.Tests/Application/Attempts/QuizTakingServiceTests.cs": 953,
+  "tests/StepInDev.Quiz.Application.Tests/Application/Attempts/QuizTakingServiceTests.cs": 936,
   "tests/StepInDev.Quiz.Application.Tests/Application/Docx/QuizDocxWriterTests.cs": 672,
   "tests/StepInDev.Quiz.Application.Tests/Application/Generation/QuizGenerationServiceTests.cs": 771,
   "tests/StepInDev.Quiz.Application.Tests/Application/Generation/QuizVariantServiceTests.cs": 770,

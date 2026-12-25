@@ -331,6 +331,35 @@ public sealed class EfJoinCodeRegistryTests
         Assert.That(db.JoinCodes.Local, Is.Empty);
     }
 
+    [Test]
+    public async Task DetachedUpdate_WithChangedCode_SyncsJoinCodesRegistry()
+    {
+        await using var connection = await OpenMigratedConnectionAsync();
+        var options = OptionsFor(connection);
+        var time = new StubTimeProvider(BaseTime);
+
+        QuizAggregate detached;
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            detached = QuizAggregate.Create(time, code: "AAAAAA");
+            await new EfQuizRepository(db).Add(detached);
+        }
+
+        detached.SetCode("BBBBBB", time.UtcNow.AddMinutes(1));
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            db.Quizzes.Update(detached);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var joinCodes = new EfJoinCodeRepository(db);
+            Assert.That(await joinCodes.IsCodeTaken("AAAAAA"), Is.False);
+            Assert.That(await joinCodes.ResolveUserCode("BBBBBB"), Is.EqualTo(JoinCodeTarget.Quiz));
+        }
+    }
+
     private static SqliteConnection OpenMigratedConnection()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

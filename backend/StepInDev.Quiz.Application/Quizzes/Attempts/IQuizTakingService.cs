@@ -2,8 +2,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public interface IQuizTakingService
 {
-    Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default);
-
     Task<StudentTestDocument> GetStudentDocument(
         string code,
         Guid? attemptId = null,
