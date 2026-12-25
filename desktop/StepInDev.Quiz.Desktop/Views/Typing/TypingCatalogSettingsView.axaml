@@ -88,7 +88,7 @@
                 <CheckBox Content="{Binding BuiltInOptionLabel}" IsChecked="{Binding ShowBuiltIn}" />
                 <CheckBox Content="{Binding CustomOptionLabel}" IsChecked="{Binding ShowCustom}" />
                 <TextBlock Text="{Binding SummaryText}"
-                           Classes="typing-catalog-subtitle"
+                           FontSize="12"
                            TextWrapping="Wrap"
                            Margin="0,4,0,0" />
             </StackPanel>
