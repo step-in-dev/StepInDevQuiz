@@ -48,16 +48,8 @@ public sealed class EfQuizRepository : IQuizRepository
         return quiz;
     }
 
-    public Task<bool> IsCodeTaken(string code, Guid? exceptQuizId = null, CancellationToken cancellationToken = default)
-    {
-        var query = _db.Quizzes.AsNoTracking().Where(quiz => quiz.Code == code);
-        if (exceptQuizId is Guid id)
-        {
-            query = query.Where(quiz => quiz.Id != id);
-        }
-
-        return query.AnyAsync(cancellationToken);
-    }
+    public Task<bool> IsCodeTaken(string code, CancellationToken cancellationToken = default) =>
+        _db.Quizzes.AsNoTracking().AnyAsync(quiz => quiz.Code == code, cancellationToken);
 
     public async Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
     {

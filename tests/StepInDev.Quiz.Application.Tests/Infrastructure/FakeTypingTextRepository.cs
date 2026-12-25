@@ -28,16 +28,6 @@ internal sealed class FakeTypingTextRepository : ITypingTextRepository
         return Task.FromResult(text);
     }
 
-    public Task<bool> IsCodeTaken(
-        string code,
-        Guid? exceptTypingTextId = null,
-        CancellationToken cancellationToken = default)
-    {
-        var taken = _items.Values.Any(item =>
-            item.Code == code && (exceptTypingTextId is null || item.Id != exceptTypingTextId));
-        return Task.FromResult(taken);
-    }
-
     public Task<IReadOnlyList<TypingTextLibraryEntry>> ListLibrary(
         CancellationToken cancellationToken = default)
     {
@@ -135,9 +125,6 @@ internal sealed class FakeTypingTextRepository : ITypingTextRepository
         _catalog = config;
         return Task.CompletedTask;
     }
-
-    public Task<bool> IsCatalogCodeTaken(string code, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_catalog is not null && _catalog.Code == code);
 
     public Task SaveChanges(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

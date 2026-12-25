@@ -11,7 +11,7 @@ public interface ICrosswordRepository
 
     Task<Crossword?> GetByCode(string code, CancellationToken cancellationToken = default);
 
-    Task<bool> IsCodeTaken(string code, Guid? exceptCrosswordId = null, CancellationToken cancellationToken = default);
+    Task<bool> IsCodeTaken(string code, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);
 

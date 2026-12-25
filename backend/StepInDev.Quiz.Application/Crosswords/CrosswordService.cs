@@ -29,7 +29,7 @@ public sealed class CrosswordService : ICrosswordService
         ArgumentNullException.ThrowIfNull(layout);
         await EnsureFolderExists(folderId, cancellationToken);
 
-        var code = await NextUniqueCode(exceptCrosswordId: null, cancellationToken);
+        var code = await NextUniqueCode(cancellationToken);
         var crossword = Crossword.Create(title, folderId, layout, _timeProvider, code);
         await _repository.Add(crossword, cancellationToken);
         return crossword.Id;
@@ -93,13 +93,13 @@ public sealed class CrosswordService : ICrosswordService
         var crossword = await _repository.GetById(id, cancellationToken)
             ?? throw new CrosswordNotFoundException(id);
 
-        var code = await NextUniqueCode(crossword.Id, cancellationToken);
+        var code = await NextUniqueCode(cancellationToken);
         crossword.SetCode(code, _timeProvider.GetUtcNow());
         await _repository.SaveChanges(cancellationToken);
         return crossword.Code;
     }
 
-    private async Task<string> NextUniqueCode(Guid? exceptCrosswordId, CancellationToken cancellationToken)
+    private async Task<string> NextUniqueCode(CancellationToken cancellationToken)
     {
         if (_joinCodes is not null)
         {
@@ -109,7 +109,7 @@ public sealed class CrosswordService : ICrosswordService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, cancellationToken))
             {
                 return code;
             }

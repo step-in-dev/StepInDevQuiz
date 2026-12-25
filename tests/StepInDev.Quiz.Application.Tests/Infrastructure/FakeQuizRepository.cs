@@ -28,12 +28,8 @@ internal sealed class FakeQuizRepository : IQuizRepository
         return Task.FromResult(quiz);
     }
 
-    public Task<bool> IsCodeTaken(string code, Guid? exceptQuizId = null, CancellationToken cancellationToken = default)
-    {
-        var taken = _items.Values.Any(item =>
-            item.Code == code && (exceptQuizId is null || item.Id != exceptQuizId));
-        return Task.FromResult(taken);
-    }
+    public Task<bool> IsCodeTaken(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_items.Values.Any(item => item.Code == code));
 
     public Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
     {

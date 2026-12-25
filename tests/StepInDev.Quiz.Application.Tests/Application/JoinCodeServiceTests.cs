@@ -68,8 +68,8 @@ public sealed class JoinCodeServiceTests
         Assert.That(code, Is.Not.EqualTo("DDDDDD"));
         Assert.That(await quizzes.IsCodeTaken(code), Is.False);
         Assert.That(await crosswords.IsCodeTaken(code), Is.False);
-        Assert.That(await typing.IsCodeTaken(code), Is.False);
+        Assert.That(await typing.GetByCode(code), Is.Null);
         Assert.That(builtIn.IsCodeTaken(code), Is.False);
-        Assert.That(await typing.IsCatalogCodeTaken(code), Is.False);
+        Assert.That((await typing.GetCatalogConfig())?.Code, Is.Not.EqualTo(code));
     }
 }

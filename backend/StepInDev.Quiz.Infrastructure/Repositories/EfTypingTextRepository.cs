@@ -27,20 +27,6 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
     public Task<TypingText?> GetByCode(string code, CancellationToken cancellationToken = default) =>
         _db.TypingTexts.FirstOrDefaultAsync(item => item.Code == code, cancellationToken);
 
-    public Task<bool> IsCodeTaken(
-        string code,
-        Guid? exceptTypingTextId = null,
-        CancellationToken cancellationToken = default)
-    {
-        var query = _db.TypingTexts.AsNoTracking().Where(item => item.Code == code);
-        if (exceptTypingTextId is Guid id)
-        {
-            query = query.Where(item => item.Id != id);
-        }
-
-        return query.AnyAsync(cancellationToken);
-    }
-
     public async Task<IReadOnlyList<TypingTextLibraryEntry>> ListLibrary(
         CancellationToken cancellationToken = default)
     {
@@ -128,9 +114,6 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
         _db.TypingCatalogConfigs.Add(config);
         await SaveChanges(cancellationToken);
     }
-
-    public Task<bool> IsCatalogCodeTaken(string code, CancellationToken cancellationToken = default) =>
-        _db.TypingCatalogConfigs.AsNoTracking().AnyAsync(config => config.Code == code, cancellationToken);
 
     public async Task SaveChanges(CancellationToken cancellationToken = default)
     {

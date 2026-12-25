@@ -27,15 +27,8 @@ internal sealed class FakeCrosswordRepository : ICrosswordRepository
         return Task.FromResult(crossword);
     }
 
-    public Task<bool> IsCodeTaken(
-        string code,
-        Guid? exceptCrosswordId = null,
-        CancellationToken cancellationToken = default)
-    {
-        var taken = _items.Values.Any(item =>
-            item.Code == code && (exceptCrosswordId is null || item.Id != exceptCrosswordId));
-        return Task.FromResult(taken);
-    }
+    public Task<bool> IsCodeTaken(string code, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_items.Values.Any(item => item.Code == code));
 
     public Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
     {

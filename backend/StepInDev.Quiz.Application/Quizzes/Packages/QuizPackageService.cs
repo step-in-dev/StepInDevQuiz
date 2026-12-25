@@ -220,7 +220,7 @@ public sealed class QuizPackageService : IQuizPackageService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, cancellationToken))
             {
                 return code;
             }

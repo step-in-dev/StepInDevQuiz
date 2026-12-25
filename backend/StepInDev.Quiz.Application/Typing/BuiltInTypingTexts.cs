@@ -38,11 +38,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
         return false;
     }
 
-    public bool IsCodeTaken(string code)
-    {
-        var normalized = JoinCode.TryNormalizeBuiltInCode(code);
-        return normalized is not null && _catalog.Value.ByCode.ContainsKey(normalized);
-    }
+    public bool IsCodeTaken(string code) => TryGetByCode(code, out _);
 
     private static Catalog Load()
     {

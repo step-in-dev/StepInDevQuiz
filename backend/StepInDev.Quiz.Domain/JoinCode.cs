@@ -21,8 +21,16 @@ public static class JoinCode
         return new string(chars);
     }
 
-    public static string? TryNormalize(string? value) =>
-        TryNormalizeUserCode(value) ?? TryNormalizeBuiltInCode(value);
+    public static string? TryNormalize(string? value)
+    {
+        var normalized = TrimAndUpper(value);
+        if (normalized is null || normalized.Length is not (Length or BuiltInLength))
+        {
+            return null;
+        }
+
+        return HasOnlyAlphabetChars(normalized) ? normalized : null;
+    }
 
     public static string? TryNormalizeUserCode(string? value) =>
         TryNormalizeWithLength(value, Length);
@@ -38,19 +46,18 @@ public static class JoinCode
 
     private static string? TryNormalizeWithLength(string? value, int expectedLength)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        var normalized = TrimAndUpper(value);
+        if (normalized is null || normalized.Length != expectedLength)
         {
             return null;
         }
 
-        var normalized = value.Trim().ToUpperInvariant();
-        if (normalized.Length != expectedLength)
-        {
-            return null;
-        }
-
-        return normalized.Any(character => !Alphabet.Contains(character))
-            ? null
-            : normalized;
+        return HasOnlyAlphabetChars(normalized) ? normalized : null;
     }
+
+    private static string? TrimAndUpper(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
+
+    private static bool HasOnlyAlphabetChars(string normalized) =>
+        !normalized.Any(character => !Alphabet.Contains(character));
 }

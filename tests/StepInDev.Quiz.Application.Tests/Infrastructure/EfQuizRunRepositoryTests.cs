@@ -341,8 +341,8 @@ public sealed class EfQuizRunRepositoryTests
 
         var quizId = Guid.NewGuid();
         var untouchedQuizId = Guid.NewGuid();
-        await InsertLegacyQuizAsync(connection, quizId, "AAAAAA", T0);
-        await InsertLegacyQuizAsync(connection, untouchedQuizId, "BBBBBB", T0);
+        await LegacyMigrationSql.InsertQuizAsync(connection, quizId, "AAAAAA", T0);
+        await LegacyMigrationSql.InsertQuizAsync(connection, untouchedQuizId, "BBBBBB", T0);
 
         await InsertLegacyAttemptAsync(connection, Guid.NewGuid(), quizId, "Ann", T0);
         await InsertLegacyAttemptAsync(connection, Guid.NewGuid(), quizId, "Bob", T0.AddMinutes(3));
@@ -545,30 +545,6 @@ public sealed class EfQuizRunRepositoryTests
         command.Parameters.AddWithValue("$fullName", fullName);
         command.Parameters.AddWithValue("$openedAt", openedAt.ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$submittedAt", openedAt.AddMinutes(1).ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
-        await command.ExecuteNonQueryAsync();
-    }
-
-    private static async Task InsertLegacyQuizAsync(
-        SqliteConnection connection,
-        Guid quizId,
-        string code,
-        DateTimeOffset createdAt)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText =
-            """
-            INSERT INTO "Quizzes" (
-                "Id", "Code", "Title", "FolderId", "CreatedAt", "UpdatedAt",
-                "MarkScaleId", "Mode", "QuestionShuffle", "TimeLimitMinutes")
-            VALUES (
-                $id, $code, '', NULL, $now, $now,
-                NULL, 'Control', 'All', 0);
-            """;
-        command.Parameters.AddWithValue("$id", quizId.ToString("D").ToUpperInvariant());
-        command.Parameters.AddWithValue("$code", code);
-        command.Parameters.AddWithValue(
-            "$now",
-            createdAt.ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync();
     }
 }

@@ -13,10 +13,10 @@ public interface IQuizRepository
     Task<QuizAggregate?> GetByCode(string code, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Checks whether <paramref name="code"/> is already used by another quiz.
+    /// Checks whether <paramref name="code"/> is already used by a quiz.
     /// Must not disturb change-tracker child bookkeeping for a quiz loaded via <see cref="GetById"/>.
     /// </summary>
-    Task<bool> IsCodeTaken(string code, Guid? exceptQuizId = null, CancellationToken cancellationToken = default);
+    Task<bool> IsCodeTaken(string code, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default);
 

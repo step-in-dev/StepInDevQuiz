@@ -24,6 +24,11 @@ internal static class JoinCodeRegistrySync
             ThrowIfStoredConflict(db, batch.PendingWrites);
             throw;
         }
+        catch
+        {
+            Revert(db, batch.Staged);
+            throw;
+        }
     }
 
     public static async Task<int> SaveChangesAsync(
@@ -42,23 +47,23 @@ internal static class JoinCodeRegistrySync
             await ThrowIfStoredConflictAsync(db, batch.PendingWrites);
             throw;
         }
+        catch
+        {
+            Revert(db, batch.Staged);
+            throw;
+        }
     }
 
     private static StagedBatch Stage(QuizDbContext db)
     {
         db.ChangeTracker.DetectChanges();
 
-        var entries = db.ChangeTracker.Entries().ToList();
+        var pendingOwners = CollectPendingOwners(db);
         var staged = new List<StagedRecord>();
         var pendingWrites = new List<OwnerDescriptor>();
 
-        foreach (var entry in entries)
+        foreach (var (entry, owner) in pendingOwners)
         {
-            if (!TryDescribeOwner(entry, out var owner))
-            {
-                continue;
-            }
-
             switch (entry.State)
             {
                 case EntityState.Added:
@@ -76,6 +81,27 @@ internal static class JoinCodeRegistrySync
         return new StagedBatch(staged, pendingWrites);
     }
 
+    private static List<(EntityEntry Entry, OwnerDescriptor Owner)> CollectPendingOwners(QuizDbContext db)
+    {
+        var owners = new List<(EntityEntry, OwnerDescriptor)>();
+        foreach (var entry in db.ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            if (!TryDescribeOwner(entry, out var owner))
+            {
+                continue;
+            }
+
+            owners.Add((entry, owner));
+        }
+
+        return owners;
+    }
+
     private static void StageAdded(
         QuizDbContext db,
         OwnerDescriptor owner,
@@ -85,22 +111,11 @@ internal static class JoinCodeRegistrySync
         var existing = FindLocal(db, owner);
         if (existing is not null)
         {
-            var recordEntry = db.Entry(existing);
-            staged.Add(new StagedRecord(existing, WasNew: false, existing.Code, recordEntry.State));
-            existing.Code = owner.Code;
-            if (recordEntry.State == EntityState.Deleted)
-            {
-                recordEntry.State = EntityState.Modified;
-            }
+            StageLocalCodeUpdate(db, existing, owner.Code, staged);
         }
         else
         {
-            var record = new JoinCodeRecord
-            {
-                EntityType = owner.EntityType,
-                EntityId = owner.EntityId,
-                Code = owner.Code
-            };
+            var record = CreateStub(owner, owner.Code);
             db.JoinCodes.Add(record);
             staged.Add(new StagedRecord(record, WasNew: true, string.Empty, EntityState.Detached));
         }
@@ -125,18 +140,11 @@ internal static class JoinCodeRegistrySync
         var existing = FindLocal(db, owner);
         if (existing is not null)
         {
-            var recordEntry = db.Entry(existing);
-            staged.Add(new StagedRecord(existing, WasNew: false, existing.Code, recordEntry.State));
-            existing.Code = owner.Code;
+            StageLocalCodeUpdate(db, existing, owner.Code, staged);
         }
         else
         {
-            var stub = new JoinCodeRecord
-            {
-                EntityType = owner.EntityType,
-                EntityId = owner.EntityId,
-                Code = owner.Code
-            };
+            var stub = CreateStub(owner, owner.Code);
             var recordEntry = db.JoinCodes.Attach(stub);
             recordEntry.Property(record => record.Code).IsModified = true;
             staged.Add(new StagedRecord(stub, WasNew: true, string.Empty, EntityState.Detached));
@@ -159,14 +167,37 @@ internal static class JoinCodeRegistrySync
             return;
         }
 
-        var stub = new JoinCodeRecord
-        {
-            EntityType = owner.EntityType,
-            EntityId = owner.EntityId
-        };
+        var stub = CreateStub(owner, string.Empty);
         db.Entry(stub).State = EntityState.Deleted;
         staged.Add(new StagedRecord(stub, WasNew: true, string.Empty, EntityState.Detached));
     }
+
+    private static void StageLocalCodeUpdate(
+        QuizDbContext db,
+        JoinCodeRecord existing,
+        string code,
+        List<StagedRecord> staged)
+    {
+        var recordEntry = db.Entry(existing);
+        staged.Add(new StagedRecord(existing, WasNew: false, existing.Code, recordEntry.State));
+        existing.Code = code;
+        if (recordEntry.State == EntityState.Deleted)
+        {
+            recordEntry.State = EntityState.Modified;
+        }
+        else if (recordEntry.State != EntityState.Added)
+        {
+            recordEntry.Property(record => record.Code).IsModified = true;
+        }
+    }
+
+    private static JoinCodeRecord CreateStub(OwnerDescriptor owner, string code) =>
+        new()
+        {
+            EntityType = owner.EntityType,
+            EntityId = owner.EntityId,
+            Code = code
+        };
 
     private static JoinCodeRecord? FindLocal(QuizDbContext db, OwnerDescriptor owner) =>
         db.JoinCodes.Local.FirstOrDefault(record =>
@@ -211,12 +242,7 @@ internal static class JoinCodeRegistrySync
             return;
         }
 
-        var codes = pendingWrites.Select(write => write.Code).Distinct(StringComparer.Ordinal).ToList();
-        var existing = db.JoinCodes
-            .AsNoTracking()
-            .Where(record => codes.Contains(record.Code))
-            .ToList();
-
+        var existing = QueryStoredByCodes(db, pendingWrites).ToList();
         ThrowIfAnyConflict(pendingWrites, existing);
     }
 
@@ -227,13 +253,18 @@ internal static class JoinCodeRegistrySync
             return;
         }
 
-        var codes = pendingWrites.Select(write => write.Code).Distinct(StringComparer.Ordinal).ToList();
-        var existing = await db.JoinCodes
-            .AsNoTracking()
-            .Where(record => codes.Contains(record.Code))
-            .ToListAsync(CancellationToken.None);
-
+        var existing = await QueryStoredByCodes(db, pendingWrites).ToListAsync(CancellationToken.None);
         ThrowIfAnyConflict(pendingWrites, existing);
+    }
+
+    private static IQueryable<JoinCodeRecord> QueryStoredByCodes(
+        QuizDbContext db,
+        List<OwnerDescriptor> pendingWrites)
+    {
+        var codes = pendingWrites.Select(write => write.Code).Distinct(StringComparer.Ordinal).ToList();
+        return db.JoinCodes
+            .AsNoTracking()
+            .Where(record => codes.Contains(record.Code));
     }
 
     private static void ThrowIfAnyConflict(

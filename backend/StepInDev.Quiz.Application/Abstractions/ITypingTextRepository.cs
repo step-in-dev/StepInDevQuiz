@@ -11,11 +11,6 @@ public interface ITypingTextRepository
 
     Task<TypingText?> GetByCode(string code, CancellationToken cancellationToken = default);
 
-    Task<bool> IsCodeTaken(
-        string code,
-        Guid? exceptTypingTextId = null,
-        CancellationToken cancellationToken = default);
-
     Task<IReadOnlyList<TypingTextLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TypingText>> ListAllCustom(CancellationToken cancellationToken = default);
@@ -37,8 +32,6 @@ public interface ITypingTextRepository
     Task<TypingCatalogConfig?> GetCatalogConfig(CancellationToken cancellationToken = default);
 
     Task AddCatalogConfig(TypingCatalogConfig config, CancellationToken cancellationToken = default);
-
-    Task<bool> IsCatalogCodeTaken(string code, CancellationToken cancellationToken = default);
 
     Task SaveChanges(CancellationToken cancellationToken = default);
 }

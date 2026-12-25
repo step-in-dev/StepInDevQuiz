@@ -39,7 +39,7 @@ public sealed class QuizService : IQuizService
 
         var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
         var markScaleId = await _markScales.GetDefaultId(cancellationToken);
-        var code = await NextUniqueCode(exceptQuizId: null, cancellationToken);
+        var code = await NextUniqueCode(cancellationToken);
         var quiz = Domain.Quizzes.Quiz.Create(
             _timeProvider,
             folderId,
@@ -150,13 +150,13 @@ public sealed class QuizService : IQuizService
         var quiz = await _repository.GetById(id, cancellationToken)
             ?? throw new QuizNotFoundException(id);
 
-        var code = await NextUniqueCode(quiz.Id, cancellationToken);
+        var code = await NextUniqueCode(cancellationToken);
         quiz.SetCode(code, _timeProvider.GetUtcNow());
         await _repository.SaveChanges(cancellationToken);
         return quiz.Code;
     }
 
-    private async Task<string> NextUniqueCode(Guid? exceptQuizId, CancellationToken cancellationToken)
+    private async Task<string> NextUniqueCode(CancellationToken cancellationToken)
     {
         if (_joinCodes is not null)
         {
@@ -166,7 +166,7 @@ public sealed class QuizService : IQuizService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptQuizId, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, cancellationToken))
             {
                 return code;
             }

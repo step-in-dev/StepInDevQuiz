@@ -23,22 +23,23 @@ internal sealed class FakeJoinCodeRepository : IJoinCodeRepository
         string code,
         CancellationToken cancellationToken = default)
     {
-        if (await _quizzes.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
+        if (await _quizzes.IsCodeTaken(code, cancellationToken))
         {
             return JoinCodeTarget.Quiz;
         }
 
-        if (await _crosswords.IsCodeTaken(code, exceptCrosswordId: null, cancellationToken))
+        if (await _crosswords.IsCodeTaken(code, cancellationToken))
         {
             return JoinCodeTarget.Crossword;
         }
 
-        if (await _typingTexts.IsCodeTaken(code, exceptTypingTextId: null, cancellationToken))
+        if (await _typingTexts.GetByCode(code, cancellationToken) is not null)
         {
             return JoinCodeTarget.TypingText;
         }
 
-        if (await _typingTexts.IsCatalogCodeTaken(code, cancellationToken))
+        var catalog = await _typingTexts.GetCatalogConfig(cancellationToken);
+        if (catalog is not null && string.Equals(catalog.Code, code, StringComparison.Ordinal))
         {
             return JoinCodeTarget.TypingCatalog;
         }

@@ -227,6 +227,119 @@ public sealed class EfJoinCodeRegistryTests
         }
     }
 
+    [Test]
+    public async Task SetCodeConflict_WhenLocallyTracked_RevertsStateAndAllowsRetry()
+    {
+        await using var connection = await OpenMigratedConnectionAsync();
+        var options = OptionsFor(connection);
+        var time = new StubTimeProvider(BaseTime);
+
+        await using var db = new SqliteQuizDbContext(options);
+        var quiz = QuizAggregate.Create(time, code: "AAAAAA");
+        await new EfQuizRepository(db).Add(quiz);
+        await new EfCrosswordRepository(db).Add(
+            Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB"));
+
+        quiz.SetCode("BBBBBB", time.UtcNow.AddMinutes(1));
+        var conflict = Assert.ThrowsAsync<InvalidQuizException>(() => db.SaveChangesAsync());
+        Assert.That(conflict!.Message, Is.EqualTo("Код «BBBBBB» уже занят."));
+
+        var localQuizCode = db.JoinCodes.Local.Single(record => record.EntityType == "Quiz");
+        Assert.That(localQuizCode.Code, Is.EqualTo("AAAAAA"));
+        Assert.That(db.Entry(localQuizCode).State, Is.EqualTo(EntityState.Unchanged));
+
+        db.ChangeTracker.AutoDetectChangesEnabled = false;
+        quiz.SetCode("CCCCCC", time.UtcNow.AddMinutes(2));
+        await db.SaveChangesAsync();
+
+        var joinCodes = new EfJoinCodeRepository(db);
+        Assert.That(await joinCodes.IsCodeTaken("AAAAAA"), Is.False);
+        Assert.That(await joinCodes.ResolveUserCode("CCCCCC"), Is.EqualTo(JoinCodeTarget.Quiz));
+    }
+
+    [Test]
+    public void SynchronousSaveChanges_TracksConflictsUpdatesAndDeletes()
+    {
+        using var connection = OpenMigratedConnection();
+        var options = OptionsFor(connection);
+        var time = new StubTimeProvider(BaseTime);
+
+        using (var db = new SqliteQuizDbContext(options))
+        {
+            var quiz = QuizAggregate.Create(time, code: "AAAAAA");
+            db.Quizzes.Add(quiz);
+            db.SaveChanges();
+
+            quiz.SetCode("BBBBBB", time.UtcNow.AddMinutes(1));
+            db.SaveChanges();
+
+            Assert.That(db.JoinCodes.AsNoTracking().Single().Code, Is.EqualTo("BBBBBB"));
+        }
+
+        using (var db = new SqliteQuizDbContext(options))
+        {
+            db.Crosswords.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB"));
+            var conflict = Assert.Throws<InvalidCrosswordException>(() => db.SaveChanges());
+            Assert.That(conflict!.Message, Is.EqualTo("Код «BBBBBB» уже занят."));
+            Assert.That(db.JoinCodes.Local, Is.Empty);
+        }
+
+        using (var db = new SqliteQuizDbContext(options))
+        {
+            var quiz = db.Quizzes.Single();
+            db.Quizzes.Remove(quiz);
+            db.SaveChanges();
+            Assert.That(db.JoinCodes.Count(), Is.EqualTo(0));
+        }
+    }
+
+    [Test]
+    public async Task CatalogSingletonPrimaryKeyConflict_FallsThroughToRepositoryConflictMapper()
+    {
+        await using var connection = await OpenMigratedConnectionAsync();
+        var options = OptionsFor(connection);
+        var time = new StubTimeProvider(BaseTime);
+
+        await using (var winnerDb = new SqliteQuizDbContext(options))
+        {
+            await new EfTypingTextRepository(winnerDb)
+                .AddCatalogConfig(TypingCatalogConfig.CreateDefault("AAAAAA", time));
+        }
+
+        await using var loserDb = new SqliteQuizDbContext(options);
+        var ex = Assert.ThrowsAsync<InvalidTypingTextException>(() =>
+            new EfTypingTextRepository(loserDb)
+                .AddCatalogConfig(TypingCatalogConfig.CreateDefault("BBBBBB", time)));
+        Assert.That(ex!.Message, Is.EqualTo("Каталог текстов уже создан."));
+        Assert.That(loserDb.JoinCodes.Local, Is.Empty);
+    }
+
+    [Test]
+    public async Task CancelledSaveChangesAsync_RevertsStagedJoinCodes()
+    {
+        await using var connection = await OpenMigratedConnectionAsync();
+        var options = OptionsFor(connection);
+        var time = new StubTimeProvider(BaseTime);
+
+        await using var db = new SqliteQuizDbContext(options);
+        db.Quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        Assert.CatchAsync<OperationCanceledException>(() => db.SaveChangesAsync(cts.Token));
+        Assert.That(db.JoinCodes.Local, Is.Empty);
+    }
+
+    private static SqliteConnection OpenMigratedConnection()
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        using var db = new SqliteQuizDbContext(OptionsFor(connection));
+        db.Database.Migrate();
+        return connection;
+    }
+
     private static async Task<SqliteConnection> OpenMigratedConnectionAsync()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
