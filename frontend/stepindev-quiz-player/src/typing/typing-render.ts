@@ -125,7 +125,7 @@ export function renderTyping(
   const sync = (): void => {
     paintChars(chars, state);
     box.classList.toggle('has-error', state.lastErrorKey !== null);
-    paintTypingHud(hud, state, documentModel.language);
+    paintTypingHud(hud, state);
     banner.hidden = !state.wrongLayout;
     const nextBannerText = state.wrongLayout ? layoutBannerText(documentModel.language) : '';
     if (banner.textContent !== nextBannerText) {
@@ -257,7 +257,7 @@ export function renderTyping(
     stopTimer();
     timer = window.setInterval(() => {
       if (state.finishedAtMs === null && state.startedAtMs !== null) {
-        paintTypingHud(hud, state, documentModel.language);
+        paintTypingHud(hud, state);
       }
     }, 500);
   };

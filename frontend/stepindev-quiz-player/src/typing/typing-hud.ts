@@ -41,16 +41,9 @@ export function setHudToggleState(button: HTMLButtonElement, on: boolean): void 
   button.setAttribute('aria-pressed', String(on));
 }
 
-export function paintTypingHud(
-  hud: TypingHudNodes,
-  state: TypingState,
-  language: StudentTypingTextDocument['language'],
-): void {
+export function paintTypingHud(hud: TypingHudNodes, state: TypingState): void {
   const metrics = computeMetrics(state, Date.now());
-  hud.speed.textContent =
-    language === 'en'
-      ? `Скорость: ${metrics.cpm} зн/мин · ${metrics.wpm} WPM`
-      : `Скорость: ${metrics.cpm} зн/мин`;
+  hud.speed.textContent = `Скорость: ${metrics.cpm} зн/мин`;
   hud.accuracy.textContent = `Точность: ${metrics.accuracy}%`;
   hud.errors.textContent = `Ошибки: ${state.errorCount}`;
   hud.progress.style.width = `${metrics.progress}%`;

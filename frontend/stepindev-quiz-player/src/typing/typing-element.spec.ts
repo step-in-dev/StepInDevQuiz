@@ -39,6 +39,35 @@ describe('stepindev-typing', () => {
     expect(hud?.querySelector('.typing-header-sep')).toBeNull();
   });
 
+  it('shows speed in зн/мин without WPM for English texts', async () => {
+    const englishSample: StudentTypingTextDocument = {
+      ...sample,
+      title: 'Cat',
+      language: 'en',
+      body: 'cat',
+    };
+    stubFetch(async () => jsonResponse(englishSample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Cat');
+
+    const hud = element.shadowRoot?.querySelector('.hud');
+    expect(hud?.textContent).toContain('зн/мин');
+    expect(hud?.textContent).not.toContain('WPM');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    typeKey(input, 'c', 'KeyC');
+    typeKey(input, 'a', 'KeyA');
+    typeKey(input, 't', 'KeyT');
+    await waitFor(
+      () => element.shadowRoot?.querySelector('.summary h2')?.textContent === 'Текст завершён',
+    );
+    expect(hud?.textContent).toContain('зн/мин');
+    expect(hud?.textContent).not.toContain('WPM');
+    expect(element.shadowRoot?.querySelector('.summary')?.textContent).not.toContain('WPM');
+  });
+
   it('mounts with keyboard enabled by default, blocks mistakes, and shows the summary', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);

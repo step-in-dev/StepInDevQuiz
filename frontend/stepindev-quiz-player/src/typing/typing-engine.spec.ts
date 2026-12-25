@@ -41,7 +41,6 @@ describe('typing-engine', () => {
     state = applyKeyInput(state, { key: 'о', code: 'KeyJ', nowMs: 700 });
     const metrics = computeMetrics(state, 700);
     expect(metrics.cpm).toBeGreaterThan(0);
-    expect(metrics.wpm).toBe(Math.round(metrics.cpm / 5));
     expect(metrics.weakChars[0]).toBe('о');
   });
 

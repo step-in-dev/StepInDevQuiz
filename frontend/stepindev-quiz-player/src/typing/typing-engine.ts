@@ -25,7 +25,6 @@ export interface TypingState {
 export interface TypingMetrics {
   elapsedMs: number;
   cpm: number;
-  wpm: number;
   accuracy: number;
   progress: number;
   weakChars: string[];
@@ -81,7 +80,6 @@ export function computeMetrics(state: TypingState, nowMs: number): TypingMetrics
   return {
     elapsedMs,
     cpm,
-    wpm: Math.round(cpm / 5),
     accuracy,
     progress: length === 0 ? 0 : Math.round((state.index / length) * 100),
     weakChars: rankWeakChars(state.errorsByChar),
