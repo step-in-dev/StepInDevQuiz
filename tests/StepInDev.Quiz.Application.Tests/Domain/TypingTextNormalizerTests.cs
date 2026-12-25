@@ -94,4 +94,18 @@ public sealed class TypingTextNormalizerTests
             Is.EqualTo(ExpectedApostropheOffRu));
         Assert.That(TypingTextNormalizer.FindOffLayoutChars("Кот' сядзіць", TypingLanguage.Be), Is.Empty);
     }
+
+    [TestCase(null, 0, 0)]
+    [TestCase(0, 0, 0)]
+    [TestCase(80, 80, 60)]
+    [TestCase(106, 106, 80)]
+    public void ComputeStats_EstimatesDurationAt80CharsPerMinute(int? length, int expectedChars, int expectedSeconds)
+    {
+        var body = length is null ? null : new string('а', length.Value);
+
+        var stats = TypingTextNormalizer.ComputeStats(body);
+
+        Assert.That(stats.CharCount, Is.EqualTo(expectedChars));
+        Assert.That(stats.EstimatedSeconds, Is.EqualTo(expectedSeconds));
+    }
 }

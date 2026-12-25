@@ -105,6 +105,8 @@ public static class TypingTextNormalizer
         return text.All(ch => IsAllowedOnLayout(ch, language));
     }
 
+    public const int EstimatedCharsPerMinute = 80;
+
     public static TypingTextStats ComputeStats(string? body)
     {
         var text = body ?? string.Empty;
@@ -112,7 +114,7 @@ public static class TypingTextNormalizer
         var wordCount = CountWords(text);
         var estimatedSeconds = charCount <= 0
             ? 0
-            : Math.Max(1, (int)Math.Ceiling(charCount / 250.0 * 60.0));
+            : Math.Max(1, (int)Math.Ceiling(charCount / (double)EstimatedCharsPerMinute * 60.0));
         return new TypingTextStats(charCount, wordCount, estimatedSeconds);
     }
 

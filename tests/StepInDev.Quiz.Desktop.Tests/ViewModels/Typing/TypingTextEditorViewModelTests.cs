@@ -172,7 +172,25 @@ public sealed class TypingTextEditorViewModelTests
             DateTimeOffset.UtcNow);
         var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
 
-        Assert.That(editor.StatsText, Does.Contain("~0 мин"));
+        Assert.That(editor.StatsText, Does.Contain("~0 мин при 80 зн/мин"));
+    }
+
+    [Test]
+    public void StatsText_EstimatesMinutesAt80CharsPerMinute()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Текст",
+            TypingLanguage.Ru,
+            new string('а', 106),
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.StatsText, Is.EqualTo("106 зн. · 1 слов · ~2 мин при 80 зн/мин"));
     }
 
     [Test]

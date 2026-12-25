@@ -321,8 +321,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         var isBodyOverLimit = (Body?.Length ?? 0) > TypingLimits.MaxBodyLength;
         IsBodyOverLimit = isBodyOverLimit;
         StatsText = isBodyOverLimit
-            ? $"{stats.CharCount} / {TypingLimits.MaxBodyLength} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин"
-            : $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
+            ? $"{stats.CharCount} / {TypingLimits.MaxBodyLength} зн. · {stats.WordCount} слов · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин"
+            : $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин";
 
         if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)
         {
