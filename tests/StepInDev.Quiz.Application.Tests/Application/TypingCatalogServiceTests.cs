@@ -14,9 +14,10 @@ public sealed class TypingCatalogServiceTests
         var repository = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
         var joinCodes = new JoinCodeService(
-            new FakeQuizRepository(),
-            new FakeCrosswordRepository(),
-            repository,
+            new FakeJoinCodeRepository(
+                new FakeQuizRepository(),
+                new FakeCrosswordRepository(),
+                repository),
             builtIn);
         var service = new TypingCatalogService(repository, joinCodes, time);
 

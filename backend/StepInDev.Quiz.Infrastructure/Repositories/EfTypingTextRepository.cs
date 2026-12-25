@@ -9,12 +9,10 @@ namespace StepInDev.Quiz.Infrastructure.Repositories;
 public sealed class EfTypingTextRepository : ITypingTextRepository
 {
     private readonly QuizDbContext _db;
-    private readonly IBuiltInTypingTexts _builtIn;
 
-    public EfTypingTextRepository(QuizDbContext db, IBuiltInTypingTexts builtIn)
+    public EfTypingTextRepository(QuizDbContext db)
     {
         _db = db;
-        _builtIn = builtIn;
     }
 
     public async Task Add(TypingText text, CancellationToken cancellationToken = default)
@@ -138,14 +136,12 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
     {
         try
         {
-            await ThrowIfJoinCodeTaken(cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
             await ThrowIfDuplicateFolderName(CancellationToken.None);
             await ThrowIfCatalogConflict(CancellationToken.None);
-            await ThrowIfJoinCodeTaken(CancellationToken.None);
             throw;
         }
     }
@@ -190,57 +186,5 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
         {
             throw new InvalidTypingTextException("Каталог текстов уже создан.");
         }
-    }
-
-    private async Task ThrowIfJoinCodeTaken(CancellationToken cancellationToken)
-    {
-        foreach (var text in PendingTexts())
-        {
-            if (await IsJoinCodeTaken(text.Code, text.Id, catalogId: null, cancellationToken))
-            {
-                throw new InvalidTypingTextException($"Код «{text.Code}» уже занят.");
-            }
-        }
-
-        foreach (var config in PendingCatalogs())
-        {
-            if (await IsJoinCodeTaken(config.Code, exceptTextId: null, config.Id, cancellationToken))
-            {
-                throw new InvalidTypingTextException($"Код «{config.Code}» уже занят.");
-            }
-        }
-    }
-
-    private List<TypingText> PendingTexts() =>
-        _db.ChangeTracker.Entries<TypingText>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
-            .Select(entry => entry.Entity)
-            .ToList();
-
-    private List<TypingCatalogConfig> PendingCatalogs() =>
-        _db.ChangeTracker.Entries<TypingCatalogConfig>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
-            .Select(entry => entry.Entity)
-            .ToList();
-
-    private async Task<bool> IsJoinCodeTaken(
-        string code,
-        Guid? exceptTextId,
-        int? catalogId,
-        CancellationToken cancellationToken)
-    {
-        if (_builtIn.IsCodeTaken(code))
-        {
-            return true;
-        }
-
-        var textTaken = await _db.TypingTexts.AsNoTracking()
-            .AnyAsync(item => item.Code == code && (exceptTextId == null || item.Id != exceptTextId), cancellationToken);
-        var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
-            .AnyAsync(item => item.Code == code && (catalogId == null || item.Id != catalogId), cancellationToken);
-        var quizTaken = await _db.Quizzes.AsNoTracking().AnyAsync(quiz => quiz.Code == code, cancellationToken);
-        var crosswordTaken = await _db.Crosswords.AsNoTracking()
-            .AnyAsync(crossword => crossword.Code == code, cancellationToken);
-        return textTaken || catalogTaken || quizTaken || crosswordTaken;
     }
 }

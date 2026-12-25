@@ -6,96 +6,46 @@ namespace StepInDev.Quiz.Application;
 
 public sealed class JoinCodeService : IJoinCodeService
 {
-    private readonly IQuizRepository _quizzes;
-    private readonly ICrosswordRepository _crosswords;
-    private readonly ITypingTextRepository _typingTexts;
+    private readonly IJoinCodeRepository _joinCodes;
     private readonly IBuiltInTypingTexts _builtInTypingTexts;
 
     public JoinCodeService(
-        IQuizRepository quizzes,
-        ICrosswordRepository crosswords,
-        ITypingTextRepository typingTexts,
+        IJoinCodeRepository joinCodes,
         IBuiltInTypingTexts builtInTypingTexts)
     {
-        _quizzes = quizzes;
-        _crosswords = crosswords;
-        _typingTexts = typingTexts;
+        _joinCodes = joinCodes;
         _builtInTypingTexts = builtInTypingTexts;
     }
 
     public async Task<JoinCodeTarget> Resolve(string code, CancellationToken cancellationToken = default)
     {
-        if (await _quizzes.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
+        var normalized = JoinCode.TryNormalize(code);
+        if (normalized is null)
         {
-            return JoinCodeTarget.Quiz;
+            return JoinCodeTarget.None;
         }
 
-        if (await _crosswords.IsCodeTaken(code, exceptCrosswordId: null, cancellationToken))
+        if (JoinCode.IsBuiltInCode(normalized))
         {
-            return JoinCodeTarget.Crossword;
+            return _builtInTypingTexts.IsCodeTaken(normalized)
+                ? JoinCodeTarget.TypingText
+                : JoinCodeTarget.None;
         }
 
-        if (await _typingTexts.IsCodeTaken(code, exceptTypingTextId: null, cancellationToken)
-            || _builtInTypingTexts.IsCodeTaken(code))
-        {
-            return JoinCodeTarget.TypingText;
-        }
-
-        if (await _typingTexts.IsCatalogCodeTaken(code, cancellationToken))
-        {
-            return JoinCodeTarget.TypingCatalog;
-        }
-
-        return JoinCodeTarget.None;
+        return await _joinCodes.ResolveUserCode(normalized, cancellationToken);
     }
 
-    public async Task<string> GenerateUnique(
-        Guid? exceptQuizId = null,
-        Guid? exceptCrosswordId = null,
-        Guid? exceptTypingTextId = null,
-        CancellationToken cancellationToken = default)
+    public async Task<string> GenerateUnique(CancellationToken cancellationToken = default)
     {
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (await IsTaken(code, exceptQuizId, exceptCrosswordId, exceptTypingTextId, cancellationToken))
+            if (!await _joinCodes.IsCodeTaken(code, cancellationToken))
             {
-                continue;
+                return code;
             }
-
-            return code;
         }
 
         throw new InvalidOperationException("Не удалось подобрать уникальный код.");
-    }
-
-    private async Task<bool> IsTaken(
-        string code,
-        Guid? exceptQuizId,
-        Guid? exceptCrosswordId,
-        Guid? exceptTypingTextId,
-        CancellationToken cancellationToken)
-    {
-        if (await _quizzes.IsCodeTaken(code, exceptQuizId, cancellationToken))
-        {
-            return true;
-        }
-
-        if (await _crosswords.IsCodeTaken(code, exceptCrosswordId, cancellationToken))
-        {
-            return true;
-        }
-
-        if (await _typingTexts.IsCodeTaken(code, exceptTypingTextId, cancellationToken))
-        {
-            return true;
-        }
-
-        if (_builtInTypingTexts.IsCodeTaken(code))
-        {
-            return true;
-        }
-
-        return await _typingTexts.IsCatalogCodeTaken(code, cancellationToken);
     }
 }

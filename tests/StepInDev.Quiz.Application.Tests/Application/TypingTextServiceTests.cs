@@ -56,9 +56,10 @@ public sealed class TypingTextServiceTests
         var repository = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
         var joinCodes = new JoinCodeService(
-            new FakeQuizRepository(),
-            new FakeCrosswordRepository(),
-            repository,
+            new FakeJoinCodeRepository(
+                new FakeQuizRepository(),
+                new FakeCrosswordRepository(),
+                repository),
             builtIn);
         return (
             new TypingTextService(repository, builtIn, time, joinCodes),

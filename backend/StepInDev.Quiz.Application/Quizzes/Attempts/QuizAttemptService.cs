@@ -473,7 +473,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
 
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
-        var normalized = JoinCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalizeUserCode(code)
             ?? throw QuizNotFoundException.ForCode(code);
 
         return await _quizzes.GetByCode(normalized, cancellationToken)

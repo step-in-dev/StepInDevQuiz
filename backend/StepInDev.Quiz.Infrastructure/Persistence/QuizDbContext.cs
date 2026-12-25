@@ -22,6 +22,7 @@ public class QuizDbContext : DbContext
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingText))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingFolder))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingCatalogConfig))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(JoinCodeRecord))]
     public QuizDbContext(DbContextOptions options)
         : base(options)
     {
@@ -53,6 +54,18 @@ public class QuizDbContext : DbContext
 
     public DbSet<TypingCatalogConfig> TypingCatalogConfigs => Set<TypingCatalogConfig>();
 
+    public DbSet<JoinCodeRecord> JoinCodes => Set<JoinCodeRecord>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        JoinCodeRegistrySync.SaveChanges(this, () => base.SaveChanges(acceptAllChangesOnSuccess));
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default) =>
+        JoinCodeRegistrySync.SaveChangesAsync(
+            this,
+            () => base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new QuizFolderConfiguration());
@@ -68,6 +81,7 @@ public class QuizDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TypingFolderConfiguration());
         modelBuilder.ApplyConfiguration(new TypingTextConfiguration());
         modelBuilder.ApplyConfiguration(new TypingCatalogConfigConfiguration());
+        modelBuilder.ApplyConfiguration(new JoinCodeConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

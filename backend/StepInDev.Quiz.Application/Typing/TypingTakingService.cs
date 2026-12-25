@@ -24,16 +24,18 @@ public sealed class TypingTakingService : ITypingTakingService
         var normalized = JoinCode.TryNormalize(code)
             ?? throw TypingTextNotFoundException.ForCode(code);
 
+        if (JoinCode.IsBuiltInCode(normalized))
+        {
+            return _builtIn.TryGetByCode(normalized, out var builtIn)
+                ? ToBuiltInDocument(builtIn)
+                : throw TypingTextNotFoundException.ForCode(normalized);
+        }
+
         var custom = await _repository.GetByCode(normalized, cancellationToken);
         if (custom is not null)
         {
             EnsureReady(custom);
             return ToCustomDocument(custom);
-        }
-
-        if (_builtIn.TryGetByCode(normalized, out var builtIn))
-        {
-            return ToBuiltInDocument(builtIn);
         }
 
         throw TypingTextNotFoundException.ForCode(normalized);
@@ -85,7 +87,7 @@ public sealed class TypingTakingService : ITypingTakingService
 
     private async Task<TypingCatalogConfig> RequireCatalog(string code, CancellationToken cancellationToken)
     {
-        var normalized = JoinCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalizeUserCode(code)
             ?? throw TypingTextNotFoundException.ForCode(code);
         var config = await _repository.GetCatalogConfig(cancellationToken);
         if (config is null || !string.Equals(config.Code, normalized, StringComparison.Ordinal))

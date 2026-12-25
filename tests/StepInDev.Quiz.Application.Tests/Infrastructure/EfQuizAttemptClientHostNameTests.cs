@@ -109,16 +109,16 @@ public sealed class EfQuizAttemptClientHostNameTests
             await db.Database.MigrateAsync(previousMigration);
         }
 
-        var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
+        var now = new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+        var quizId = Guid.NewGuid();
         var attemptId = Guid.NewGuid();
+        await InsertLegacyQuizAsync(connection, quizId, "AAAAAA", now);
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var quiz = QuizAggregate.Create(time);
-            db.Quizzes.Add(quiz);
-            var run = QuizRun.Create(quiz.Id, null, time.UtcNow);
+            var run = QuizRun.Create(quizId, null, now);
             db.QuizRuns.Add(run);
             await db.SaveChangesAsync();
-            await InsertLegacyAttemptAsync(connection, attemptId, quiz.Id, run.Id, "Ann", time.UtcNow);
+            await InsertLegacyAttemptAsync(connection, attemptId, quizId, run.Id, "Ann", now);
         }
 
         await using (var db = new SqliteQuizDbContext(options))
@@ -212,6 +212,30 @@ public sealed class EfQuizAttemptClientHostNameTests
             "$openedAt",
             openedAt.ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$ip", "192.168.1.10");
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task InsertLegacyQuizAsync(
+        SqliteConnection connection,
+        Guid quizId,
+        string code,
+        DateTimeOffset createdAt)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO "Quizzes" (
+                "Id", "Code", "Title", "FolderId", "CreatedAt", "UpdatedAt",
+                "MarkScaleId", "Mode", "QuestionShuffle", "TimeLimitMinutes")
+            VALUES (
+                $id, $code, '', NULL, $now, $now,
+                NULL, 'Control', 'All', 0);
+            """;
+        command.Parameters.AddWithValue("$id", quizId.ToString("D").ToUpperInvariant());
+        command.Parameters.AddWithValue("$code", code);
+        command.Parameters.AddWithValue(
+            "$now",
+            createdAt.ToString("yyyy-MM-dd HH:mm:ss.fffffffzzz", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync();
     }
 }

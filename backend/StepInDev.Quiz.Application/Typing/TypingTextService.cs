@@ -30,7 +30,7 @@ public sealed class TypingTextService : ITypingTextService
         CancellationToken cancellationToken = default)
     {
         await EnsureFolderExists(folderId, cancellationToken);
-        var code = await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+        var code = await _joinCodes.GenerateUnique(cancellationToken);
         var text = TypingText.Create(title, language, body, folderId, _timeProvider, code);
         await _repository.Add(text, cancellationToken);
         return text.Id;
@@ -98,9 +98,7 @@ public sealed class TypingTextService : ITypingTextService
     public async Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
     {
         var text = await RequireText(id, cancellationToken);
-        var code = await _joinCodes.GenerateUnique(
-            exceptTypingTextId: text.Id,
-            cancellationToken: cancellationToken);
+        var code = await _joinCodes.GenerateUnique(cancellationToken);
         text.SetCode(code, _timeProvider.GetUtcNow());
         await _repository.SaveChanges(cancellationToken);
         return text.Code;

@@ -44,7 +44,7 @@ public sealed class TypingCatalogService : ITypingCatalogService
     public async Task<string> RegenerateCode(CancellationToken cancellationToken = default)
     {
         var config = await EnsureConfig(cancellationToken);
-        var code = await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+        var code = await _joinCodes.GenerateUnique(cancellationToken);
         config.SetCode(code, _timeProvider.GetUtcNow());
         await _repository.SaveChanges(cancellationToken);
         return config.Code;
@@ -58,7 +58,7 @@ public sealed class TypingCatalogService : ITypingCatalogService
             return existing;
         }
 
-        var code = await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+        var code = await _joinCodes.GenerateUnique(cancellationToken);
         var created = TypingCatalogConfig.CreateDefault(code, _timeProvider);
         try
         {

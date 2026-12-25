@@ -116,7 +116,7 @@ public sealed class TypingText
             return JoinCode.Generate();
         }
 
-        return JoinCode.TryNormalize(code)
+        return JoinCode.TryNormalizeUserCode(code)
             ?? throw new InvalidTypingTextException("Некорректный код текста.");
     }
 }

@@ -1,7 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using StepInDev.Quiz.Application.Typing;
-using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
@@ -16,7 +14,7 @@ public sealed class EfTypingTextRepositoryTests
     public async Task Add_DuplicateFolderName_MapsToInvalidTypingTextException()
     {
         await using var db = await OpenMigratedAsync();
-        var repository = new EfTypingTextRepository(db, new BuiltInTypingTexts());
+        var repository = new EfTypingTextRepository(db);
         var time = TimeProvider.System;
         await repository.AddFolder(TypingFolder.Create("Школа", time));
 
@@ -29,7 +27,7 @@ public sealed class EfTypingTextRepositoryTests
     public async Task Add_DuplicateJoinCode_MapsToInvalidTypingTextException()
     {
         await using var db = await OpenMigratedAsync();
-        var repository = new EfTypingTextRepository(db, new BuiltInTypingTexts());
+        var repository = new EfTypingTextRepository(db);
         var time = TimeProvider.System;
         await repository.Add(TypingText.Create("Первый", TypingLanguage.Ru, "текст для печати", null, time, "AAAAAA"));
 
@@ -45,22 +43,11 @@ public sealed class EfTypingTextRepositoryTests
         var time = TimeProvider.System;
         db.Quizzes.Add(QuizAggregate.Create(time, code: "CCCCCC"));
         await db.SaveChangesAsync();
-        var repository = new EfTypingTextRepository(db, new BuiltInTypingTexts());
+        var repository = new EfTypingTextRepository(db);
 
         var ex = Assert.ThrowsAsync<InvalidTypingTextException>(
             () => repository.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, time, "CCCCCC")));
         Assert.That(ex!.Message, Is.EqualTo("Код «CCCCCC» уже занят."));
-    }
-
-    [Test]
-    public async Task Add_BuiltInJoinCode_MapsToInvalidTypingTextException()
-    {
-        await using var db = await OpenMigratedAsync();
-        var repository = new EfTypingTextRepository(db, new BuiltInTypingTexts());
-
-        var ex = Assert.ThrowsAsync<InvalidTypingTextException>(
-            () => repository.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, TimeProvider.System, "28TR54")));
-        Assert.That(ex!.Message, Is.EqualTo("Код «28TR54» уже занят."));
     }
 
     private static async Task<SqliteQuizDbContext> OpenMigratedAsync()

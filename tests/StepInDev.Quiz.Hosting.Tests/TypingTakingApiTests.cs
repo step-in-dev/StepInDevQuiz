@@ -43,11 +43,29 @@ public sealed class TypingTakingApiTests
         var custom = await SeedReadyText();
         var catalog = await GetCatalogSettings();
         var builtIn = GetBuiltIn("ru-warmup-01");
+        Assert.That(builtIn.Code, Has.Length.EqualTo(5));
 
         using var client = _factory.CreateClient();
         await AssertJoinRedirect(client, custom.Code);
         await AssertJoinRedirect(client, builtIn.Code);
         await AssertJoinRedirect(client, catalog.Code);
+    }
+
+    [TestCase("ABCD")]
+    [TestCase("ABCDEFG")]
+    public async Task JoinAndTake_InvalidCodeLength_ShowsFiveOrSixCharMessage(string invalidCode)
+    {
+        var joinResponse = await _client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", invalidCode)]));
+        var joinHtml = WebUtility.HtmlDecode(await joinResponse.Content.ReadAsStringAsync());
+        Assert.That(joinResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(joinHtml, Does.Contain("Введите код из 5 или 6 символов."));
+
+        var takeResponse = await _client.GetAsync($"/take/{invalidCode}");
+        var takeHtml = WebUtility.HtmlDecode(await takeResponse.Content.ReadAsStringAsync());
+        Assert.That(takeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(takeHtml, Does.Contain("Введите код из 5 или 6 символов."));
     }
 
     [Test]

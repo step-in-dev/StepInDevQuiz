@@ -1,5 +1,4 @@
 using StepInDev.Quiz.Application.Abstractions;
-using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
@@ -104,16 +103,13 @@ public sealed class CrosswordService : ICrosswordService
     {
         if (_joinCodes is not null)
         {
-            return await _joinCodes.GenerateUnique(
-                exceptCrosswordId: exceptCrosswordId,
-                cancellationToken: cancellationToken);
+            return await _joinCodes.GenerateUnique(cancellationToken);
         }
 
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken)
-                && !BuiltInTypingCodes.IsTaken(code))
+            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken))
             {
                 return code;
             }

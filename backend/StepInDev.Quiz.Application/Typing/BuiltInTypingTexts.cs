@@ -27,7 +27,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
 
     public bool TryGetByCode(string code, out BuiltInTypingText text)
     {
-        var normalized = JoinCode.TryNormalize(code);
+        var normalized = JoinCode.TryNormalizeBuiltInCode(code);
         if (normalized is not null && _catalog.Value.ByCode.TryGetValue(normalized, out var found))
         {
             text = found;
@@ -40,7 +40,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
 
     public bool IsCodeTaken(string code)
     {
-        var normalized = JoinCode.TryNormalize(code);
+        var normalized = JoinCode.TryNormalizeBuiltInCode(code);
         return normalized is not null && _catalog.Value.ByCode.ContainsKey(normalized);
     }
 
@@ -70,7 +70,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
                 throw new InvalidOperationException($"Некорректная категория у текста «{item.Id}».");
             }
 
-            var code = JoinCode.TryNormalize(item.Code)
+            var code = JoinCode.TryNormalizeBuiltInCode(item.Code)
                 ?? throw new InvalidOperationException($"Некорректный код у текста «{item.Id}».");
             result.Add(new BuiltInTypingText(item.Id, code, item.Title, language, category, item.Body));
         }

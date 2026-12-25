@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
-using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -215,14 +214,13 @@ public sealed class QuizPackageService : IQuizPackageService
     {
         if (_joinCodes is not null)
         {
-            return await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+            return await _joinCodes.GenerateUnique(cancellationToken);
         }
 
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken)
-                && !BuiltInTypingCodes.IsTaken(code))
+            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
             {
                 return code;
             }

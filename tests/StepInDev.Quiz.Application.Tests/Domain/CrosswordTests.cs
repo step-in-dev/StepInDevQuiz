@@ -29,13 +29,14 @@ public sealed class CrosswordTests
         Assert.That(crossword.Code, Is.EqualTo("ABCDEF"));
     }
 
-    [Test]
-    public void Create_WithInvalidCode_Throws()
+    [TestCase("ABC0OI")]
+    [TestCase("28TR5")]
+    public void Create_WithInvalidCode_Throws(string code)
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
 
         var ex = Assert.Throws<InvalidCrosswordException>(() =>
-            Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "ABC0OI"));
+            Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, code));
 
         Assert.That(ex!.Message, Is.EqualTo("Некорректный код кроссворда."));
     }

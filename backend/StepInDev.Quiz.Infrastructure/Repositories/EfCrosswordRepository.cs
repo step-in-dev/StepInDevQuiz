@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Crosswords;
-using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -110,7 +109,6 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     {
         try
         {
-            await ThrowIfJoinCodeTaken(cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
@@ -134,33 +132,7 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
                 }
             }
 
-            await ThrowIfJoinCodeTaken(CancellationToken.None);
             throw;
-        }
-    }
-
-    private async Task ThrowIfJoinCodeTaken(CancellationToken cancellationToken)
-    {
-        var pending = _db.ChangeTracker.Entries<Crossword>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
-            .Select(entry => entry.Entity)
-            .ToList();
-
-        foreach (var crossword in pending)
-        {
-            var crosswordTaken = await _db.Crosswords.AsNoTracking()
-                .AnyAsync(item => item.Code == crossword.Code && item.Id != crossword.Id, cancellationToken);
-            var quizTaken = await _db.Quizzes.AsNoTracking()
-                .AnyAsync(quiz => quiz.Code == crossword.Code, cancellationToken);
-            var typingTaken = await _db.TypingTexts.AsNoTracking()
-                .AnyAsync(text => text.Code == crossword.Code, cancellationToken);
-            var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
-                .AnyAsync(config => config.Code == crossword.Code, cancellationToken);
-            var taken = crosswordTaken || quizTaken || typingTaken;
-            if (taken || catalogTaken || BuiltInTypingCodes.IsTaken(crossword.Code))
-            {
-                throw new InvalidCrosswordException($"Код «{crossword.Code}» уже занят.");
-            }
         }
     }
 }

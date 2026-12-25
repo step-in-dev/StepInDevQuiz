@@ -215,9 +215,10 @@ public sealed class TypingTakingServiceTests
         var repository = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
         var joinCodes = new JoinCodeService(
-            new FakeQuizRepository(),
-            new FakeCrosswordRepository(),
-            repository,
+            new FakeJoinCodeRepository(
+                new FakeQuizRepository(),
+                new FakeCrosswordRepository(),
+                repository),
             builtIn);
         var texts = new TypingTextService(repository, builtIn, time, joinCodes);
         var catalog = new TypingCatalogService(repository, joinCodes, time);

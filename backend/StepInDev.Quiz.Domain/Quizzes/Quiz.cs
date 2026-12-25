@@ -121,7 +121,7 @@ public sealed class Quiz
             return JoinCode.Generate();
         }
 
-        return JoinCode.TryNormalize(code)
+        return JoinCode.TryNormalizeUserCode(code)
             ?? throw new InvalidQuizException("Некорректный код теста.");
     }
 

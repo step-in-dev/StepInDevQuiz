@@ -94,7 +94,7 @@ public sealed class Crossword
             return JoinCode.Generate();
         }
 
-        return JoinCode.TryNormalize(code)
+        return JoinCode.TryNormalizeUserCode(code)
             ?? throw new InvalidCrosswordException("Некорректный код кроссворда.");
     }
 }

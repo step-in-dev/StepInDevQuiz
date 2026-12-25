@@ -516,7 +516,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var missing = new TypingBuiltInItemNodeViewModel(
             new BuiltInTypingText(
                 "missing-built-in",
-                "AAAAAA",
+                "AAAAA",
                 "Нет такого",
                 TypingLanguage.Ru,
                 TypingCategory.Warmup,

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -170,13 +169,11 @@ public sealed class EfQuizRepository : IQuizRepository
     {
         try
         {
-            await ThrowIfJoinCodeTaken(cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
             await ThrowIfDuplicateFolderName(CancellationToken.None);
-            await ThrowIfJoinCodeTaken(CancellationToken.None);
             throw;
         }
     }
@@ -203,31 +200,6 @@ public sealed class EfQuizRepository : IQuizRepository
             if (conflict is not null)
             {
                 throw new InvalidQuizException($"Папка «{folder.Name}» уже существует.");
-            }
-        }
-    }
-
-    private async Task ThrowIfJoinCodeTaken(CancellationToken cancellationToken)
-    {
-        var pending = _db.ChangeTracker.Entries<QuizAggregate>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
-            .Select(entry => entry.Entity)
-            .ToList();
-
-        foreach (var quiz in pending)
-        {
-            var quizTaken = await _db.Quizzes.AsNoTracking()
-                .AnyAsync(item => item.Code == quiz.Code && item.Id != quiz.Id, cancellationToken);
-            var crosswordTaken = await _db.Crosswords.AsNoTracking()
-                .AnyAsync(crossword => crossword.Code == quiz.Code, cancellationToken);
-            var typingTaken = await _db.TypingTexts.AsNoTracking()
-                .AnyAsync(text => text.Code == quiz.Code, cancellationToken);
-            var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
-                .AnyAsync(config => config.Code == quiz.Code, cancellationToken);
-            var taken = quizTaken || crosswordTaken || typingTaken;
-            if (taken || catalogTaken || BuiltInTypingCodes.IsTaken(quiz.Code))
-            {
-                throw new InvalidQuizException($"Код «{quiz.Code}» уже занят.");
             }
         }
     }

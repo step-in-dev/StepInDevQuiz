@@ -503,6 +503,26 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("TypingTexts", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Infrastructure.Persistence.JoinCodeRecord", b =>
+                {
+                    b.Property<string>("EntityType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("EntityType", "EntityId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("JoinCodes", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizAttempt", b =>
                 {
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)

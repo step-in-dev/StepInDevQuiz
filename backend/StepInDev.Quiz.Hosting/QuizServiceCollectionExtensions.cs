@@ -36,6 +36,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IMarkScaleRepository, EfMarkScaleRepository>();
         services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
+        services.AddScoped<IJoinCodeRepository, EfJoinCodeRepository>();
         services.AddScoped<IJoinCodeService, JoinCodeService>();
         services.AddScoped<ICrosswordService, CrosswordService>();
         services.AddScoped<ICrosswordFolderService, CrosswordFolderService>();

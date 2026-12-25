@@ -63,7 +63,8 @@ public sealed class BuiltInTypingTextsTests
 
         foreach (var text in all)
         {
-            Assert.That(JoinCode.IsValid(text.Code), Is.True, text.Id);
+            Assert.That(JoinCode.IsBuiltInCode(text.Code), Is.True, text.Id);
+            Assert.That(JoinCode.IsUserCode(text.Code), Is.False, text.Id);
             Assert.That(text.Body.Length, Is.GreaterThanOrEqualTo(TypingLimits.MinBodyLength), text.Id);
             Assert.That(
                 TypingTextNormalizer.IsPureLayoutText(text.Body, text.Language),

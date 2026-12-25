@@ -5,6 +5,7 @@ namespace StepInDev.Quiz.Domain;
 public static class JoinCode
 {
     public const int Length = 6;
+    public const int BuiltInLength = 5;
 
     // No 0/O/1/I/L — easier to read from a whiteboard.
     private const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -20,7 +21,22 @@ public static class JoinCode
         return new string(chars);
     }
 
-    public static string? TryNormalize(string? value)
+    public static string? TryNormalize(string? value) =>
+        TryNormalizeUserCode(value) ?? TryNormalizeBuiltInCode(value);
+
+    public static string? TryNormalizeUserCode(string? value) =>
+        TryNormalizeWithLength(value, Length);
+
+    public static string? TryNormalizeBuiltInCode(string? value) =>
+        TryNormalizeWithLength(value, BuiltInLength);
+
+    public static bool IsValid(string? value) => TryNormalize(value) is not null;
+
+    public static bool IsUserCode(string? value) => TryNormalizeUserCode(value) is not null;
+
+    public static bool IsBuiltInCode(string? value) => TryNormalizeBuiltInCode(value) is not null;
+
+    private static string? TryNormalizeWithLength(string? value, int expectedLength)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -28,18 +44,13 @@ public static class JoinCode
         }
 
         var normalized = value.Trim().ToUpperInvariant();
-        if (normalized.Length != Length)
+        if (normalized.Length != expectedLength)
         {
             return null;
         }
 
-        if (normalized.Any(character => !Alphabet.Contains(character)))
-        {
-            return null;
-        }
-
-        return normalized;
+        return normalized.Any(character => !Alphabet.Contains(character))
+            ? null
+            : normalized;
     }
-
-    public static bool IsValid(string? value) => TryNormalize(value) is not null;
 }

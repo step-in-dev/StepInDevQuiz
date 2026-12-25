@@ -33,11 +33,12 @@ public sealed class TypingTextTests
         Assert.That(bodyEx!.Message, Is.EqualTo("Текст не должен превышать 4000 символов."));
     }
 
-    [Test]
-    public void Create_RejectsInvalidCode()
+    [TestCase("OOOOOO")]
+    [TestCase("28TR5")]
+    public void Create_RejectsInvalidCode(string code)
     {
         var ex = Assert.Throws<InvalidTypingTextException>(
-            () => TypingText.Create("Текст", TypingLanguage.Ru, "текст текст", null, Time, "OOOOOO"));
+            () => TypingText.Create("Текст", TypingLanguage.Ru, "текст текст", null, Time, code));
 
         Assert.That(ex!.Message, Is.EqualTo("Некорректный код текста."));
     }

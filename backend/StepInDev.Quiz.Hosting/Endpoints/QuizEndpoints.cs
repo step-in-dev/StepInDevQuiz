@@ -188,7 +188,7 @@ public static class QuizEndpoints
         {
             return Html(
                 request.HttpContext,
-                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 6 символов.", entered));
+                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 5 или 6 символов.", entered));
         }
 
         var target = await joinCodes.Resolve(normalized, cancellationToken);
@@ -217,7 +217,7 @@ public static class QuizEndpoints
         {
             return Html(
                 httpContext,
-                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 6 символов.", code?.Trim()));
+                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 5 или 6 символов.", code?.Trim()));
         }
 
         var target = await joinCodes.Resolve(normalized, cancellationToken);

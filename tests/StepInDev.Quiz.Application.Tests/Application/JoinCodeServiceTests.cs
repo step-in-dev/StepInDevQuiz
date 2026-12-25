@@ -20,7 +20,9 @@ public sealed class JoinCodeServiceTests
         var crosswords = new FakeCrosswordRepository();
         var typing = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
-        var joinCodes = new JoinCodeService(quizzes, crosswords, typing, builtIn);
+        var joinCodes = new JoinCodeService(
+            new FakeJoinCodeRepository(quizzes, crosswords, typing),
+            builtIn);
         var quiz = QuizAggregate.Create(time, code: "AAAAAA");
         await quizzes.Add(quiz);
         var crossword = Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB");
@@ -33,8 +35,11 @@ public sealed class JoinCodeServiceTests
         Assert.That(await joinCodes.Resolve("BBBBBB"), Is.EqualTo(JoinCodeTarget.Crossword));
         Assert.That(await joinCodes.Resolve("CCCCCC"), Is.EqualTo(JoinCodeTarget.TypingText));
         Assert.That(await joinCodes.Resolve(warmup.Code), Is.EqualTo(JoinCodeTarget.TypingText));
+        Assert.That(await joinCodes.Resolve($"  {warmup.Code.ToLowerInvariant()}  "), Is.EqualTo(JoinCodeTarget.TypingText));
+        Assert.That(await joinCodes.Resolve("ZZZZZ"), Is.EqualTo(JoinCodeTarget.None));
         Assert.That(await joinCodes.Resolve("DDDDDD"), Is.EqualTo(JoinCodeTarget.TypingCatalog));
         Assert.That(await joinCodes.Resolve("EEEEEE"), Is.EqualTo(JoinCodeTarget.None));
+        Assert.That(await joinCodes.Resolve("ABCD"), Is.EqualTo(JoinCodeTarget.None));
     }
 
     [Test]
@@ -45,7 +50,9 @@ public sealed class JoinCodeServiceTests
         var crosswords = new FakeCrosswordRepository();
         var typing = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
-        var joinCodes = new JoinCodeService(quizzes, crosswords, typing, builtIn);
+        var joinCodes = new JoinCodeService(
+            new FakeJoinCodeRepository(quizzes, crosswords, typing),
+            builtIn);
         await quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
         await crosswords.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB"));
         await typing.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, time, "CCCCCC"));
@@ -53,7 +60,8 @@ public sealed class JoinCodeServiceTests
 
         var code = await joinCodes.GenerateUnique();
 
-        Assert.That(JoinCode.IsValid(code), Is.True);
+        Assert.That(JoinCode.IsUserCode(code), Is.True);
+        Assert.That(JoinCode.IsBuiltInCode(code), Is.False);
         Assert.That(code, Is.Not.EqualTo("AAAAAA"));
         Assert.That(code, Is.Not.EqualTo("BBBBBB"));
         Assert.That(code, Is.Not.EqualTo("CCCCCC"));

@@ -31,7 +31,7 @@ public sealed class QuizTakingService : IQuizTakingService
 
     public async Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default)
     {
-        var normalized = JoinCode.TryNormalize(code);
+        var normalized = JoinCode.TryNormalizeUserCode(code);
         if (normalized is null)
         {
             return false;
@@ -195,7 +195,7 @@ public sealed class QuizTakingService : IQuizTakingService
 
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
-        var normalized = JoinCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalizeUserCode(code)
             ?? throw QuizNotFoundException.ForCode(code);
 
         return await _repository.GetByCode(normalized, cancellationToken)

@@ -17,7 +17,7 @@ public sealed class CrosswordTakingService : ICrosswordTakingService
         string code,
         CancellationToken cancellationToken = default)
     {
-        var normalized = JoinCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalizeUserCode(code)
             ?? throw CrosswordNotFoundException.ForCode(code);
 
         var crossword = await _repository.GetByCode(normalized, cancellationToken)

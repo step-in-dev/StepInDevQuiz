@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
@@ -45,10 +44,9 @@ public sealed class AddTypingTutorMigrationTests
         }
 
         var time = TimeProvider.System;
-        var builtIn = new BuiltInTypingTexts();
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var repository = new EfTypingTextRepository(db, builtIn);
+            var repository = new EfTypingTextRepository(db);
             var folder = TypingFolder.Create("Школа", time);
             await repository.AddFolder(folder);
             var text = TypingText.Create(
