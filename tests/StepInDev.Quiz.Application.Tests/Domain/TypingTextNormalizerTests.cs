@@ -233,4 +233,52 @@ public sealed class TypingTextNormalizerTests
         Assert.That(diagnosis.Summary, Does.Contain("🔥"));
         Assert.That(diagnosis.Summary, Does.Not.Contain("U+D83D"));
     }
+
+    [Test]
+    public void CanImproveByNormalize_OverLimit_RequiresShrinkingLength()
+    {
+        var sameLength = new string('а', TypingLimits.MaxBodyLength - 1) + "«»";
+        var lengthening = new string('а', TypingLimits.MaxBodyLength) + "…";
+        var shrinking = new string('а', TypingLimits.MaxBodyLength) + "   ";
+
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(sameLength, TypingLanguage.Ru), Is.False);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(lengthening, TypingLanguage.Ru), Is.False);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(shrinking, TypingLanguage.Ru), Is.True);
+    }
+
+    [Test]
+    public void NormalizeForKeyboard_StripsStressMarkBeforeFormC()
+    {
+        Assert.That(TypingTextNormalizer.NormalizeForKeyboard("cafe\u0301", TypingLanguage.En), Is.EqualTo("cafe"));
+        var diagnosis = TypingReadiness.DiagnoseLayout("cafe\u0301", TypingLanguage.En);
+        Assert.That(diagnosis.CanNormalize, Is.True);
+        Assert.That(diagnosis.HasManualOffLayoutChars, Is.False);
+    }
+
+    [Test]
+    public void UnpairedSurrogate_DoesNotThrowAndFormatsAsCodePoint()
+    {
+        var body = "Привет \uD83D мир!";
+        var diagnosis = TypingReadiness.DiagnoseLayout(body, TypingLanguage.Ru);
+        Assert.That(diagnosis.Summary, Does.Contain("U+D83D"));
+        Assert.That(TypingTextNormalizer.FindNextOffLayoutIndex(body, TypingLanguage.Ru, 0), Is.EqualTo(body.IndexOf('\uD83D')));
+        var draft = TypingText.Create("Тест", TypingLanguage.Ru, body, null, TimeProvider.System, "AAAAAA");
+        Assert.That(TypingReadiness.Check(draft).IsReady, Is.False);
+    }
+
+    [Test]
+    public void FindNextOffLayoutIndex_SkipsDecomposedRussianShortIInBelarusian()
+    {
+        var text = "и\u0306 @";
+        Assert.That(
+            TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Be, 0, preferManual: true),
+            Is.EqualTo(text.IndexOf('@')));
+    }
+
+    [Test]
+    public void DiagnoseLayout_MixedLineBreaksTabsAndOffLayout_MentionsBoth()
+    {
+        var diagnosis = TypingReadiness.DiagnoseLayout("Привет\n\t@", TypingLanguage.Ru);
+        Assert.That(diagnosis.Summary, Does.Contain("переносы строк и табуляция"));
+    }
 }

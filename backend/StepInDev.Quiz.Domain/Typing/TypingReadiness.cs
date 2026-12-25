@@ -91,18 +91,8 @@ public static class TypingReadiness
         return prefix + BuildActionSuffix(canNormalize, hasManual);
     }
 
-    private static string BuildLineBreakOnlySummary(IReadOnlyList<char> lineBreaks)
-    {
-        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
-        var hasTab = lineBreaks.Any(ch => ch == '\t');
-        var what = (hasBreak, hasTab) switch
-        {
-            (true, true) => "переносы строк и табуляцию",
-            (true, false) => "переносы строк",
-            _ => "табуляцию"
-        };
-        return $"Тренажёр печатает текст в одну строку — {what} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
-    }
+    private static string BuildLineBreakOnlySummary(IReadOnlyList<char> lineBreaks) =>
+        $"Тренажёр печатает текст в одну строку — {DescribeLineBreaks(lineBreaks, accusative: true)} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
 
     private static string BuildOffLayoutPrefix(
         IReadOnlyList<char> lineBreaks,
@@ -114,9 +104,21 @@ public static class TypingReadiness
             return $"В тексте есть символы вне раскладки {currentBadge}: {listed}.";
         }
 
-        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
-        var breakKind = hasBreak ? "переносы строк" : "табуляция";
+        var breakKind = DescribeLineBreaks(lineBreaks, accusative: false);
         return $"В тексте есть {breakKind} и символы вне раскладки {currentBadge}: {listed}.";
+    }
+
+    private static string DescribeLineBreaks(IReadOnlyList<char> lineBreaks, bool accusative)
+    {
+        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
+        var hasTab = lineBreaks.Any(ch => ch == '\t');
+        var tab = accusative ? "табуляцию" : "табуляция";
+        return (hasBreak, hasTab) switch
+        {
+            (true, true) => $"переносы строк и {tab}",
+            (true, false) => "переносы строк",
+            _ => tab
+        };
     }
 
     private static string BuildActionSuffix(bool canNormalize, bool hasManual)

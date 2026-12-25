@@ -347,6 +347,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 }
 
                 OnItemsDeleted(historyItemIds, folderIds);
+                await AfterDeleteAsync();
 
                 if (deletingOpenItem)
                 {
@@ -371,6 +372,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             NotifyCaughtError(ex);
         }
     }
+
+    protected virtual Task AfterDeleteAsync() => Task.CompletedTask;
 
     private bool CanRenameFolder() => IsSingleFolderSelected;
 

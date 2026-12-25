@@ -170,6 +170,27 @@ public sealed class TypingTextEditorDiagnosticsTests
         Assert.That(editor.IsReady, Is.True);
     }
 
+    [Test]
+    public async Task SyncEditorRow_UpdatesTreeNodeIsNotReadyAndToolTip()
+    {
+        using var host = new EditorTestHost();
+        var details = Details("Черновик", TypingLanguage.Ru, "Коротко");
+        host.TypingTexts.Seed(details);
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(details.Id);
+        var node = workspace.FindCustomNode(details.Id)!;
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+
+        Assert.That(node.IsNotReady, Is.True);
+        Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
+
+        editor.Body = "Кот сидит на тёплом окне.";
+
+        Assert.That(node.IsNotReady, Is.False);
+        Assert.That(node.ToolTipText, Does.Not.Contain("Не готов к прохождению"));
+    }
+
     private static TypingTextDetails Details(string title, TypingLanguage language, string body) =>
         new(Guid.NewGuid(), title, language, body, "AAAAAA", null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 }

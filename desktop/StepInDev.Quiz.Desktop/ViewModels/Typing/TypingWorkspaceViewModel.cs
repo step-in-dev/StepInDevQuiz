@@ -98,19 +98,13 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task RenameFolderCoreAsync(Guid folderId, string name) =>
         Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Rename(folderId, name));
 
-    protected override async Task DeleteFolderCoreAsync(Guid folderId)
-    {
-        await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Delete(folderId));
-        await RefreshCatalogCountsIfOpenAsync();
-    }
+    protected override Task DeleteFolderCoreAsync(Guid folderId) =>
+        Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Delete(folderId));
 
-    protected override async Task DeleteItemCoreAsync(Guid itemId)
-    {
-        await Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
-        await RefreshCatalogCountsIfOpenAsync();
-    }
+    protected override Task DeleteItemCoreAsync(Guid itemId) =>
+        Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
 
-    private async Task RefreshCatalogCountsIfOpenAsync()
+    protected override async Task AfterDeleteAsync()
     {
         if (_catalog is not null && ReferenceEquals(SelectedRightPane, _catalog))
         {

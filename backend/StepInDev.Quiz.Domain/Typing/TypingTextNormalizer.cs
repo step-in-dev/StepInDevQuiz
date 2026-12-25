@@ -34,16 +34,11 @@ public static class TypingTextNormalizer
             return string.Empty;
         }
 
-        var composed = text.Normalize(NormalizationForm.FormC);
+        var composed = StripArtifactsAndCompose(text);
         var builder = new StringBuilder(composed.Length);
         var pendingSpace = false;
         foreach (var ch in composed)
         {
-            if (IsStrippedArtifact(ch))
-            {
-                continue;
-            }
-
             if (ch == '…')
             {
                 AppendEllipsis(builder, ref pendingSpace);
@@ -59,6 +54,81 @@ public static class TypingTextNormalizer
         }
 
         return builder.ToString();
+    }
+
+    internal static string StripArtifactsAndCompose(string text)
+    {
+        var stripped = new StringBuilder(text.Length);
+        foreach (var ch in text.Where(ch => !IsStrippedArtifact(ch)))
+        {
+            stripped.Append(ch);
+        }
+
+        return NormalizeFormCSafe(stripped.ToString());
+    }
+
+    private static string NormalizeFormCSafe(string text)
+    {
+        if (!HasUnpairedSurrogate(text))
+        {
+            return text.Normalize(NormalizationForm.FormC);
+        }
+
+        var result = new StringBuilder(text.Length);
+        var chunkStart = 0;
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (char.IsSurrogatePair(text, i))
+            {
+                i += 2;
+                continue;
+            }
+
+            if (!char.IsSurrogate(text[i]))
+            {
+                i++;
+                continue;
+            }
+
+            AppendNormalizedChunk(result, text, chunkStart, i);
+            result.Append(text[i]);
+            i++;
+            chunkStart = i;
+        }
+
+        AppendNormalizedChunk(result, text, chunkStart, text.Length);
+        return result.ToString();
+    }
+
+    private static void AppendNormalizedChunk(StringBuilder target, string source, int start, int end)
+    {
+        if (end > start)
+        {
+            target.Append(source.Substring(start, end - start).Normalize(NormalizationForm.FormC));
+        }
+    }
+
+    private static bool HasUnpairedSurrogate(string text)
+    {
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (char.IsSurrogatePair(text, i))
+            {
+                i += 2;
+                continue;
+            }
+
+            if (char.IsSurrogate(text[i]))
+            {
+                return true;
+            }
+
+            i++;
+        }
+
+        return false;
     }
 
     private static void AppendEllipsis(StringBuilder builder, ref bool pendingSpace)
@@ -100,9 +170,9 @@ public static class TypingTextNormalizer
             return false;
         }
 
-        if (body.Length > TypingLimits.MaxBodyLength && normalized.Length < body.Length)
+        if (body.Length > TypingLimits.MaxBodyLength)
         {
-            return true;
+            return normalized.Length < body.Length;
         }
 
         var before = FindOffLayoutChars(body, language);
@@ -165,6 +235,11 @@ public static class TypingTextNormalizer
             return false;
         }
 
+        if (IsComposedWithNextAllowed(text, index, language))
+        {
+            return false;
+        }
+
         var mapped = NormalizeForKeyboard(ch.ToString(), language);
         return mapped.Length > 0 && FindOffLayoutChars(mapped, language).Count > 0;
     }
@@ -176,7 +251,18 @@ public static class TypingTextNormalizer
             return false;
         }
 
-        var composed = text.Substring(index - 1, 2).Normalize(NormalizationForm.FormC);
+        var composed = StripArtifactsAndCompose(text.Substring(index - 1, 2));
+        return composed.All(ch => IsAllowedOnLayout(ch, language));
+    }
+
+    private static bool IsComposedWithNextAllowed(string text, int index, TypingLanguage language)
+    {
+        if (index + 1 >= text.Length || !IsCombiningMark(text[index + 1]))
+        {
+            return false;
+        }
+
+        var composed = StripArtifactsAndCompose(text.Substring(index, 2));
         return composed.All(ch => IsAllowedOnLayout(ch, language));
     }
 

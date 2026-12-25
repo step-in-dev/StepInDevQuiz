@@ -97,7 +97,7 @@ public static class TypingLanguageDetector
             return default;
         }
 
-        var composed = text.Normalize(NormalizationForm.FormC);
+        var composed = TypingTextNormalizer.StripArtifactsAndCompose(text);
         var latin = 0;
         var cyrillic = 0;
         var beExclusive = 0;
