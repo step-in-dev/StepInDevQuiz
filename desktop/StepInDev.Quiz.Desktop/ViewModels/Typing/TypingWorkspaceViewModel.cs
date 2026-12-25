@@ -300,7 +300,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 var badge = TypingUiCopy.LanguageBadge(language);
                 var hasRemaining = TypingTextNormalizer.FindOffLayoutChars(normalized, language).Count > 0;
                 NotifySuccess(hasRemaining
-                    ? $"Текст импортирован ({badge}) — проверьте оставшиеся символы"
+                    ? $"Текст импортирован ({badge}) — в тексте есть символы вне раскладки"
                     : $"Текст импортирован и подготовлен для клавиатуры ({badge})");
             }
         }

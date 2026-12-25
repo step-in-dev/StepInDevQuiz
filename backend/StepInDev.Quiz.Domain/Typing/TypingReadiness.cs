@@ -117,15 +117,16 @@ public static class TypingReadiness
     {
         if (!flags.HasOther)
         {
-            return $"Тренажёр печатает текст в одну строку — {DescribeLineBreaks(flags, accusative: true)} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
+            return $"В тренажёре текст набирается в одну строку — {DescribeLineBreaks(flags, accusative: true)} нужно заменить пробелами. Нажмите «Подготовить для клавиатуры».";
         }
 
-        var listed = FormatOffLayoutLabels(body, language);
         var currentBadge = LanguageBadge(language);
         if (suggested is { } target)
         {
-            return $"Похоже, текст на языке {LanguageLabel(target)}, а выбрана раскладка {currentBadge}. Переключите язык текста или уберите символы вне раскладки: {listed}.";
+            return $"Похоже, текст на {LanguageInPrepositional(target)}, а выбрана раскладка {currentBadge}. Переключите язык текста или уберите лишние символы.";
         }
+
+        var listed = FormatOffLayoutLabels(body, language);
 
         var prefix = flags.HasBreak || flags.HasTab
             ? $"В тексте есть {DescribeLineBreaks(flags, accusative: false)} и символы вне раскладки {currentBadge}: {listed}."
@@ -154,8 +155,8 @@ public static class TypingReadiness
         }
 
         return hasManual
-            ? " Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."
-            : " Нажмите «Нормализовать для клавиатуры».";
+            ? " Нажмите «Подготовить для клавиатуры», затем уберите оставшиеся символы или смените язык текста."
+            : " Нажмите «Подготовить для клавиатуры».";
     }
 
     private static string LanguageBadge(TypingLanguage language) => language switch
@@ -165,11 +166,11 @@ public static class TypingReadiness
         _ => "RU"
     };
 
-    private static string LanguageLabel(TypingLanguage language) => language switch
+    private static string LanguageInPrepositional(TypingLanguage language) => language switch
     {
-        TypingLanguage.En => "English (EN)",
-        TypingLanguage.Be => "Беларуская (BE)",
-        _ => "Русский (RU)"
+        TypingLanguage.En => "английском (EN)",
+        TypingLanguage.Be => "белорусском (BE)",
+        _ => "русском (RU)"
     };
 
     private static string FormatOffLayoutLabels(string body, TypingLanguage language)
@@ -205,7 +206,7 @@ public static class TypingReadiness
     {
         if (char.IsSurrogate(ch))
         {
-            return $"U+{(int)ch:X4}";
+            return FormatControlChar(ch);
         }
 
         var special = FormatSpecialChar(ch);
@@ -220,8 +221,10 @@ public static class TypingReadiness
             return script;
         }
 
-        return IsControlOrFormat(ch) ? $"U+{(int)ch:X4}" : ch.ToString();
+        return IsControlOrFormat(ch) ? FormatControlChar(ch) : ch.ToString();
     }
+
+    private static string FormatControlChar(char ch) => $"служебный символ (U+{(int)ch:X4})";
 
     private static string? FormatSpecialChar(char ch)
     {
@@ -232,7 +235,7 @@ public static class TypingReadiness
 
         if (TypingTextNormalizer.IsSpecialSpace(ch))
         {
-            return "пробел (спец.)";
+            return "специальный пробел";
         }
 
         if (ch == '\u00AD')
@@ -250,7 +253,7 @@ public static class TypingReadiness
             return "знак ударения";
         }
 
-        return TypingTextNormalizer.IsCombiningMark(ch) ? "диакритика" : null;
+        return TypingTextNormalizer.IsCombiningMark(ch) ? "диакритический знак" : null;
     }
 
     private static string? FormatScriptMismatch(char ch, TypingLanguage language)

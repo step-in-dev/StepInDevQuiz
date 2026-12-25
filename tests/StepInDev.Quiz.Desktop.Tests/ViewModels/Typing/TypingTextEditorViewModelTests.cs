@@ -108,8 +108,8 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(editor.SuggestedLanguage, Is.EqualTo(TypingLanguage.En));
         Assert.That(editor.HasSuggestedLanguage, Is.True);
         Assert.That(editor.SwitchLanguageLabel, Is.EqualTo("Переключить на EN"));
-        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("H (лат.)"));
-        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("English (EN)"));
+        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("английском (EN)"));
+        Assert.That(editor.UnsupportedCharsSummary, Does.Not.Contain("H (лат.)"));
         editor.NormalizeForKeyboardCommand.Execute(null);
         Assert.That(editor.Body, Is.EqualTo("Hello, world!!!!"));
     }
@@ -133,7 +133,7 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(editor.CanNormalizeForKeyboard, Is.True);
         Assert.That(
             editor.UnsupportedCharsSummary,
-            Does.Contain("Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
+            Does.Contain("Нажмите «Подготовить для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
         editor.NormalizeForKeyboardCommand.Execute(null);
         Assert.That(editor.Body, Is.EqualTo("Кот Hello!!!!"));
         Assert.That(editor.CanNormalizeForKeyboard, Is.False);
@@ -214,7 +214,7 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(editor.IsReady, Is.False);
         Assert.That(editor.ReadinessIssues, Has.Count.EqualTo(2));
         Assert.That(editor.ReadinessIssues[0], Is.EqualTo("Текст должен содержать минимум 10 символов."));
-        Assert.That(editor.ReadinessIssues[1], Does.Contain("H (лат.)"));
+        Assert.That(editor.ReadinessIssues[1], Does.Contain("английском (EN)"));
         Assert.That(editor.OpenInBrowserCommand.CanExecute(null), Is.False);
         Assert.That(editor.CopyUrlCommand.CanExecute(null), Is.False);
 

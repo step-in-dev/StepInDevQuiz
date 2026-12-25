@@ -147,27 +147,29 @@ public sealed class TypingTextNormalizerTests
         Assert.That(crlf.HasManualOffLayoutChars, Is.False);
         Assert.That(
             crlf.Summary,
-            Is.EqualTo("Тренажёр печатает текст в одну строку — переносы строк нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+            Is.EqualTo("В тренажёре текст набирается в одну строку — переносы строк нужно заменить пробелами. Нажмите «Подготовить для клавиатуры»."));
 
         var tabOnly = TypingReadiness.DiagnoseLayout("Первая\tвторая строка.", TypingLanguage.Ru);
         Assert.That(
             tabOnly.Summary,
-            Is.EqualTo("Тренажёр печатает текст в одну строку — табуляцию нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+            Is.EqualTo("В тренажёре текст набирается в одну строку — табуляцию нужно заменить пробелами. Нажмите «Подготовить для клавиатуры»."));
 
         var both = TypingReadiness.DiagnoseLayout("Первая\r\n\tвторая строка.", TypingLanguage.Ru);
         Assert.That(
             both.Summary,
-            Is.EqualTo("Тренажёр печатает текст в одну строку — переносы строк и табуляцию нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+            Is.EqualTo("В тренажёре текст набирается в одну строку — переносы строк и табуляцию нужно заменить пробелами. Нажмите «Подготовить для клавиатуры»."));
     }
 
     [Test]
     public void DiagnoseLayout_LabelsScriptsInvisiblesAndTruncatesOverSix()
     {
-        var homoglyph = TypingReadiness.DiagnoseLayout("Привет мир e и\u00A0тест\u00ADдом\u0301", TypingLanguage.Ru);
+        var homoglyph = TypingReadiness.DiagnoseLayout("Привет мир e и\u00A0тест\u00ADдом\u0301\u2003и\u0306", TypingLanguage.Ru);
         Assert.That(homoglyph.Summary, Does.Contain("e (лат.)"));
         Assert.That(homoglyph.Summary, Does.Contain("неразрывный пробел"));
         Assert.That(homoglyph.Summary, Does.Contain("мягкий перенос"));
         Assert.That(homoglyph.Summary, Does.Contain("знак ударения"));
+        Assert.That(homoglyph.Summary, Does.Contain("специальный пробел"));
+        Assert.That(homoglyph.Summary, Does.Contain("диакритический знак"));
 
         var beInRu = TypingReadiness.DiagnoseLayout("Привет і тут.", TypingLanguage.Ru);
         Assert.That(beInRu.Summary, Does.Contain("і (бел.)"));
@@ -251,7 +253,7 @@ public sealed class TypingTextNormalizerTests
     {
         var body = "Привет \uD83D мир!";
         var diagnosis = TypingReadiness.DiagnoseLayout(body, TypingLanguage.Ru);
-        Assert.That(diagnosis.Summary, Does.Contain("U+D83D"));
+        Assert.That(diagnosis.Summary, Does.Contain("служебный символ (U+D83D)"));
         Assert.That(TypingTextNormalizer.FindNextOffLayoutIndex(body, TypingLanguage.Ru, 0), Is.EqualTo(body.IndexOf('\uD83D')));
         var draft = TypingText.Create("Тест", TypingLanguage.Ru, body, null, TimeProvider.System, "AAAAAA");
         Assert.That(TypingReadiness.Check(draft).IsReady, Is.False);

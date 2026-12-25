@@ -41,7 +41,7 @@ public sealed class TypingTakingServiceTests
         Assert.That(ex!.Message, Is.EqualTo("Текст ещё не готов к прохождению."));
         Assert.That(
             ex.Issues,
-            Does.Contain("В тексте есть символы вне раскладки RU: «, ». Нажмите «Нормализовать для клавиатуры»."));
+            Does.Contain("В тексте есть символы вне раскладки RU: «, ». Нажмите «Подготовить для клавиатуры»."));
     }
 
     [Test]

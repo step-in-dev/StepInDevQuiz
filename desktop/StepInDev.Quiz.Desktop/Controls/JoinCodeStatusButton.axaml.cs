@@ -9,6 +9,9 @@ namespace StepInDev.Quiz.Desktop.Controls;
 /// </summary>
 public partial class JoinCodeStatusButton : UserControl
 {
+    private const string DefaultReadyToolTip = "Готов к прохождению · Копировать код";
+    private const string DefaultNotReadyTitle = "Не готов к прохождению";
+
     public static readonly StyledProperty<string?> CodeProperty =
         AvaloniaProperty.Register<JoinCodeStatusButton, string?>(nameof(Code), string.Empty);
 
@@ -20,6 +23,22 @@ public partial class JoinCodeStatusButton : UserControl
 
     public static readonly StyledProperty<IReadOnlyList<string>?> IssuesProperty =
         AvaloniaProperty.Register<JoinCodeStatusButton, IReadOnlyList<string>?>(nameof(Issues));
+
+    public static readonly StyledProperty<string?> ReadyToolTipProperty =
+        AvaloniaProperty.Register<JoinCodeStatusButton, string?>(nameof(ReadyToolTip), DefaultReadyToolTip);
+
+    public static readonly StyledProperty<string?> NotReadyTitleProperty =
+        AvaloniaProperty.Register<JoinCodeStatusButton, string?>(nameof(NotReadyTitle), DefaultNotReadyTitle);
+
+    private static readonly AvaloniaProperty[] VisualProperties =
+    [
+        CodeProperty,
+        CopyCodeCommandProperty,
+        IsReadyProperty,
+        IssuesProperty,
+        ReadyToolTipProperty,
+        NotReadyTitleProperty
+    ];
 
     public JoinCodeStatusButton()
     {
@@ -51,13 +70,22 @@ public partial class JoinCodeStatusButton : UserControl
         set => SetValue(IssuesProperty, value);
     }
 
+    public string? ReadyToolTip
+    {
+        get => GetValue(ReadyToolTipProperty);
+        set => SetValue(ReadyToolTipProperty, value);
+    }
+
+    public string? NotReadyTitle
+    {
+        get => GetValue(NotReadyTitleProperty);
+        set => SetValue(NotReadyTitleProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == CodeProperty
-            || change.Property == CopyCodeCommandProperty
-            || change.Property == IsReadyProperty
-            || change.Property == IssuesProperty)
+        if (VisualProperties.Contains(change.Property))
         {
             SyncVisualState();
         }
@@ -73,16 +101,23 @@ public partial class JoinCodeStatusButton : UserControl
         CodeText.Text = Code ?? string.Empty;
         CodeButton.Command = CopyCodeCommand;
         CodeButton.IsVisible = IsReady;
+        ToolTip.SetTip(CodeButton, ReadyToolTip ?? DefaultReadyToolTip);
         NotReadyButton.IsVisible = !IsReady;
         if (IsReady)
         {
             NotReadyButton.Flyout?.Hide();
         }
 
+        var notReadyTitle = NotReadyTitle ?? DefaultNotReadyTitle;
+        if (NotReadyTitleText is not null)
+        {
+            NotReadyTitleText.Text = notReadyTitle;
+        }
+
         var issues = Issues ?? [];
         IssuesList.ItemsSource = issues;
         NotReadyLabel.Text = issues.Count > 1 ? $"Не готов · {issues.Count}" : "Не готов";
-        ToolTip.SetTip(NotReadyButton, TooltipFor(issues));
+        ToolTip.SetTip(NotReadyButton, TooltipFor(issues, notReadyTitle));
     }
 
     private bool HasNamedParts()
@@ -95,10 +130,10 @@ public partial class JoinCodeStatusButton : UserControl
         return NotReadyLabel is not null && IssuesList is not null;
     }
 
-    private static string TooltipFor(IReadOnlyList<string> issues) =>
+    private static string TooltipFor(IReadOnlyList<string> issues, string fallbackTitle) =>
         issues.Count switch
         {
-            0 => "Не готов к прохождению",
+            0 => fallbackTitle,
             1 => issues[0],
             _ => $"{issues[0]}\n…и ещё {issues.Count - 1} — нажмите для списка"
         };

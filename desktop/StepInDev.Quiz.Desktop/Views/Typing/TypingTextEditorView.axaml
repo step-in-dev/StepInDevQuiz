@@ -144,11 +144,11 @@
                             IsVisible="{Binding HasSuggestedLanguage}" />
                     <Button Classes="typing-secondary warning"
                             Classes.error="{Binding IsIntegrityError}"
-                            Content="Нормализовать для клавиатуры"
+                            Content="Подготовить для клавиатуры"
                             Command="{Binding NormalizeForKeyboardCommand}"
                             IsVisible="{Binding CanNormalizeForKeyboard}" />
                     <Button Classes="typing-secondary warning"
-                            Content="Найти следующий"
+                            Content="Найти символ"
                             Command="{Binding FindNextOffLayoutCommand}"
                             IsVisible="{Binding CanFindNextOffLayout}" />
                 </StackPanel>
@@ -160,7 +160,7 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right"
                         Classes="typing-undo-link"
-                        Content="Отменить нормализацию"
+                        Content="Отменить подготовку"
                         Command="{Binding UndoNormalizeCommand}"
                         IsVisible="{Binding CanUndoNormalize}"
                         VerticalAlignment="Center" />

@@ -65,7 +65,8 @@
                 <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel Spacing="6"
                                 MaxWidth="420">
-                        <TextBlock Text="Не готов к прохождению"
+                        <TextBlock x:Name="NotReadyTitleText"
+                                   Text="Не готов к прохождению"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource AppPrimaryBrush}" />
                         <ScrollViewer MaxHeight="240">

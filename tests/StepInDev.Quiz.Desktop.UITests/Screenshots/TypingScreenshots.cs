@@ -195,6 +195,10 @@ public sealed class TypingScreenshots
         Assert.That(
             host.Shell.TypingWorkspace.SelectedRightPane,
             Is.InstanceOf<TypingCatalogSettingsViewModel>());
+        var status = window.GetVisualDescendants().OfType<JoinCodeStatusButton>().Single();
+        var codeButton = status.FindControl<Button>("CodeButton")
+            ?? throw new AssertionException("CodeButton should be in JoinCodeStatusButton.");
+        Assert.That(ToolTip.GetTip(codeButton)?.ToString(), Is.EqualTo("Каталог готов · Копировать код"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-catalog-settings"));
     }
 
@@ -368,6 +372,9 @@ public sealed class TypingScreenshots
         var notReady = status.FindControl<Button>("NotReadyButton")
             ?? throw new AssertionException("NotReadyButton should be in JoinCodeStatusButton.");
         Assert.That(notReady.IsVisible, Is.True);
+        var notReadyTitle = status.FindControl<TextBlock>("NotReadyTitleText")
+            ?? throw new AssertionException("NotReadyTitleText should be in JoinCodeStatusButton.");
+        Assert.That(notReadyTitle.Text, Is.EqualTo("Каталог не готов"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-catalog-empty"));
     }
 

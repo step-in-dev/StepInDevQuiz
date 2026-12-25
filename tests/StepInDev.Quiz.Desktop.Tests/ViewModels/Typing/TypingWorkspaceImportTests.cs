@@ -126,7 +126,7 @@ public sealed class TypingWorkspaceImportTests
 
         Assert.That(
             host.Notifier.Successes,
-            Does.Contain("Текст импортирован (RU) — проверьте оставшиеся символы"));
+            Does.Contain("Текст импортирован (RU) — в тексте есть символы вне раскладки"));
         Assert.That(
             host.Notifier.Successes.Any(message => message.Contains("подготовлен для клавиатуры", StringComparison.Ordinal)),
             Is.False);

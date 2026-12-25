@@ -417,15 +417,19 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)
         {
-            ShowIntegrityIssue("Название текста не должно превышать 120 символов.", allowNormalize: false);
+            const string titleIssue = "Название текста не должно превышать 120 символов.";
+            ShowIntegrityIssue(titleIssue, titleIssue, allowNormalize: false);
             return;
         }
 
         if (isBodyOverLimit)
         {
-            ShowIntegrityIssue(
-                "Текст не должен превышать 4000 символов.",
-                allowNormalize: IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language));
+            const string bodyIssue = "Текст не должен превышать 4000 символов.";
+            var allowNormalize = IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language);
+            var bannerMessage = allowNormalize
+                ? $"{bodyIssue} Можно убрать лишние пробелы и переносы, нажав «Подготовить для клавиатуры»."
+                : bodyIssue;
+            ShowIntegrityIssue(bodyIssue, bannerMessage, allowNormalize);
             return;
         }
 
@@ -441,16 +445,16 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         UnsupportedCharsSummary = diagnosis.Summary ?? string.Empty;
     }
 
-    private void ShowIntegrityIssue(string message, bool allowNormalize)
+    private void ShowIntegrityIssue(string issueMessage, string bannerMessage, bool allowNormalize)
     {
-        _integrityIssue = message;
+        _integrityIssue = issueMessage;
         IsIntegrityError = true;
-        ReadinessIssues = [message];
+        ReadinessIssues = [issueMessage];
         HasUnsupportedChars = true;
         CanNormalizeForKeyboard = allowNormalize;
         CanFindNextOffLayout = false;
         SuggestedLanguage = null;
-        UnsupportedCharsSummary = message;
+        UnsupportedCharsSummary = bannerMessage;
     }
 }
 

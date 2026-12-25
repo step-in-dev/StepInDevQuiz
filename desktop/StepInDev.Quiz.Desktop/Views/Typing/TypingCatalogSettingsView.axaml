@@ -28,7 +28,9 @@
                                                    Code="{Binding Code}"
                                                    CopyCodeCommand="{Binding CopyCodeCommand}"
                                                    IsReady="{Binding IsReady}"
-                                                   Issues="{Binding ReadinessIssues}" />
+                                                   Issues="{Binding ReadinessIssues}"
+                                                   ReadyToolTip="Каталог готов · Копировать код"
+                                                   NotReadyTitle="Каталог не готов" />
                     <Button ToolTip.Tip="Открыть в браузере"
                             ToolTip.ShowOnDisabled="True"
                             Classes="icon quiet"

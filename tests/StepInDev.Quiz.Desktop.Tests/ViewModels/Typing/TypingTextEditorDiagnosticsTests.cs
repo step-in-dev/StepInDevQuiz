@@ -100,6 +100,9 @@ public sealed class TypingTextEditorDiagnosticsTests
 
         Assert.That(editor.IsIntegrityError, Is.True);
         Assert.That(editor.CanNormalizeForKeyboard, Is.True);
+        Assert.That(
+            editor.UnsupportedCharsSummary,
+            Does.Contain("Можно убрать лишние пробелы и переносы, нажав «Подготовить для клавиатуры»."));
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
 
         editor.NormalizeForKeyboardCommand.Execute(null);
