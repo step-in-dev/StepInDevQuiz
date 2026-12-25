@@ -24,7 +24,7 @@ public sealed class TypingTakingService : ITypingTakingService
         var normalized = JoinCode.TryNormalize(code)
             ?? throw TypingTextNotFoundException.ForCode(code);
 
-        if (JoinCode.IsBuiltInCode(normalized))
+        if (normalized.Length == JoinCode.BuiltInLength)
         {
             return _builtIn.TryGetByCode(normalized, out var builtIn)
                 ? ToBuiltInDocument(builtIn)

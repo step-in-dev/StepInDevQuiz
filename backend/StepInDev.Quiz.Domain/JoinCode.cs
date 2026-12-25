@@ -21,22 +21,14 @@ public static class JoinCode
         return new string(chars);
     }
 
-    public static string? TryNormalize(string? value)
-    {
-        var normalized = TrimAndUpper(value);
-        if (normalized is null || normalized.Length is not (Length or BuiltInLength))
-        {
-            return null;
-        }
-
-        return HasOnlyAlphabetChars(normalized) ? normalized : null;
-    }
+    public static string? TryNormalize(string? value) =>
+        TryNormalizeInRange(value, BuiltInLength, Length);
 
     public static string? TryNormalizeUserCode(string? value) =>
-        TryNormalizeWithLength(value, Length);
+        TryNormalizeInRange(value, Length, Length);
 
     public static string? TryNormalizeBuiltInCode(string? value) =>
-        TryNormalizeWithLength(value, BuiltInLength);
+        TryNormalizeInRange(value, BuiltInLength, BuiltInLength);
 
     public static bool IsValid(string? value) => TryNormalize(value) is not null;
 
@@ -44,20 +36,19 @@ public static class JoinCode
 
     public static bool IsBuiltInCode(string? value) => TryNormalizeBuiltInCode(value) is not null;
 
-    private static string? TryNormalizeWithLength(string? value, int expectedLength)
+    private static string? TryNormalizeInRange(string? value, int minLength, int maxLength)
     {
-        var normalized = TrimAndUpper(value);
-        if (normalized is null || normalized.Length != expectedLength)
+        if (string.IsNullOrWhiteSpace(value))
         {
             return null;
         }
 
-        return HasOnlyAlphabetChars(normalized) ? normalized : null;
+        var normalized = value.Trim().ToUpperInvariant();
+        if (normalized.Length < minLength || normalized.Length > maxLength)
+        {
+            return null;
+        }
+
+        return normalized.All(Alphabet.Contains) ? normalized : null;
     }
-
-    private static string? TrimAndUpper(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
-
-    private static bool HasOnlyAlphabetChars(string normalized) =>
-        normalized.All(Alphabet.Contains);
 }

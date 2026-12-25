@@ -307,11 +307,15 @@ public sealed class EfJoinCodeRegistryTests
         }
 
         await using var loserDb = new SqliteQuizDbContext(options);
+        var loserRepo = new EfTypingTextRepository(loserDb);
         var ex = Assert.ThrowsAsync<InvalidTypingTextException>(() =>
-            new EfTypingTextRepository(loserDb)
-                .AddCatalogConfig(TypingCatalogConfig.CreateDefault("BBBBBB", time)));
+            loserRepo.AddCatalogConfig(TypingCatalogConfig.CreateDefault("BBBBBB", time)));
         Assert.That(ex!.Message, Is.EqualTo("Каталог текстов уже создан."));
         Assert.That(loserDb.JoinCodes.Local, Is.Empty);
+
+        var loadedAfterRace = await loserRepo.GetCatalogConfig();
+        Assert.That(loadedAfterRace, Is.Not.Null);
+        Assert.That(loadedAfterRace!.Code, Is.EqualTo("AAAAAA"));
     }
 
     [Test]

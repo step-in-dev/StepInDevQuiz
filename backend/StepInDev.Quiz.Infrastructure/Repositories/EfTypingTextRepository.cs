@@ -156,7 +156,6 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
     {
         var pending = _db.ChangeTracker.Entries<TypingCatalogConfig>()
             .Where(entry => entry.State is EntityState.Added)
-            .Select(entry => entry.Entity)
             .ToList();
         if (pending.Count == 0)
         {
@@ -167,6 +166,11 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
             .AnyAsync(config => config.Id == TypingCatalogConfig.SingletonId, cancellationToken);
         if (exists)
         {
+            foreach (var entry in pending)
+            {
+                entry.State = EntityState.Detached;
+            }
+
             throw new InvalidTypingTextException("Каталог текстов уже создан.");
         }
     }

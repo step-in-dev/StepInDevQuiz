@@ -131,7 +131,7 @@ internal static class JoinCodeRegistrySync
                 recordEntry.Property(record => record.Code).IsModified = true;
             }
 
-            staged.Add(new StagedRecord(stub, WasNew: true, string.Empty, EntityState.Detached));
+            staged.Add(new StagedRecord(stub, string.Empty, EntityState.Detached));
         }
 
         pendingWrites.Add(owner);
@@ -146,14 +146,14 @@ internal static class JoinCodeRegistrySync
         if (existing is not null)
         {
             var recordEntry = db.Entry(existing);
-            staged.Add(new StagedRecord(existing, WasNew: false, existing.Code, recordEntry.State));
+            staged.Add(new StagedRecord(existing, existing.Code, recordEntry.State));
             recordEntry.State = EntityState.Deleted;
             return;
         }
 
         var stub = CreateStub(owner, string.Empty);
         db.Entry(stub).State = EntityState.Deleted;
-        staged.Add(new StagedRecord(stub, WasNew: true, string.Empty, EntityState.Detached));
+        staged.Add(new StagedRecord(stub, string.Empty, EntityState.Detached));
     }
 
     private static void StageLocalCodeUpdate(
@@ -163,7 +163,7 @@ internal static class JoinCodeRegistrySync
         List<StagedRecord> staged)
     {
         var recordEntry = db.Entry(existing);
-        staged.Add(new StagedRecord(existing, WasNew: false, existing.Code, recordEntry.State));
+        staged.Add(new StagedRecord(existing, existing.Code, recordEntry.State));
         existing.Code = code;
         if (recordEntry.State == EntityState.Deleted)
         {
@@ -193,7 +193,7 @@ internal static class JoinCodeRegistrySync
         foreach (var item in staged)
         {
             var entry = db.Entry(item.Record);
-            if (item.WasNew)
+            if (item.PreviousState == EntityState.Detached)
             {
                 entry.State = EntityState.Detached;
                 continue;
@@ -312,7 +312,6 @@ internal static class JoinCodeRegistrySync
 
     private sealed record StagedRecord(
         JoinCodeRecord Record,
-        bool WasNew,
         string PreviousCode,
         EntityState PreviousState);
 

@@ -25,7 +25,7 @@ public sealed class JoinCodeService : IJoinCodeService
             return JoinCodeTarget.None;
         }
 
-        if (JoinCode.IsBuiltInCode(normalized))
+        if (normalized.Length == JoinCode.BuiltInLength)
         {
             return _builtInTypingTexts.IsCodeTaken(normalized)
                 ? JoinCodeTarget.TypingText
