@@ -17,28 +17,42 @@ describe('layout-detect', () => {
 
   it('detects RU vs BE exclusive letters', () => {
     expect(isWrongLayout('KeyB', 'и', 'be')).toBe(true);
+    expect(isWrongLayout('KeyB', 'И', 'be')).toBe(true);
     expect(isWrongLayout('KeyO', 'щ', 'be')).toBe(true);
+    expect(isWrongLayout('KeyO', 'Щ', 'be')).toBe(true);
     expect(isWrongLayout('BracketRight', 'ъ', 'be')).toBe(true);
+    expect(isWrongLayout('BracketRight', 'Ъ', 'be')).toBe(true);
     expect(isWrongLayout('KeyB', 'і', 'ru')).toBe(true);
+    expect(isWrongLayout('KeyB', 'І', 'ru')).toBe(true);
     expect(isWrongLayout('KeyO', 'ў', 'ru')).toBe(true);
+    expect(isWrongLayout('KeyO', 'Ў', 'ru')).toBe(true);
     expect(isWrongLayout('', 'і', 'ru')).toBe(true);
     expect(isWrongLayout('', 'ў', 'ru')).toBe(true);
   });
 
   it('detects cross-script punctuation on the seven stable physical keys', () => {
     expect(isWrongLayout('Backquote', '`', 'ru')).toBe(true);
+    expect(isWrongLayout('Backquote', '~', 'ru')).toBe(true);
     expect(isWrongLayout('BracketLeft', '[', 'ru')).toBe(true);
+    expect(isWrongLayout('BracketLeft', '{', 'ru')).toBe(true);
     expect(isWrongLayout('BracketRight', ']', 'ru')).toBe(true);
+    expect(isWrongLayout('BracketRight', '}', 'ru')).toBe(true);
     expect(isWrongLayout('BracketRight', "'", 'ru')).toBe(true);
     expect(isWrongLayout('Semicolon', ';', 'ru')).toBe(true);
+    expect(isWrongLayout('Semicolon', ':', 'ru')).toBe(true);
     expect(isWrongLayout('Quote', "'", 'ru')).toBe(true);
+    expect(isWrongLayout('Quote', '"', 'ru')).toBe(true);
     expect(isWrongLayout('Comma', ',', 'ru')).toBe(true);
+    expect(isWrongLayout('Comma', '<', 'ru')).toBe(true);
     expect(isWrongLayout('Period', '.', 'ru')).toBe(true);
+    expect(isWrongLayout('Period', '>', 'ru')).toBe(true);
 
     // Belarusian apostrophe lives on BracketRight
     expect(isWrongLayout('BracketRight', "'", 'be')).toBe(false);
     expect(isWrongLayout('BracketRight', ']', 'be')).toBe(true);
     expect(isWrongLayout('BracketRight', 'ъ', 'be')).toBe(true);
+    expect(isWrongLayout('BracketRight', "'", 'en')).toBe(true);
+    expect(isWrongLayout('Quote', "'", 'be')).toBe(true);
 
     // Target EN detects Cyrillic letters on those keys
     expect(isWrongLayout('Backquote', 'ё', 'en')).toBe(true);

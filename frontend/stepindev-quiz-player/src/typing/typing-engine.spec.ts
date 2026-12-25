@@ -102,5 +102,15 @@ describe('typing-engine', () => {
     expect(state.wrongLayout).toBe(false);
     expect(state.errorCount).toBe(2);
     expect(state.totalKeystrokes).toBe(2);
+    expect(state.lastErrorKey).toBe('а');
+    expect(state.lastErrorCode).toBe('KeyF');
+
+    // Wrong-layout key immediately after a normal typo clears stale error state without new error
+    state = applyKeyInput(state, { key: 'x', code: 'KeyX', nowMs: 1300 });
+    expect(state.wrongLayout).toBe(true);
+    expect(state.lastErrorKey).toBeNull();
+    expect(state.lastErrorCode).toBeNull();
+    expect(state.errorCount).toBe(2);
+    expect(state.totalKeystrokes).toBe(2);
   });
 });

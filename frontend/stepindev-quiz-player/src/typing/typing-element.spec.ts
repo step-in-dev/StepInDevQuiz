@@ -119,6 +119,7 @@ describe('stepindev-typing', () => {
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
     const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
     const banner = element.shadowRoot?.querySelector('.layout-banner') as HTMLElement;
+    const box = element.shadowRoot?.querySelector('.typing-box') as HTMLElement;
 
     typeKey(input, 'r', 'KeyR');
     expect(banner.hidden).toBe(false);
@@ -130,6 +131,9 @@ describe('stepindev-typing', () => {
     expect(
       element.shadowRoot?.querySelector('.ch.is-current')?.classList.contains('is-wrong'),
     ).toBe(false);
+    expect(box.classList.contains('has-error')).toBe(false);
+    expect(box.classList.contains('is-shake')).toBe(false);
+    expect(element.shadowRoot?.querySelector('.key.is-wrong')).toBeNull();
 
     typeKey(input, 'x', 'KeyX');
     expect(banner.hidden).toBe(false);
@@ -137,7 +141,12 @@ describe('stepindev-typing', () => {
 
     typeKey(input, 'к', 'KeyR');
     expect(banner.hidden).toBe(true);
+    expect(banner.textContent).toBe('');
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
+
+    typeKey(input, 'j', 'KeyJ');
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toContain('переключите на RU');
   });
 
   it('ignores held-key repeats', async () => {

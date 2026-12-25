@@ -127,8 +127,9 @@ export function renderTyping(
     box.classList.toggle('has-error', state.lastErrorKey !== null);
     paintTypingHud(hud, state, documentModel.language);
     banner.hidden = !state.wrongLayout;
-    if (state.wrongLayout) {
-      banner.textContent = layoutBannerText(documentModel.language);
+    const nextBannerText = state.wrongLayout ? layoutBannerText(documentModel.language) : '';
+    if (banner.textContent !== nextBannerText) {
+      banner.textContent = nextBannerText;
     }
     const isActive = state.finishedAtMs === null;
     const showKeyboard = keyboardOn && isActive;
