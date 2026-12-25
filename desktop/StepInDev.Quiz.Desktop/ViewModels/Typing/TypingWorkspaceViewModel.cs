@@ -284,10 +284,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 ? detected
                 : TypingLanguage.Ru;
             var normalized = TypingTextNormalizer.NormalizeForKeyboard(rawBody, language);
-            if (normalized.Length > TypingLimits.MaxBodyLength)
-            {
-                throw new InvalidTypingTextException("Текст не должен превышать 4000 символов.");
-            }
 
             var title = Path.GetFileNameWithoutExtension(path).Trim();
             if (title.Length > TypingLimits.MaxTitleLength)

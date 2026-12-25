@@ -155,11 +155,27 @@ public static class TypingTextNormalizer
         builder.Append(mapped);
     }
 
-    public static IReadOnlyList<char> FindUntypableChars(string? text) =>
-        FindRejectedChars(text, IsKeyboardChar);
+    public static IReadOnlyList<char> FindOffLayoutChars(string? text, TypingLanguage language)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return [];
+        }
 
-    public static IReadOnlyList<char> FindOffLayoutChars(string? text, TypingLanguage language) =>
-        FindRejectedChars(text, ch => IsAllowedOnLayout(ch, language));
+        var seen = new HashSet<char>();
+        var result = new List<char>();
+        foreach (var ch in text)
+        {
+            if (IsAllowedOnLayout(ch, language) || !seen.Add(ch))
+            {
+                continue;
+            }
+
+            result.Add(ch);
+        }
+
+        return result;
+    }
 
     public static bool CanImproveByNormalize(string? text, TypingLanguage language)
     {
@@ -170,14 +186,33 @@ public static class TypingTextNormalizer
             return false;
         }
 
+        var before = FindOffLayoutChars(body, language);
+        var after = FindOffLayoutChars(normalized, language);
+        return CanImproveByNormalize(body, normalized, before, after);
+    }
+
+    internal static bool CanImproveByNormalize(
+        string body,
+        string normalized,
+        IReadOnlyList<char> before,
+        IReadOnlyList<char> after)
+    {
+        if (normalized == body)
+        {
+            return false;
+        }
+
         if (body.Length > TypingLimits.MaxBodyLength)
         {
             return normalized.Length < body.Length;
         }
 
-        var before = FindOffLayoutChars(body, language);
-        var after = FindOffLayoutChars(normalized, language);
-        return after.Count < before.Count || before.Any(ch => !normalized.Contains(ch));
+        if (normalized.Length > TypingLimits.MaxBodyLength)
+        {
+            return false;
+        }
+
+        return after.Count < before.Count;
     }
 
     public static int FindNextOffLayoutIndex(
@@ -192,6 +227,11 @@ public static class TypingTextNormalizer
         }
 
         var clamped = Math.Clamp(startIndex, 0, text.Length);
+        if (clamped > 0 && char.IsSurrogatePair(text, clamped - 1))
+        {
+            clamped--;
+        }
+
         var match = ScanOffLayout(text, language, clamped, text.Length, preferManual);
         return match >= 0 ? match : ScanOffLayout(text, language, 0, clamped, preferManual);
     }
@@ -240,52 +280,72 @@ public static class TypingTextNormalizer
             return false;
         }
 
-        var mapped = NormalizeForKeyboard(ch.ToString(), language);
-        return mapped.Length > 0 && FindOffLayoutChars(mapped, language).Count > 0;
+        return !IsNormalizableChar(ch, language);
     }
 
     private static bool IsComposedWithPreviousAllowed(string text, int index, TypingLanguage language)
     {
-        if (index <= 0 || char.IsSurrogate(text[index - 1]))
+        var prev = PrevNonArtifactIndex(text, index);
+        if (prev < 0 || char.IsSurrogate(text[prev]))
         {
             return false;
         }
 
-        var composed = StripArtifactsAndCompose(text.Substring(index - 1, 2));
+        var composed = StripArtifactsAndCompose(text.Substring(prev, index - prev + 1));
         return composed.All(ch => IsAllowedOnLayout(ch, language));
     }
 
     private static bool IsComposedWithNextAllowed(string text, int index, TypingLanguage language)
     {
-        if (index + 1 >= text.Length || !IsCombiningMark(text[index + 1]))
+        var next = NextNonArtifactIndex(text, index);
+        if (next < 0 || !IsCombiningMark(text[next]))
         {
             return false;
         }
 
-        var composed = StripArtifactsAndCompose(text.Substring(index, 2));
+        var composed = StripArtifactsAndCompose(text.Substring(index, next - index + 1));
         return composed.All(ch => IsAllowedOnLayout(ch, language));
     }
 
-    private static List<char> FindRejectedChars(string? text, Func<char, bool> isAllowed)
+    private static int PrevNonArtifactIndex(string text, int index)
     {
-        if (string.IsNullOrEmpty(text))
+        for (var i = index - 1; i >= 0; i--)
         {
-            return [];
-        }
-
-        var seen = new HashSet<char>();
-        var result = new List<char>();
-        foreach (var ch in text)
-        {
-            if (isAllowed(ch) || !seen.Add(ch))
+            if (!IsStrippedArtifact(text[i]))
             {
-                continue;
+                return i;
             }
-
-            result.Add(ch);
         }
 
-        return result;
+        return -1;
+    }
+
+    private static int NextNonArtifactIndex(string text, int index)
+    {
+        for (var i = index + 1; i < text.Length; i++)
+        {
+            if (!IsStrippedArtifact(text[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsNormalizableChar(char ch, TypingLanguage language)
+    {
+        if (ch == '…')
+        {
+            return true;
+        }
+
+        if (language == TypingLanguage.Ru && IsTypographicSingleQuote(ch))
+        {
+            return true;
+        }
+
+        return MapChar(ch, language) != ch;
     }
 
     public static bool IsPureLayoutText(string text, TypingLanguage language)
@@ -375,16 +435,6 @@ public static class TypingTextNormalizer
 
     private static bool IsNormalizedSpace(char ch) =>
         IsLineBreakOrTab(ch) || ch == '\u00A0' || IsSpecialSpace(ch);
-
-    private static bool IsKeyboardChar(char ch)
-    {
-        if (ch is >= ' ' and <= '~')
-        {
-            return true;
-        }
-
-        return IsCyrillicLetter(ch) || ch == '№';
-    }
 
     private static bool IsRuChar(char ch) =>
         ch is ' ' or (>= '0' and <= '9')

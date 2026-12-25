@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace StepInDev.Quiz.Domain.Typing;
 
 public static class TypingLanguageDetector
@@ -7,9 +5,53 @@ public static class TypingLanguageDetector
     private const double MinStrongScriptRatio = 0.75;
     private const int MinStrongScriptLetters = 3;
 
-    public static bool TryDetectLanguage(string? text, out TypingLanguage language)
+    public static bool TryDetectLanguage(string? text, out TypingLanguage language) =>
+        TryDetectLanguage(CountScripts(text), out language);
+
+    public static TypingLanguage? SuggestLanguageSwitch(string? text, TypingLanguage currentLanguage)
     {
+        if (string.IsNullOrWhiteSpace(text)
+            || TypingTextNormalizer.FindOffLayoutChars(text, currentLanguage).Count == 0)
+        {
+            return null;
+        }
+
+        var currentRemaining = RemainingOffLayoutCount(text, currentLanguage);
+        return SuggestLanguageSwitch(text, currentLanguage, currentRemaining);
+    }
+
+    internal static TypingLanguage? SuggestLanguageSwitch(
+        string? text,
+        TypingLanguage currentLanguage,
+        int currentRemaining)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
         var counts = CountScripts(text);
+        if (!TryDetectLanguage(counts, out var detected) || detected == currentLanguage)
+        {
+            return null;
+        }
+
+        var targetRemaining = RemainingOffLayoutCount(text, detected);
+        if (targetRemaining >= currentRemaining)
+        {
+            return null;
+        }
+
+        if (targetRemaining == 0)
+        {
+            return detected;
+        }
+
+        return HasStrongTargetScript(counts, currentLanguage, detected) ? detected : null;
+    }
+
+    private static bool TryDetectLanguage(ScriptCounts counts, out TypingLanguage language)
+    {
         var totalLetters = counts.Latin + counts.Cyrillic;
         if (totalLetters == 0)
         {
@@ -31,34 +73,6 @@ public static class TypingLanguageDetector
 
         language = TypingLanguage.Ru;
         return true;
-    }
-
-    public static TypingLanguage? SuggestLanguageSwitch(string? text, TypingLanguage currentLanguage)
-    {
-        if (string.IsNullOrWhiteSpace(text)
-            || TypingTextNormalizer.FindOffLayoutChars(text, currentLanguage).Count == 0)
-        {
-            return null;
-        }
-
-        if (!TryDetectLanguage(text, out var detected) || detected == currentLanguage)
-        {
-            return null;
-        }
-
-        var currentRemaining = RemainingOffLayoutCount(text, currentLanguage);
-        var targetRemaining = RemainingOffLayoutCount(text, detected);
-        if (targetRemaining >= currentRemaining)
-        {
-            return null;
-        }
-
-        if (targetRemaining == 0)
-        {
-            return detected;
-        }
-
-        return HasStrongTargetScript(CountScripts(text), currentLanguage, detected) ? detected : null;
     }
 
     private static int RemainingOffLayoutCount(string text, TypingLanguage language) =>

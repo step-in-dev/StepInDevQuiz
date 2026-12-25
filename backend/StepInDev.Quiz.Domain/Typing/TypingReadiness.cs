@@ -19,18 +19,29 @@ public static class TypingReadiness
     public static TypingReadinessResult Check(TypingText text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return Check(text.Body, text.Language);
+    }
 
+    public static TypingReadinessResult Check(string? body, TypingLanguage language) =>
+        Check(body, language, out _);
+
+    public static TypingReadinessResult Check(
+        string? body,
+        TypingLanguage language,
+        out TypingLayoutDiagnosis diagnosis)
+    {
+        var text = body ?? string.Empty;
+        var normalized = TypingTextNormalizer.NormalizeForKeyboard(text, language);
         var issues = new List<string>();
-        var normalized = TypingTextNormalizer.NormalizeForKeyboard(text.Body, text.Language);
         if (normalized.Length < TypingLimits.MinBodyLength)
         {
             issues.Add("Текст должен содержать минимум 10 символов.");
         }
 
-        var layoutIssue = LayoutIssue(text.Body, text.Language);
-        if (layoutIssue is not null)
+        diagnosis = DiagnoseLayout(text, language, normalized);
+        if (diagnosis.Summary is not null)
         {
-            issues.Add(layoutIssue);
+            issues.Add(diagnosis.Summary);
         }
 
         return new TypingReadinessResult(issues.Count == 0, issues);
@@ -41,85 +52,99 @@ public static class TypingReadiness
 
     public static TypingLayoutDiagnosis DiagnoseLayout(string? body, TypingLanguage language)
     {
-        var untypable = TypingTextNormalizer.FindOffLayoutChars(body, language);
-        if (untypable.Count == 0)
+        var text = body ?? string.Empty;
+        var normalized = TypingTextNormalizer.NormalizeForKeyboard(text, language);
+        return DiagnoseLayout(text, language, normalized);
+    }
+
+    private static TypingLayoutDiagnosis DiagnoseLayout(string body, TypingLanguage language, string normalized)
+    {
+        var before = TypingTextNormalizer.FindOffLayoutChars(body, language);
+        if (before.Count == 0)
         {
             return new TypingLayoutDiagnosis(null, false, false, false, false, null);
         }
 
-        var lineBreaks = untypable.Where(TypingTextNormalizer.IsLineBreakOrTab).ToList();
-        var other = untypable.Where(ch => !TypingTextNormalizer.IsLineBreakOrTab(ch)).ToList();
-        var canNormalize = TypingTextNormalizer.CanImproveByNormalize(body, language);
-        var remaining = TypingTextNormalizer.FindOffLayoutChars(
-            TypingTextNormalizer.NormalizeForKeyboard(body, language),
-            language);
+        var flags = ScanOffLayoutFlags(before);
+        var remaining = TypingTextNormalizer.FindOffLayoutChars(normalized, language);
+        var canNormalize = TypingTextNormalizer.CanImproveByNormalize(body, normalized, before, remaining);
         var hasManual = remaining.Count > 0;
-        var suggested = hasManual ? TypingLanguageDetector.SuggestLanguageSwitch(body, language) : null;
+        var suggested = hasManual
+            ? TypingLanguageDetector.SuggestLanguageSwitch(body, language, remaining.Count)
+            : null;
 
-        var summary = BuildSummary(body, language, lineBreaks, other, canNormalize, hasManual, suggested);
+        var summary = BuildSummary(body, language, flags, canNormalize, hasManual, suggested);
         return new TypingLayoutDiagnosis(
             summary,
-            HasLineBreaksOrTabs: lineBreaks.Count > 0,
-            HasOffLayoutChars: other.Count > 0,
+            HasLineBreaksOrTabs: flags.HasBreak || flags.HasTab,
+            HasOffLayoutChars: flags.HasOther,
             CanNormalize: canNormalize,
             HasManualOffLayoutChars: hasManual,
             SuggestedLanguage: suggested);
     }
 
+    private static OffLayoutFlags ScanOffLayoutFlags(IReadOnlyList<char> chars)
+    {
+        var hasBreak = false;
+        var hasTab = false;
+        var hasOther = false;
+        foreach (var ch in chars)
+        {
+            if (ch is '\r' or '\n')
+            {
+                hasBreak = true;
+            }
+            else if (ch == '\t')
+            {
+                hasTab = true;
+            }
+            else
+            {
+                hasOther = true;
+            }
+        }
+
+        return new OffLayoutFlags(hasBreak, hasTab, hasOther);
+    }
+
     private static string BuildSummary(
-        string? body,
+        string body,
         TypingLanguage language,
-        IReadOnlyList<char> lineBreaks,
-        List<char> other,
+        OffLayoutFlags flags,
         bool canNormalize,
         bool hasManual,
         TypingLanguage? suggested)
     {
-        if (other.Count == 0)
+        if (!flags.HasOther)
         {
-            return BuildLineBreakOnlySummary(lineBreaks);
+            return $"Тренажёр печатает текст в одну строку — {DescribeLineBreaks(flags, accusative: true)} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
         }
 
-        var listed = FormatOffLayoutLabels(body ?? string.Empty, language);
+        var listed = FormatOffLayoutLabels(body, language);
         var currentBadge = LanguageBadge(language);
         if (suggested is { } target)
         {
             return $"Похоже, текст на языке {LanguageLabel(target)}, а выбрана раскладка {currentBadge}. Переключите язык текста или уберите символы вне раскладки: {listed}.";
         }
 
-        var prefix = BuildOffLayoutPrefix(lineBreaks, currentBadge, listed);
+        var prefix = flags.HasBreak || flags.HasTab
+            ? $"В тексте есть {DescribeLineBreaks(flags, accusative: false)} и символы вне раскладки {currentBadge}: {listed}."
+            : $"В тексте есть символы вне раскладки {currentBadge}: {listed}.";
         return prefix + BuildActionSuffix(canNormalize, hasManual);
     }
 
-    private static string BuildLineBreakOnlySummary(IReadOnlyList<char> lineBreaks) =>
-        $"Тренажёр печатает текст в одну строку — {DescribeLineBreaks(lineBreaks, accusative: true)} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
-
-    private static string BuildOffLayoutPrefix(
-        IReadOnlyList<char> lineBreaks,
-        string currentBadge,
-        string listed)
+    private static string DescribeLineBreaks(OffLayoutFlags flags, bool accusative)
     {
-        if (lineBreaks.Count == 0)
-        {
-            return $"В тексте есть символы вне раскладки {currentBadge}: {listed}.";
-        }
-
-        var breakKind = DescribeLineBreaks(lineBreaks, accusative: false);
-        return $"В тексте есть {breakKind} и символы вне раскладки {currentBadge}: {listed}.";
-    }
-
-    private static string DescribeLineBreaks(IReadOnlyList<char> lineBreaks, bool accusative)
-    {
-        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
-        var hasTab = lineBreaks.Any(ch => ch == '\t');
         var tab = accusative ? "табуляцию" : "табуляция";
-        return (hasBreak, hasTab) switch
+        return (flags.HasBreak, flags.HasTab) switch
         {
             (true, true) => accusative ? "переносы строк и табуляцию" : "переносы строк, табуляция",
             (true, false) => "переносы строк",
             _ => tab
         };
     }
+
+    private readonly record struct OffLayoutFlags(bool HasBreak, bool HasTab, bool HasOther);
 
     private static string BuildActionSuffix(bool canNormalize, bool hasManual)
     {
@@ -200,16 +225,6 @@ public static class TypingReadiness
 
     private static string? FormatSpecialChar(char ch)
     {
-        if (ch is '\n' or '\r')
-        {
-            return "перенос строки";
-        }
-
-        if (ch == '\t')
-        {
-            return "табуляция";
-        }
-
         if (ch == '\u00A0')
         {
             return "неразрывный пробел";

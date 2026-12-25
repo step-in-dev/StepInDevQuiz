@@ -82,12 +82,8 @@
         <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="#FDECC8" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
-    </Style>
-    <Style Selector="Button.typing-secondary.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.typing-secondary.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.typing-secondary.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="#FDECC8" />
         <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
@@ -147,12 +143,8 @@
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning.error:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="#FAD7D7" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
-    </Style>
-    <Style Selector="Button.typing-secondary.warning.error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.typing-secondary.warning.error:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.typing-secondary.warning.error:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="#FAD7D7" />
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />

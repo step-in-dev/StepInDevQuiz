@@ -145,13 +145,6 @@ public sealed class FakeTypingTextService : ITypingTextService
         IReadOnlyList<TypingTextLibraryEntry> entries = _items.Values
             .Select(item =>
             {
-                var draft = TypingText.Create(
-                    item.Title,
-                    item.Language,
-                    item.Body,
-                    item.FolderId,
-                    TimeProvider.System,
-                    item.Code);
                 var stats = TypingTextNormalizer.ComputeStats(item.Body);
                 return new TypingTextLibraryEntry(
                     item.Id,
@@ -161,7 +154,7 @@ public sealed class FakeTypingTextService : ITypingTextService
                     item.FolderId,
                     stats.CharCount,
                     stats.WordCount,
-                    TypingReadiness.Check(draft).IsReady,
+                    TypingReadiness.Check(item.Body, item.Language).IsReady,
                     item.CreatedAt,
                     item.UpdatedAt);
             })

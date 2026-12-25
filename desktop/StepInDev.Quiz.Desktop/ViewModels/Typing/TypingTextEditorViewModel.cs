@@ -229,16 +229,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         }
 
         _bodyBeforeNormalize = Body;
-        _applyingNormalize = true;
-        try
-        {
-            Body = normalized;
-        }
-        finally
-        {
-            _applyingNormalize = false;
-        }
-
+        SetBodyPreservingUndo(normalized);
         CanUndoNormalize = true;
     }
 
@@ -252,10 +243,15 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _bodyBeforeNormalize = null;
         CanUndoNormalize = false;
+        SetBodyPreservingUndo(previous);
+    }
+
+    private void SetBodyPreservingUndo(string value)
+    {
         _applyingNormalize = true;
         try
         {
-            Body = previous;
+            Body = value;
         }
         finally
         {
@@ -272,14 +268,11 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         }
     }
 
-    public int FindNextOffLayoutPosition(int startIndex) =>
-        TypingTextNormalizer.FindNextOffLayoutIndex(Body, Language, startIndex, preferManual: true);
-
     [RelayCommand]
     private void FindNextOffLayout()
     {
         var start = GetBodyCaretIndex?.Invoke() ?? 0;
-        var index = FindNextOffLayoutPosition(start);
+        var index = TypingTextNormalizer.FindNextOffLayoutIndex(Body, Language, start, preferManual: true);
         if (index >= 0)
         {
             var length = Body is not null && char.IsSurrogatePair(Body, index) ? 2 : 1;
@@ -438,16 +431,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _integrityIssue = null;
         IsIntegrityError = false;
-        var draft = TypingText.Create(
-            Title ?? string.Empty,
-            Language,
-            Body ?? string.Empty,
-            folderId: null,
-            TimeProvider.System,
-            string.IsNullOrWhiteSpace(Code) ? "AAAAAA" : Code);
-        var readiness = TypingReadiness.Check(draft);
+        var readiness = TypingReadiness.Check(Body, Language, out var diagnosis);
         ReadinessIssues = readiness.Issues;
-        var diagnosis = TypingReadiness.DiagnoseLayout(Body, Language);
         HasUnsupportedChars = diagnosis.Summary is not null;
         var suggested = IsCustom ? diagnosis.SuggestedLanguage : null;
         SuggestedLanguage = suggested;

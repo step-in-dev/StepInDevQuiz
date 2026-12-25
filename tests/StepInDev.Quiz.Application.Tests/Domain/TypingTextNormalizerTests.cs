@@ -5,7 +5,6 @@ namespace StepInDev.Quiz.Application.Tests.Domain;
 [TestFixture]
 public sealed class TypingTextNormalizerTests
 {
-    private static readonly char[] ExpectedUntypable = ['\n', '★', '\t', '—'];
     private static readonly char[] ExpectedLatinOffRu = ['H', 'e', 'l', 'o'];
     private static readonly char[] ExpectedNumeroOffEn = ['№'];
     private static readonly char[] ExpectedApostropheOffRu = ['\''];
@@ -56,14 +55,6 @@ public sealed class TypingTextNormalizerTests
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Hello, world!!!!", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот' сидит на окне.", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот `сидит` на окне.", TypingLanguage.Ru), Is.False);
-    }
-
-    [Test]
-    public void FindUntypableChars_ReportsDistinctOffendersIncludingBreaks()
-    {
-        var chars = TypingTextNormalizer.FindUntypableChars("кот\n★кот\t—");
-
-        Assert.That(chars, Is.EqualTo(ExpectedUntypable));
     }
 
     [Test]
@@ -280,5 +271,32 @@ public sealed class TypingTextNormalizerTests
     {
         var diagnosis = TypingReadiness.DiagnoseLayout("Привет\n\t@", TypingLanguage.Ru);
         Assert.That(diagnosis.Summary, Does.Contain("переносы строк, табуляция и символы"));
+    }
+
+    [Test]
+    public void CanImproveByNormalize_RejectsFormCSwapAndExpansionPastLimit()
+    {
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("а\u0308", TypingLanguage.Ru), Is.False);
+
+        var expandsPastLimit = new string('а', TypingLimits.MaxBodyLength - 1) + "…";
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(expandsPastLimit, TypingLanguage.Ru), Is.False);
+    }
+
+    [Test]
+    public void FindNextOffLayoutIndex_HandlesArtifactBetweenCombiningPairAndLowSurrogateStart()
+    {
+        var decomposed = "и\u0301\u0306 @";
+        Assert.That(
+            TypingTextNormalizer.FindNextOffLayoutIndex(decomposed, TypingLanguage.Ru, 0, preferManual: true),
+            Is.EqualTo(decomposed.IndexOf('@')));
+        Assert.That(
+            TypingTextNormalizer.FindNextOffLayoutIndex(decomposed, TypingLanguage.Be, 0, preferManual: true),
+            Is.EqualTo(decomposed.IndexOf('@')));
+
+        var emoji = "Привет 😀 мир!";
+        var emojiStart = emoji.IndexOf("😀", StringComparison.Ordinal);
+        Assert.That(
+            TypingTextNormalizer.FindNextOffLayoutIndex(emoji, TypingLanguage.Ru, emojiStart + 1, preferManual: true),
+            Is.EqualTo(emojiStart));
     }
 }
