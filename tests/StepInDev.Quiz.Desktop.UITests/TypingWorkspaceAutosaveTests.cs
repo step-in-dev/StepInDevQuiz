@@ -69,7 +69,7 @@ public sealed class TypingWorkspaceAutosaveTests
         var rootId = Guid.NewGuid();
         host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
         host.TypingTexts.Seed(Details(nestedId, "Конспект", folderId));
-        host.TypingTexts.Seed(Details(rootId, "Дом", folderId: null));
+        host.TypingTexts.Seed(Details(rootId, "Ряд", folderId: null));
         await host.Shell.TypingWorkspace.LoadAsync();
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -79,7 +79,7 @@ public sealed class TypingWorkspaceAutosaveTests
         await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
         Dispatcher.UIThread.RunJobs();
 
-        workspace.SearchText = "Дом";
+        workspace.SearchText = "Ряд";
         Dispatcher.UIThread.RunJobs();
         var builtInTree = Tree(window, "BuiltInTree");
         var customTree = Tree(window, "LibraryTree");
@@ -104,7 +104,7 @@ public sealed class TypingWorkspaceAutosaveTests
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
-        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Домaaaaa"));
+        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Рядaaaaa"));
         Assert.That(builtInChanged, Is.False);
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(builtInCount));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(1));

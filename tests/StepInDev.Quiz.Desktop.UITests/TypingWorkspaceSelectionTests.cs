@@ -45,7 +45,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
         Assert.That(workspace.IsSingleItemSelected, Is.True);
 
-        ClickRow(window, "Домашний ряд: а о в л");
+        ClickRow(window, "а, о, в, л — исходная позиция");
         await WaitForEditor(workspace, builtIn: true);
         Assert.That(workspace.SelectedBuiltInNode, Is.InstanceOf<TypingBuiltInItemNodeViewModel>());
         Assert.That(workspace.IsBuiltInItemSelected, Is.True);
@@ -167,7 +167,7 @@ public sealed class TypingWorkspaceSelectionTests
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
 
-        ClickRow(window, "Домашний ряд: а о в л");
+        ClickRow(window, "а, о, в, л — исходная позиция");
         await WaitForEditor(workspace, builtIn: true);
         Assert.That(workspace.IsBuiltInItemSelected, Is.True);
 
@@ -482,7 +482,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         Assert.That(editor.IsBuiltIn, Is.True);
-        Assert.That(editor.Title, Is.EqualTo("Домашний ряд: а о в л"));
+        Assert.That(editor.Title, Is.EqualTo("а, о, в, л — исходная позиция"));
         var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
         if (!workspace.IsBuiltInSectionExpanded)
         {
@@ -493,7 +493,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(
             builtInTree.GetVisualDescendants().OfType<TreeViewItem>().Any(item =>
                 item.IsSelected
-                && item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Домашний ряд: а о в л")),
+                && item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "а, о, в, л — исходная позиция")),
             Is.True);
     }
 

@@ -85,7 +85,7 @@ describe('typing-catalog-model backend-driven sections', () => {
   it('parses typing text documents without a category field and ignores extra fields', () => {
     const doc = parseTypingTextDocument({
       id: 'ru-drill-01',
-      title: 'Домашний ряд: а о в л',
+      title: 'а, о, в, л — исходная позиция',
       language: 'ru',
       body: 'аа оо вал вол лава',
       isBuiltIn: true,
@@ -94,7 +94,7 @@ describe('typing-catalog-model backend-driven sections', () => {
 
     expect(doc).toEqual({
       id: 'ru-drill-01',
-      title: 'Домашний ряд: а о в л',
+      title: 'а, о, в, л — исходная позиция',
       language: 'ru',
       body: 'аа оо вал вол лава',
       isBuiltIn: true,
