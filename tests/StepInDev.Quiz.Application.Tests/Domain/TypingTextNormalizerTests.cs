@@ -212,4 +212,25 @@ public sealed class TypingTextNormalizerTests
             TypingTextNormalizer.FindNextOffLayoutIndex(onlyBreak, TypingLanguage.Ru, 0, preferManual: true),
             Is.EqualTo(-1));
     }
+
+    [Test]
+    public void FindNextOffLayoutIndex_AndDiagnoseLayout_HandleEmojiSurrogatesWithoutThrowing()
+    {
+        var text = "Привет 😀 и 🔥\uFE0F!";
+        var smileIndex = text.IndexOf("😀", StringComparison.Ordinal);
+        var fireIndex = text.IndexOf("🔥", StringComparison.Ordinal);
+
+        var first = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, 0, preferManual: true);
+        var second = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, first + 2, preferManual: true);
+        var variation = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, fireIndex + 2, preferManual: true);
+
+        Assert.That(first, Is.EqualTo(smileIndex));
+        Assert.That(second, Is.EqualTo(fireIndex));
+        Assert.That(variation, Is.EqualTo(fireIndex + 2));
+
+        var diagnosis = TypingReadiness.DiagnoseLayout(text, TypingLanguage.Ru);
+        Assert.That(diagnosis.Summary, Does.Contain("😀"));
+        Assert.That(diagnosis.Summary, Does.Contain("🔥"));
+        Assert.That(diagnosis.Summary, Does.Not.Contain("U+D83D"));
+    }
 }

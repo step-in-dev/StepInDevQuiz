@@ -50,5 +50,8 @@ public sealed class TypingLanguageDetectorTests
         Assert.That(
             TypingLanguageDetector.SuggestLanguageSwitch("Кот сидит на окне.", TypingLanguage.Ru),
             Is.Null);
+        Assert.That(
+            TypingLanguageDetector.SuggestLanguageSwitch("Слова і ў и @", TypingLanguage.Ru),
+            Is.Null);
     }
 }

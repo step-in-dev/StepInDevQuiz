@@ -128,6 +128,48 @@ public sealed class TypingTextEditorDiagnosticsTests
         Assert.That(editor.StatsText, Does.Contain($"· {expected} ·"));
     }
 
+    [Test]
+    public void FindNextOffLayout_SelectsFullEmojiSurrogatePair()
+    {
+        using var host = new EditorTestHost();
+        var body = "Привет 😀 мир!";
+        var editor = new TypingTextEditorViewModel(
+            host.Shell,
+            host.Shell.TypingWorkspace,
+            Details("Эмодзи", TypingLanguage.Ru, body));
+        var selections = new List<(int Start, int Length)>();
+        editor.GetBodyCaretIndex = () => 0;
+        editor.SelectBodyRange = (start, length) => selections.Add((start, length));
+
+        editor.FindNextOffLayoutCommand.Execute(null);
+
+        Assert.That(selections, Is.EqualTo([(body.IndexOf("😀", StringComparison.Ordinal), 2)]));
+    }
+
+    [Test]
+    public void SuggestedLanguage_HidesNormalizeAndFindNextUntilSwitched()
+    {
+        using var host = new EditorTestHost();
+        var body = "“Don’t worry!”\nHello, world!";
+        var editor = new TypingTextEditorViewModel(
+            host.Shell,
+            host.Shell.TypingWorkspace,
+            Details("English", TypingLanguage.Ru, body));
+
+        Assert.That(editor.HasSuggestedLanguage, Is.True);
+        Assert.That(editor.SuggestedLanguage, Is.EqualTo(TypingLanguage.En));
+        Assert.That(editor.CanNormalizeForKeyboard, Is.False);
+        Assert.That(editor.CanFindNextOffLayout, Is.False);
+
+        editor.SwitchToSuggestedLanguageCommand.Execute(null);
+
+        Assert.That(editor.HasSuggestedLanguage, Is.False);
+        Assert.That(editor.CanNormalizeForKeyboard, Is.True);
+        editor.NormalizeForKeyboardCommand.Execute(null);
+        Assert.That(editor.Body, Is.EqualTo("\"Don't worry!\" Hello, world!"));
+        Assert.That(editor.IsReady, Is.True);
+    }
+
     private static TypingTextDetails Details(string title, TypingLanguage language, string body) =>
         new(Guid.NewGuid(), title, language, body, "AAAAAA", null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 }

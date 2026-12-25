@@ -56,7 +56,7 @@ public static class TypingReadiness
         var hasManual = remaining.Count > 0;
         var suggested = hasManual ? TypingLanguageDetector.SuggestLanguageSwitch(body, language) : null;
 
-        var summary = BuildSummary(language, lineBreaks, other, canNormalize, hasManual, suggested);
+        var summary = BuildSummary(body, language, lineBreaks, other, canNormalize, hasManual, suggested);
         return new TypingLayoutDiagnosis(
             summary,
             HasLineBreaksOrTabs: lineBreaks.Count > 0,
@@ -67,6 +67,7 @@ public static class TypingReadiness
     }
 
     private static string BuildSummary(
+        string? body,
         TypingLanguage language,
         IReadOnlyList<char> lineBreaks,
         List<char> other,
@@ -79,7 +80,7 @@ public static class TypingReadiness
             return BuildLineBreakOnlySummary(lineBreaks);
         }
 
-        var listed = FormatChars(other, language);
+        var listed = FormatOffLayoutLabels(body ?? string.Empty, language);
         var currentBadge = LanguageBadge(language);
         if (suggested is { } target)
         {
@@ -144,20 +145,42 @@ public static class TypingReadiness
         _ => "Русский (RU)"
     };
 
-    private static string FormatChars(IReadOnlyList<char> chars, TypingLanguage language)
+    private static string FormatOffLayoutLabels(string body, TypingLanguage language)
     {
-        var labels = chars
-            .Select(ch => FormatChar(ch, language))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var labels = new List<string>();
+        var i = 0;
+        while (i < body.Length)
+        {
+            var isPair = char.IsSurrogatePair(body, i);
+            var step = isPair ? 2 : 1;
+            var label = isPair ? body.Substring(i, 2) : FormatSingleOffLayoutChar(body[i], language);
+            if (label is not null && seen.Add(label))
+            {
+                labels.Add(label);
+            }
+
+            i += step;
+        }
+
         var shown = string.Join(", ", labels.Take(MaxListedChars));
         return labels.Count > MaxListedChars
             ? $"{shown} и ещё {labels.Count - MaxListedChars}"
             : shown;
     }
 
+    private static string? FormatSingleOffLayoutChar(char ch, TypingLanguage language) =>
+        TypingTextNormalizer.IsLineBreakOrTab(ch) || TypingTextNormalizer.IsAllowedOnLayout(ch, language)
+            ? null
+            : FormatChar(ch, language);
+
     private static string FormatChar(char ch, TypingLanguage language)
     {
+        if (char.IsSurrogate(ch))
+        {
+            return $"U+{(int)ch:X4}";
+        }
+
         var special = FormatSpecialChar(ch);
         if (special is not null)
         {

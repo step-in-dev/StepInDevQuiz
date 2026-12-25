@@ -202,6 +202,39 @@ public sealed class TypingCatalogSettingsViewModelTests
             Is.EqualTo("Нет готовых текстов для выбранных языков и источников — ученики увидят пустой каталог."));
     }
 
+    [Test]
+    public async Task DeletingFolderWhileCatalogOpen_RefreshesCountsAndReadiness()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Класс", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Готовый",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            folderId,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
+        var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
+        catalog.ShowBuiltIn = false;
+        catalog.ShowCustom = true;
+        Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (1)"));
+        Assert.That(catalog.IsReady, Is.True);
+
+        workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+        await workspace.SelectNodeAsync(workspace.FindFolderNode(folderId));
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (пока нет)"));
+        Assert.That(catalog.IsReady, Is.False);
+        Assert.That(catalog.SummaryText, Is.EqualTo("Сейчас в каталоге нет доступных текстов."));
+    }
+
     private static TypingTextDetails Details(
         Guid id,
         string title,

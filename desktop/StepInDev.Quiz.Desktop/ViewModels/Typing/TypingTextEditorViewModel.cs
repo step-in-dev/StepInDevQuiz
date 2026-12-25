@@ -282,7 +282,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         var index = FindNextOffLayoutPosition(start);
         if (index >= 0)
         {
-            SelectBodyRange?.Invoke(index, 1);
+            var length = Body is not null && char.IsSurrogatePair(Body, index) ? 2 : 1;
+            SelectBodyRange?.Invoke(index, length);
         }
     }
 
@@ -448,9 +449,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         ReadinessIssues = readiness.Issues;
         var diagnosis = TypingReadiness.DiagnoseLayout(Body, Language);
         HasUnsupportedChars = diagnosis.Summary is not null;
-        CanNormalizeForKeyboard = IsCustom && diagnosis.CanNormalize;
-        CanFindNextOffLayout = IsCustom && diagnosis.HasManualOffLayoutChars;
-        SuggestedLanguage = IsCustom ? diagnosis.SuggestedLanguage : null;
+        var suggested = IsCustom ? diagnosis.SuggestedLanguage : null;
+        SuggestedLanguage = suggested;
+        CanNormalizeForKeyboard = IsCustom && diagnosis.CanNormalize && suggested is null;
+        CanFindNextOffLayout = IsCustom && diagnosis.HasManualOffLayoutChars && suggested is null;
         UnsupportedCharsSummary = diagnosis.Summary ?? string.Empty;
     }
 

@@ -104,4 +104,31 @@ public sealed class TypingWorkspaceImportTests
         Assert.That(host.TypingTexts.Items, Is.Empty);
         Assert.That(host.Notifier.Errors, Does.Contain("Текст не должен превышать 4000 символов."));
     }
+
+    [Test]
+    public async Task ImportTxt_WithRemainingOffLayoutChars_DoesNotClaimReadyInToast()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"typing-warn-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(path, "Первая строка\nпишите на @ почту.");
+        workspace.PickOpenTxtPathAsync = () => Task.FromResult<string?>(path);
+
+        try
+        {
+            await workspace.ImportTxtCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.That(
+            host.Notifier.Successes,
+            Does.Contain("Текст импортирован (RU) — проверьте оставшиеся символы"));
+        Assert.That(
+            host.Notifier.Successes.Any(message => message.Contains("подготовлен для клавиатуры", StringComparison.Ordinal)),
+            Is.False);
+    }
 }

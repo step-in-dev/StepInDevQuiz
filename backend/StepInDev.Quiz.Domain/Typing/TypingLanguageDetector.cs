@@ -58,7 +58,7 @@ public static class TypingLanguageDetector
             return detected;
         }
 
-        return HasStrongTargetScript(CountScripts(text), detected) ? detected : null;
+        return HasStrongTargetScript(CountScripts(text), currentLanguage, detected) ? detected : null;
     }
 
     private static int RemainingOffLayoutCount(string text, TypingLanguage language) =>
@@ -66,17 +66,28 @@ public static class TypingLanguageDetector
             TypingTextNormalizer.NormalizeForKeyboard(text, language),
             language).Count;
 
-    private static bool HasStrongTargetScript(ScriptCounts counts, TypingLanguage target)
+    private static bool HasStrongTargetScript(
+        ScriptCounts counts,
+        TypingLanguage current,
+        TypingLanguage target)
     {
-        var total = counts.Latin + counts.Cyrillic;
-        if (total < MinStrongScriptLetters)
+        if (current == TypingLanguage.En || target == TypingLanguage.En)
+        {
+            var total = counts.Latin + counts.Cyrillic;
+            var targetLetters = target == TypingLanguage.En ? counts.Latin : counts.Cyrillic;
+            return total >= MinStrongScriptLetters
+                && targetLetters >= MinStrongScriptLetters
+                && targetLetters / (double)total >= MinStrongScriptRatio;
+        }
+
+        var exclusiveTotal = counts.BeExclusive + counts.RuExclusive;
+        if (exclusiveTotal == 0)
         {
             return false;
         }
 
-        var targetLetters = target == TypingLanguage.En ? counts.Latin : counts.Cyrillic;
-        return targetLetters >= MinStrongScriptLetters
-            && targetLetters / (double)total >= MinStrongScriptRatio;
+        var targetExclusive = target == TypingLanguage.Be ? counts.BeExclusive : counts.RuExclusive;
+        return targetExclusive / (double)exclusiveTotal >= MinStrongScriptRatio;
     }
 
     private static ScriptCounts CountScripts(string? text)

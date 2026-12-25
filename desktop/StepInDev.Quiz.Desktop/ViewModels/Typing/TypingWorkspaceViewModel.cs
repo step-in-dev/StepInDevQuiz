@@ -98,11 +98,25 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task RenameFolderCoreAsync(Guid folderId, string name) =>
         Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Rename(folderId, name));
 
-    protected override Task DeleteFolderCoreAsync(Guid folderId) =>
-        Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Delete(folderId));
+    protected override async Task DeleteFolderCoreAsync(Guid folderId)
+    {
+        await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Delete(folderId));
+        await RefreshCatalogCountsIfOpenAsync();
+    }
 
-    protected override Task DeleteItemCoreAsync(Guid itemId) =>
-        Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
+    protected override async Task DeleteItemCoreAsync(Guid itemId)
+    {
+        await Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
+        await RefreshCatalogCountsIfOpenAsync();
+    }
+
+    private async Task RefreshCatalogCountsIfOpenAsync()
+    {
+        if (_catalog is not null && ReferenceEquals(SelectedRightPane, _catalog))
+        {
+            await _catalog.RefreshCountsAsync();
+        }
+    }
 
     protected override async Task OpenItemAsync(Guid itemId, int navigationVersion)
     {
@@ -293,7 +307,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             await OpenCreatedCustomAsync(id);
             if (!string.Equals(normalized, rawBody, StringComparison.Ordinal))
             {
-                NotifySuccess($"Текст импортирован и подготовлен для клавиатуры ({TypingUiCopy.LanguageBadge(language)})");
+                var badge = TypingUiCopy.LanguageBadge(language);
+                var hasRemaining = TypingTextNormalizer.FindOffLayoutChars(normalized, language).Count > 0;
+                NotifySuccess(hasRemaining
+                    ? $"Текст импортирован ({badge}) — проверьте оставшиеся символы"
+                    : $"Текст импортирован и подготовлен для клавиатуры ({badge})");
             }
         }
         catch (Exception ex)

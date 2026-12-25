@@ -75,6 +75,18 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     public async Task LoadAsync()
     {
         var settings = await _shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
+        await LoadCountsAsync();
+        Apply(settings);
+    }
+
+    public async Task RefreshCountsAsync()
+    {
+        await LoadCountsAsync();
+        RefreshSummary();
+    }
+
+    private async Task LoadCountsAsync()
+    {
         var builtIn = await _shell.Services.For<IBuiltInTypingTexts>().UseAsync(source => Task.FromResult(source.All));
         var custom = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         _builtInCounts = LanguageCounts.From(builtIn.Select(text => text.Language));
@@ -82,7 +94,6 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         var readyCustom = custom.Where(entry => entry.IsReady).ToList();
         _customReadyTotalCount = readyCustom.Count;
         _customReadyCounts = LanguageCounts.From(readyCustom.Select(entry => entry.Language));
-        Apply(settings);
     }
 
     public async Task SaveQuietAsync()

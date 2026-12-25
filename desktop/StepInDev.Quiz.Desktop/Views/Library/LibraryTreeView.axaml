@@ -263,7 +263,7 @@
                                                            VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="2"
                                                             Orientation="Horizontal"
-                                                            Spacing="4"
+                                                            Spacing="0"
                                                             VerticalAlignment="Center">
                                                     <Border x:Name="NotReadyDot"
                                                             Classes="not-ready-dot"

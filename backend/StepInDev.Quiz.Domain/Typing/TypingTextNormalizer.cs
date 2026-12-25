@@ -133,7 +133,7 @@ public static class TypingTextNormalizer
         int to,
         bool preferManual)
     {
-        for (var i = from; i < to; i++)
+        for (var i = from; i < to; i += char.IsSurrogatePair(text, i) ? 2 : 1)
         {
             var isMatch = preferManual
                 ? IsManualOffLayoutAt(text, i, language)
@@ -150,6 +150,11 @@ public static class TypingTextNormalizer
     private static bool IsManualOffLayoutAt(string text, int index, TypingLanguage language)
     {
         var ch = text[index];
+        if (char.IsSurrogate(ch))
+        {
+            return true;
+        }
+
         if (IsAllowedOnLayout(ch, language) || IsStrippedArtifact(ch))
         {
             return false;
@@ -166,7 +171,7 @@ public static class TypingTextNormalizer
 
     private static bool IsComposedWithPreviousAllowed(string text, int index, TypingLanguage language)
     {
-        if (index <= 0)
+        if (index <= 0 || char.IsSurrogate(text[index - 1]))
         {
             return false;
         }
