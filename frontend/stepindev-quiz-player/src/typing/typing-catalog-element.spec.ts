@@ -162,9 +162,9 @@ describe('stepindev-typing-catalog', () => {
     expect(sections).toEqual([
       { key: 'custom', title: 'От учителя', progress: '0 из 1', zones: ['zone-lr'] },
       { key: 'warmup', title: 'Разминка', progress: '0 из 2', zones: ['zone-lp'] },
-      { key: 'general', title: 'Тексты', progress: '0 из 1', zones: ['zone-lm'] },
-      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zones: ['zone-li'] },
-      { key: 'hard', title: 'Сложные', progress: '0 из 1', zones: ['zone-ri'] },
+      { key: 'general', title: 'Тексты', progress: '0 из 1', zones: ['zone-li'] },
+      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zones: ['zone-ri'] },
+      { key: 'hard', title: 'Сложные', progress: '0 из 1', zones: ['zone-rr'] },
     ]);
     expect(element.shadowRoot?.querySelector('.catalog-progress-track')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();

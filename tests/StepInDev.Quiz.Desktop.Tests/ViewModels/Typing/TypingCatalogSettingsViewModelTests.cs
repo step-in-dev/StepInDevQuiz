@@ -169,9 +169,9 @@ public sealed class TypingCatalogSettingsViewModelTests
         await workspace.SelectCatalogCommand.ExecuteAsync(null);
         var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
 
-        Assert.That(catalog.BuiltInOptionLabel, Is.EqualTo("Встроенные тексты (60)"));
+        Assert.That(catalog.BuiltInOptionLabel, Is.EqualTo("Встроенные тексты (95)"));
         Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (готово 1 из 2)"));
-        Assert.That(catalog.SummaryText, Is.EqualTo("Сейчас в каталоге: 60 текстов (RU: 20, EN: 20, BE: 20)"));
+        Assert.That(catalog.SummaryText, Is.EqualTo("Сейчас в каталоге: 95 текстов (RU: 32, EN: 31, BE: 32)"));
         Assert.That(catalog.IsReady, Is.True);
         Assert.That(catalog.OpenInBrowserCommand.CanExecute(null), Is.True);
         Assert.That(catalog.CopyUrlCommand.CanExecute(null), Is.True);

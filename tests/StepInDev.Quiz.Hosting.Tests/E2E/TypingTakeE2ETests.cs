@@ -181,7 +181,7 @@ public sealed class TypingTakeE2ETests
         var root = _page.Locator("stepindev-typing-catalog");
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
         await root.Locator("button[data-lang='be']").ClickAsync();
-        await root.Locator(".catalog-row", new() { HasText = "Дом і двор" }).ClickAsync();
+        await root.Locator(".catalog-row", new() { HasText = "Школьны перапынак" }).ClickAsync();
 
         var typing = root.Locator("stepindev-typing");
         await Assertions.Expect(typing.Locator("h1")).ToBeVisibleAsync();
@@ -197,7 +197,7 @@ public sealed class TypingTakeE2ETests
 
         await typing.Locator("button.typing-back").ClickAsync();
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
-        var doneRow = root.Locator(".catalog-row.is-done", new() { HasText = "Дом і двор" });
+        var doneRow = root.Locator(".catalog-row.is-done", new() { HasText = "Школьны перапынак" });
         await Assertions.Expect(doneRow).ToBeVisibleAsync();
         await Assertions.Expect(doneRow.Locator(".catalog-row-status.is-done")).ToHaveTextAsync("✓");
     }
@@ -213,9 +213,9 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Каталог текстов");
         await Assertions.Expect(root.Locator(".catalog-reset")).ToHaveCountAsync(0);
 
-        await CompleteCatalogRow(_page, root, catalog.Code, "ru-warmup-01", "Дом и двор");
+        await CompleteCatalogRow(_page, root, catalog.Code, "ru-warmup-01", "Перемена в школе");
         await HideCatalogHintsAndReturn(root);
-        await Assertions.Expect(root.Locator(".catalog-row.is-done", new() { HasText = "Дом и двор" }))
+        await Assertions.Expect(root.Locator(".catalog-row.is-done", new() { HasText = "Перемена в школе" }))
             .ToBeVisibleAsync();
         await Assertions.Expect(root.Locator(".catalog-reset")).ToBeVisibleAsync();
 
@@ -244,7 +244,7 @@ public sealed class TypingTakeE2ETests
 
         await root.Locator("button[data-lang='ru']").ClickAsync();
         await Assertions.Expect(root.Locator(".catalog-row.is-done")).ToHaveCountAsync(0);
-        await root.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+        await root.Locator(".catalog-row", new() { HasText = "Перемена в школе" }).ClickAsync();
         await AssertHintsVisible(root.Locator("stepindev-typing"));
     }
 
@@ -318,9 +318,9 @@ public sealed class TypingTakeE2ETests
 
     private static async Task HideCatalogHintsAndReturn(ILocator root)
     {
-        await root.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+        await root.Locator(".catalog-row", new() { HasText = "Перемена в школе" }).ClickAsync();
         var typing = root.Locator("stepindev-typing");
-        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync("Дом и двор");
+        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync("Перемена в школе");
         await typing.Locator(".keyboard-toggle").ClickAsync();
         await typing.Locator(".hands-toggle").ClickAsync();
         await Assertions.Expect(typing.Locator(".keyboard-wrap")).ToBeHiddenAsync();
@@ -341,7 +341,7 @@ public sealed class TypingTakeE2ETests
             await Assertions.Expect(otherRoot.Locator(".catalog-reset")).ToHaveCountAsync(0);
             await Assertions.Expect(otherRoot.Locator("button[data-lang='ru']"))
                 .ToHaveAttributeAsync("aria-selected", "true");
-            await otherRoot.Locator(".catalog-row", new() { HasText = "Дом и двор" }).ClickAsync();
+            await otherRoot.Locator(".catalog-row", new() { HasText = "Перемена в школе" }).ClickAsync();
             await AssertHintsVisible(otherRoot.Locator("stepindev-typing"));
         }
         finally

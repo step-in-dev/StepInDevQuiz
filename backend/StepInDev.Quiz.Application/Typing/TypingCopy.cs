@@ -13,6 +13,7 @@ internal static class TypingCopy
 
     public static string CategoryCode(TypingCategory category) => category switch
     {
+        TypingCategory.TouchTyping => "touch_typing",
         TypingCategory.General => "general",
         TypingCategory.Informatics => "informatics",
         TypingCategory.Hard => "hard",
@@ -42,6 +43,10 @@ internal static class TypingCopy
     {
         switch (value?.Trim().ToLowerInvariant())
         {
+            case "touch_typing":
+            case "touchtyping":
+                category = TypingCategory.TouchTyping;
+                return true;
             case "warmup":
                 category = TypingCategory.Warmup;
                 return true;

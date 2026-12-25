@@ -20,9 +20,9 @@ public sealed class TypingWorkspaceViewModelTests
 
         Assert.That(workspace.FindCustomNode(id), Is.Not.Null);
         Assert.That(CustomTexts(workspace).Count(), Is.EqualTo(1));
-        Assert.That(BuiltInTexts(workspace).Count(), Is.EqualTo(60));
+        Assert.That(BuiltInTexts(workspace).Count(), Is.EqualTo(95));
         Assert.That(workspace.CustomItemCount, Is.EqualTo(1));
-        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(60));
+        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(95));
     }
 
     [Test]
@@ -37,7 +37,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
         Assert.That(
             LanguageGroups(workspace).Select(node => (node.Title, node.LeafCount)),
-            Is.EqualTo(new[] { ("Русский", 20), ("English", 20), ("Беларуская", 20) }));
+            Is.EqualTo(new[] { ("Русский", 32), ("English", 31), ("Беларуская", 32) }));
     }
 
     [Test]
@@ -53,7 +53,8 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(russian.IsExpanded, Is.True);
         Assert.That(english.IsExpanded, Is.False);
         Assert.That(belarusian.IsExpanded, Is.False);
-        Assert.That(Category(russian, "Разминка").IsExpanded, Is.True);
+        Assert.That(Category(russian, "Десять пальцев").IsExpanded, Is.True);
+        Assert.That(Category(russian, "Разминка").IsExpanded, Is.False);
         Assert.That(Category(russian, "Тексты").IsExpanded, Is.False);
         Assert.That(Category(russian, "Информатика").IsExpanded, Is.False);
         Assert.That(Category(russian, "Сложные").IsExpanded, Is.False);
@@ -100,7 +101,7 @@ public sealed class TypingWorkspaceViewModelTests
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
 
-        workspace.SearchText = "Дом і двор";
+        workspace.SearchText = "Школьны перапынак";
         await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForBuiltInEditor(workspace, "be-warmup-01");
 
@@ -111,7 +112,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(Category(belarusian, "Разминка").IsExpanded, Is.True);
         Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(workspace.FindBuiltInNode("be-warmup-01")));
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
-        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Title, Is.EqualTo("Дом і двор"));
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Title, Is.EqualTo("Школьны перапынак"));
     }
 
     [Test]
@@ -267,7 +268,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(workspace.FindCustomNode(id), Is.SameAs(node));
         Assert.That(node.BadgeText, Is.EqualTo("EN"));
         Assert.That(workspace.CustomItemCount, Is.EqualTo(1));
-        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(60));
+        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(95));
     }
 
     [Test]
@@ -351,13 +352,13 @@ public sealed class TypingWorkspaceViewModelTests
                 "Создан: " + LibraryItemFormatting.FormatFullDateTime(created)
             }));
 
-        var builtIn = BuiltInTexts(workspace).Single(node => node.Title == "Home and yard");
+        var builtIn = BuiltInTexts(workspace).Single(node => node.Title == "Five-minute break");
         var builtInStats = TypingTextNormalizer.ComputeStats(builtIn.Body);
         Assert.That(
             builtIn.ToolTipText.Split('\n'),
             Is.EqualTo(new[]
             {
-                "Home and yard",
+                "Five-minute break",
                 TypingUiCopy.FormatTextStats(builtInStats.CharCount, builtInStats.WordCount)
             }));
         AssertOmitsLibraryMeta(workspace.FindCustomNode(id)!.ToolTipText);

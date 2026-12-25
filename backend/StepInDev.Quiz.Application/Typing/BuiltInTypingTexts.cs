@@ -46,7 +46,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
 
     private static Catalog Load()
     {
-        var items = new List<BuiltInTypingText>(60);
+        var items = new List<BuiltInTypingText>(95);
         items.AddRange(LoadLanguage(TypingLanguage.Ru, "ru"));
         items.AddRange(LoadLanguage(TypingLanguage.En, "en"));
         items.AddRange(LoadLanguage(TypingLanguage.Be, "be"));

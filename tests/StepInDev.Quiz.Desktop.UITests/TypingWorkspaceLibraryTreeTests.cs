@@ -39,7 +39,7 @@ public sealed class TypingWorkspaceLibraryTreeTests
         Assert.That(customHeaders, Does.Not.Contain("Переместить в корень"));
         Assert.That(customHeaders, Does.Not.Contain("Переместить в папку"));
 
-        ClickRow(window, "Дом и двор");
+        ClickRow(window, "Домашний ряд: а о в л");
         await WaitForEditor(workspace, builtIn: true);
         var builtInHeaders = MenuHeaders(treeView.BuiltInTree.ContextMenu);
         Assert.That(builtInHeaders, Is.EqualTo(["Дублировать в мои тексты"]));
@@ -65,7 +65,7 @@ public sealed class TypingWorkspaceLibraryTreeTests
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();
         var transfer = Transfer(treeView, textId);
-        var builtInPoint = CenterOnWindow(window, FindRow(window, "Дом и двор"));
+        var builtInPoint = CenterOnWindow(window, FindRow(window, "Домашний ряд: а о в л"));
         window.DragDrop(builtInPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
         window.DragDrop(builtInPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
         Dispatcher.UIThread.RunJobs();

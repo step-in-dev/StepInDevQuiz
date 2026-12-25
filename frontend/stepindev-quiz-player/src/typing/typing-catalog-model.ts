@@ -16,6 +16,7 @@ export interface CatalogSection {
 
 const SECTION_ORDER: CatalogSectionKey[] = [
   'custom',
+  'touch_typing',
   'warmup',
   'general',
   'informatics',
@@ -25,6 +26,7 @@ const SECTION_ORDER: CatalogSectionKey[] = [
 
 const SECTION_TITLES: Record<CatalogSectionKey, string> = {
   custom: 'От учителя',
+  touch_typing: categoryLabel('touch_typing'),
   warmup: categoryLabel('warmup'),
   general: categoryLabel('general'),
   informatics: categoryLabel('informatics'),
@@ -35,10 +37,11 @@ const SECTION_TITLES: Record<CatalogSectionKey, string> = {
 /** Finger-zone class from key-zones.css; null keeps the neutral key colour. */
 export const SECTION_ZONES: Record<CatalogSectionKey, string | null> = {
   custom: 'zone-lr',
+  touch_typing: 'zone-lm',
   warmup: 'zone-lp',
-  general: 'zone-lm',
-  informatics: 'zone-li',
-  hard: 'zone-ri',
+  general: 'zone-li',
+  informatics: 'zone-ri',
+  hard: 'zone-rr',
   other: null,
 };
 

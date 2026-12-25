@@ -60,6 +60,7 @@ internal static class TypingBuiltInProjection
     {
         foreach (var category in new[]
                  {
+                     TypingCategory.TouchTyping,
                      TypingCategory.Warmup,
                      TypingCategory.General,
                      TypingCategory.Informatics,
@@ -73,7 +74,7 @@ internal static class TypingBuiltInProjection
             }
 
             var key = CategoryKey(language, category);
-            var defaultExpanded = category == TypingCategory.Warmup && language == TypingLanguage.Ru;
+            var defaultExpanded = category == TypingCategory.TouchTyping && language == TypingLanguage.Ru;
             var categoryNode = new LibraryBuiltInGroupNodeViewModel(
                 key,
                 TypingUiCopy.CategoryLabel(category),

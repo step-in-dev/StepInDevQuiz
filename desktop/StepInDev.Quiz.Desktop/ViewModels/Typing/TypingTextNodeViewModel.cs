@@ -120,6 +120,7 @@ internal static class TypingUiCopy
 
     public static string CategoryLabel(TypingCategory category) => category switch
     {
+        TypingCategory.TouchTyping => "Десять пальцев",
         TypingCategory.General => "Тексты",
         TypingCategory.Informatics => "Информатика",
         TypingCategory.Hard => "Сложные",

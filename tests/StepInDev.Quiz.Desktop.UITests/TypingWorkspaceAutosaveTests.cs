@@ -117,7 +117,7 @@ public sealed class TypingWorkspaceAutosaveTests
     {
         using var host = new EditorTestHost();
         var rootId = Guid.NewGuid();
-        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        host.TypingTexts.Seed(Details(rootId, "Морж", folderId: null));
         await host.Shell.TypingWorkspace.LoadAsync();
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -127,7 +127,7 @@ public sealed class TypingWorkspaceAutosaveTests
         await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
         Dispatcher.UIThread.RunJobs();
 
-        workspace.SearchText = "Кот";
+        workspace.SearchText = "Морж";
         Dispatcher.UIThread.RunJobs();
         Assert.That(workspace.FindCustomNode(rootId), Is.Not.Null);
 

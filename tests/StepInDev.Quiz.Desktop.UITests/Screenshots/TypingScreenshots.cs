@@ -28,7 +28,7 @@ public sealed class TypingScreenshots
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
         Assert.That(host.Shell.TypingWorkspace.ShowCustomEmptyState, Is.True);
-        Assert.That(host.Shell.TypingWorkspace.BuiltInItemCount, Is.EqualTo(60));
+        Assert.That(host.Shell.TypingWorkspace.BuiltInItemCount, Is.EqualTo(95));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-default-library"));
     }
 
@@ -160,22 +160,22 @@ public sealed class TypingScreenshots
             .OfType<TextBlock>()
             .Single(block => block.Text == "МОИ ТЕКСТЫ");
         Assert.That(customHeader.IsVisible, Is.True);
-        var headerOnWindow = customHeader.TranslatePoint(new Point(0, 0), window);
-        Assert.That(headerOnWindow, Is.Not.Null);
-        Assert.That(headerOnWindow!.Value.Y, Is.GreaterThan(0).And.LessThan(window.Bounds.Height));
         var emptyState = window.GetVisualDescendants()
             .OfType<TextBlock>()
             .Single(block => block.Text == "Пока нет своих текстов");
         Assert.That(emptyState.IsVisible, Is.True);
-        var emptyOnWindow = emptyState.TranslatePoint(new Point(0, 0), window);
-        Assert.That(emptyOnWindow, Is.Not.Null);
-        Assert.That(emptyOnWindow!.Value.Y, Is.GreaterThan(headerOnWindow.Value.Y));
+        var selectedRow = window.GetVisualDescendants()
+            .OfType<TreeView>()
+            .Single(tree => tree.Name == "BuiltInTree")
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Text == "Школьны перапынак");
         Assert.That(
-            emptyState.GetVisualAncestors().OfType<ScrollViewer>().All(scroller =>
+            selectedRow.GetVisualAncestors().OfType<ScrollViewer>().All(scroller =>
             {
-                var local = emptyState.TranslatePoint(new Point(0, 0), scroller);
+                var local = selectedRow.TranslatePoint(new Point(0, 0), scroller);
                 return local is { } inScroller
-                    && new Rect(inScroller, emptyState.Bounds.Size).Intersects(new Rect(scroller.Viewport));
+                    && new Rect(inScroller, selectedRow.Bounds.Size).Intersects(new Rect(scroller.Viewport));
             }),
             Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-built-in-preview"));

@@ -45,7 +45,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
         Assert.That(workspace.IsSingleItemSelected, Is.True);
 
-        ClickRow(window, "Дом и двор");
+        ClickRow(window, "Домашний ряд: а о в л");
         await WaitForEditor(workspace, builtIn: true);
         Assert.That(workspace.SelectedBuiltInNode, Is.InstanceOf<TypingBuiltInItemNodeViewModel>());
         Assert.That(workspace.IsBuiltInItemSelected, Is.True);
@@ -167,7 +167,7 @@ public sealed class TypingWorkspaceSelectionTests
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
 
-        ClickRow(window, "Дом и двор");
+        ClickRow(window, "Домашний ряд: а о в л");
         await WaitForEditor(workspace, builtIn: true);
         Assert.That(workspace.IsBuiltInItemSelected, Is.True);
 
@@ -219,14 +219,14 @@ public sealed class TypingWorkspaceSelectionTests
         DoubleClickRow(window, "Школа");
         Assert.That(folder.IsExpanded, Is.False);
 
-        var warmup = host.Shell.TypingWorkspace.BuiltInRoots
+        var touchTyping = host.Shell.TypingWorkspace.BuiltInRoots
             .OfType<LibraryBuiltInGroupNodeViewModel>()
             .Single(node => node.Title == "Русский")
             .Items.OfType<LibraryBuiltInGroupNodeViewModel>()
-            .Single(node => node.Title == "Разминка");
-        Assert.That(warmup.IsExpanded, Is.True);
-        DoubleClickRow(window, "Разминка");
-        Assert.That(warmup.IsExpanded, Is.False);
+            .Single(node => node.Title == "Десять пальцев");
+        Assert.That(touchTyping.IsExpanded, Is.True);
+        DoubleClickRow(window, "Десять пальцев");
+        Assert.That(touchTyping.IsExpanded, Is.False);
     }
 
     [AvaloniaTest]
@@ -312,7 +312,7 @@ public sealed class TypingWorkspaceSelectionTests
             Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                block.Text == "Дом і двор" && IsOnScreen(window, block)),
+                block.Text == "Школьны перапынак" && IsOnScreen(window, block)),
             Is.True);
     }
 
@@ -326,7 +326,7 @@ public sealed class TypingWorkspaceSelectionTests
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
 
-        workspace.SearchText = "Дом і двор";
+        workspace.SearchText = "Школьны перапынак";
         Dispatcher.UIThread.RunJobs();
         await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
         await WaitForEditor(workspace, builtIn: true);
@@ -343,7 +343,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(belarusian.IsExpanded, Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                block.Text == "Дом і двор" && IsOnScreen(window, block)),
+                block.Text == "Школьны перапынак" && IsOnScreen(window, block)),
             Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
@@ -482,7 +482,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         Assert.That(editor.IsBuiltIn, Is.True);
-        Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
+        Assert.That(editor.Title, Is.EqualTo("Домашний ряд: а о в л"));
         var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
         if (!workspace.IsBuiltInSectionExpanded)
         {
@@ -493,7 +493,7 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.That(
             builtInTree.GetVisualDescendants().OfType<TreeViewItem>().Any(item =>
                 item.IsSelected
-                && item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Дом и двор")),
+                && item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Домашний ряд: а о в л")),
             Is.True);
     }
 

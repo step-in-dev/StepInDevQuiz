@@ -1,5 +1,5 @@
 export type TypingLanguage = 'ru' | 'en' | 'be';
-export type TypingCategory = 'warmup' | 'general' | 'informatics' | 'hard';
+export type TypingCategory = 'touch_typing' | 'warmup' | 'general' | 'informatics' | 'hard';
 
 export interface StudentTypingTextDocument {
   id: string;
@@ -72,6 +72,8 @@ export function languageLabel(language: TypingLanguage): string {
 
 export function categoryLabel(category: TypingCategory | null): string {
   switch (category) {
+    case 'touch_typing':
+      return 'Десять пальцев';
     case 'warmup':
       return 'Разминка';
     case 'general':
@@ -116,7 +118,13 @@ function parseOptionalCategory(value: unknown): TypingCategory | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
-  if (value === 'warmup' || value === 'general' || value === 'informatics' || value === 'hard') {
+  if (
+    value === 'touch_typing' ||
+    value === 'warmup' ||
+    value === 'general' ||
+    value === 'informatics' ||
+    value === 'hard'
+  ) {
     return value;
   }
   throw new Error('Некорректная категория текста.');

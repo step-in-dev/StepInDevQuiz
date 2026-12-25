@@ -1,142 +1,219 @@
 [
   {
+    "id": "en-touch-01",
+    "code": "4A7M2N",
+    "title": "Home row: f j d k",
+    "category": "TouchTyping",
+    "body": "ff jj fj jf dd kk dk kd df jk fd kj fjdk jfkd dfjk kfdj fdkj"
+  },
+  {
+    "id": "en-touch-02",
+    "code": "4B8P4Q",
+    "title": "Home row: + a s l",
+    "category": "TouchTyping",
+    "body": "aa ss ll as sl al la sad dad lad ask all fall salad flask add lass salsa dad ask all fall salad"
+  },
+  {
+    "id": "en-touch-03",
+    "code": "4C9R5S",
+    "title": "Home center: + g h",
+    "category": "TouchTyping",
+    "body": "gg hh gh hg fg hj had has hall half glad flag flash dash glass shall ash saga glad hall flash glass flag"
+  },
+  {
+    "id": "en-touch-04",
+    "code": "4D2T6V",
+    "title": "Top vowels: + e i",
+    "category": "TouchTyping",
+    "body": "ee ii ei ie de ki like desk side hide life hill fish dish sail lake shelf field shield slide skill kid leaf idea"
+  },
+  {
+    "id": "en-touch-05",
+    "code": "4E4W7X",
+    "title": "Top row: + r t u y",
+    "category": "TouchTyping",
+    "body": "rr tt uu yy rt uy tr yu tree star fire true fast dark earth heart fruit turtle study ruler light flight trail sky day stay"
+  },
+  {
+    "id": "en-touch-06",
+    "code": "4F5Y8Z",
+    "title": "Top edges: + o p w q",
+    "category": "TouchTyping",
+    "body": "oo pp ww qq op wq ow pq power world sport tower pilot photo paper quest squid quote water apple portal shadow arrow player"
+  },
+  {
+    "id": "en-touch-07",
+    "code": "4G6A9B",
+    "title": "Bottom row: + n m b v",
+    "category": "TouchTyping",
+    "body": "nn mm bb vv nm bv nb mv robot brain game menu video moon river seven planet island number button storm adventure helmet"
+  },
+  {
+    "id": "en-touch-08",
+    "code": "4H7C2D",
+    "title": "Bottom row: + c x",
+    "category": "TouchTyping",
+    "body": "cc xx cx xc dc sx code click pixel text next box fox mix craft comic music science rocket screen space camera extra clock"
+  },
+  {
+    "id": "en-touch-09",
+    "code": "4J8E4F",
+    "title": "Full alphabet: + z",
+    "category": "TouchTyping",
+    "body": "zz az za iz oz zero zone puzzle quiz zebra wizard maze prize size amazing frozen pizza lizard breeze dozen cozy jungle"
+  },
+  {
+    "id": "en-touch-10",
+    "code": "4K9G5H",
+    "title": "Capitals and punctuation",
+    "category": "TouchTyping",
+    "body": "Hello, robot! Where are we flying today? First to Mars, then past Saturn's rings. Let's check the list: map, radio, lamp, and water. Ready for launch? Let's go!"
+  },
+  {
+    "id": "en-touch-11",
+    "code": "4M2J6K",
+    "title": "Numbers and code signs",
+    "category": "TouchTyping",
+    "body": "Robot Cup 2026 starts at 10:30. Team 4 scored 95 points in round 7. Try a formula: (15 + 25) = 40, level_2 = 100, speed = 80."
+  },
+  {
     "id": "en-warmup-01",
     "code": "CUAC2H",
-    "title": "Home and yard",
+    "title": "Five-minute break",
     "category": "Warmup",
-    "body": "Mom washed the frame by the window, Dad read the paper at the table, and the cat slept on the warm sill all evening."
+    "body": "The school bell rang, and our class hurried into the hall. We have five minutes to grab a snack, share a joke, and get back to our desks."
   },
   {
     "id": "en-warmup-02",
     "code": "D56SSU",
-    "title": "Morning at school",
+    "title": "Cat on the keyboard",
     "category": "Warmup",
-    "body": "In the morning children walk to school along a familiar street. In class they read a story, write words, and count sums."
+    "body": "I almost finished my science notes when my cat jumped onto the desk. He walked across the keyboard and typed three secret lines of his own."
   },
   {
     "id": "en-warmup-03",
     "code": "DA8C6G",
-    "title": "Garden after rain",
+    "title": "Lunch in space",
     "category": "Warmup",
-    "body": "After the rain the garden smells of wet earth. Drops of water shine on the leaves, and the path looks dark and fresh."
+    "body": "Astronauts on the space station do not eat regular bread, because tiny crumbs float everywhere in zero gravity. They use soft tortillas instead."
   },
   {
     "id": "en-warmup-04",
     "code": "EKB9MD",
-    "title": "Quiet evening",
+    "title": "Bike ride after school",
     "category": "Warmup",
-    "body": "In the evening the house is quiet and calm. The lamp burns above the table, the kettle hums in the kitchen, a book lies by the notebook."
+    "body": "After school my friends and I rode our bikes along the park trail. The path curved under tall trees, and the cool wind felt great on every hill."
   },
   {
     "id": "en-warmup-05",
     "code": "F6JDWE",
-    "title": "First snow",
+    "title": "Rainy afternoon",
     "category": "Warmup",
-    "body": "The first snow fell, and the yard turned white. Footprints lead to the gate, and light flakes rest on the branches."
+    "body": "Warm rain tapped gently against the classroom window while we worked on a puzzle. Outside the street turned shiny, and inside the room stayed cozy."
   },
   {
     "id": "en-general-01",
     "code": "FN95KM",
-    "title": "River and forest",
+    "title": "Why flamingos are pink",
     "category": "General",
-    "body": "The river flows slowly between the hills. Willows grow on the bank, and birds can be heard in the forest. In summer it stays cool here even at noon, and a narrow path leads to an old wooden bridge over the water."
+    "body": "Baby flamingos are not pink at all - they hatch with soft gray feathers. Their bright color comes from tiny shrimp and algae in the water they eat. Without that special food, a flamingo would stay pale white."
   },
   {
     "id": "en-general-02",
     "code": "FV59PY",
-    "title": "How plants grow",
+    "title": "Life on the Space Station",
     "category": "General",
-    "body": "Plants need light, water, and warmth. Roots take moisture from the soil, and leaves catch sunlight. If you care for a sprout every day, water it, and keep it out of deep shade, it becomes strong and tall."
+    "body": "The International Space Station flies around Earth sixteen times every single day. That means astronauts see sixteen sunrises in twenty-four hours. Even sleeping is different there: they zip into bags clipped to the wall so they do not drift away."
   },
   {
     "id": "en-general-03",
     "code": "GABG29",
-    "title": "School library",
+    "title": "How games draw worlds",
     "category": "General",
-    "body": "The library smells of paper and silence. Fairy tales, problem books, and atlases stand on the shelves. You can take a book home, read it in the evening, and return it in a week so another student can borrow it."
+    "body": "When you walk through a forest in a video game, your computer builds every tree, shadow, and river out of thousands of tiny triangles. It redraws the whole scene sixty times each second so every jump and turn looks smooth."
   },
   {
     "id": "en-general-04",
     "code": "GS5ETM",
-    "title": "Why a rainbow appears",
+    "title": "After-school robot club",
     "category": "General",
-    "body": "After rain a sunbeam passes through water drops and splits into colors. That is how a rainbow appears: red on top and violet below. It is best to look at it with your back to the sun, then the whole arc is visible."
+    "body": "Every Tuesday our team meets in the computer lab to build a small wheeled robot. One student connects the sensors, another tests the motors, and a third writes the code. Sometimes the robot spins in circles, which makes everyone laugh before we fix the bug."
   },
   {
     "id": "en-general-05",
     "code": "GSWNFB",
-    "title": "City park",
+    "title": "Fastest animals on Earth",
     "category": "General",
-    "body": "The park has alleys, benches, and a pond. Athletes run here in the morning, families walk in the day, and lamps light up in the evening. A park helps the city breathe, gives shade in the heat, and offers a quiet walk."
+    "body": "On land, a cheetah can sprint faster than a car on a city road, though only for a short burst. In the sky, the peregrine falcon dives even faster when hunting. In the ocean, the sailfish slices through waves like a living rocket."
   },
   {
     "id": "en-informatics-01",
     "code": "GW4N2X",
-    "title": "What an algorithm is",
+    "title": "Pixels and screen color",
     "category": "Informatics",
-    "body": "An algorithm is a precise order of steps for solving a task. First we read the condition, then we choose an action and check the result. A computer runs an algorithm quickly and without fatigue if the steps are clear."
+    "body": "Every photo or cartoon on a screen is made of millions of tiny dots called pixels. Each pixel mixes three lights: red, green, and blue. By changing how bright each light shines, a computer can show almost any color your eyes can see."
   },
   {
     "id": "en-informatics-02",
     "code": "HNV7Y5",
-    "title": "File and folder",
+    "title": "Zeros and ones",
     "category": "Informatics",
-    "body": "A file stores text, a picture, or a program. A folder gathers files so they are easier to find. A clear file name helps you remember what is inside even a month later, when the desktop is full of other work."
+    "body": "Inside a computer there are no letters or pictures - only fast electric signals standing for zero and one. This system is called binary code. Long strings of zeros and ones store numbers, text, music, and whole adventure games."
   },
   {
     "id": "en-informatics-03",
     "code": "HSFQKQ",
-    "title": "Keyboard and input",
+    "title": "Loops in a game",
     "category": "Informatics",
-    "body": "A keyboard sends letters, digits, and commands to the computer. Each key has its own place, so fingers learn to find them almost without looking. The more accurate the input, the fewer errors appear in the text."
+    "body": "If a game character needs to take ten steps forward, a coder does not write the same command ten times. Instead, the coder uses a loop that repeats one block of actions as many times as needed. Loops keep programs short, clean, and easy to read."
   },
   {
     "id": "en-informatics-04",
     "code": "K5BMHF",
-    "title": "Network and address",
+    "title": "Safe passwords online",
     "category": "Informatics",
-    "body": "Computers on a network exchange data by addresses. A browser opens a page if the address is typed correctly. Do not share a password: that is how you protect your files, mail, and school work from strangers."
+    "body": "If a strange website promises free game coins and asks for your password, close the tab right away. A strong password joins several random words with numbers and never repeats on other sites. Keeping it private protects your school work and accounts."
   },
   {
     "id": "en-informatics-05",
     "code": "KCN4X6",
-    "title": "Program and command",
+    "title": "How a QR code works",
     "category": "Informatics",
-    "body": "A program is a set of commands for a computer. A command can add numbers, show a word, or check an answer. If a command is written exactly, the computer will run it the same way many times in a row."
+    "body": "That black-and-white square on a ticket or book page is a QR code. Three big squares in the corners help a phone camera spot which way the code is turned. Even if one corner gets smudged, smart error checks can still read the hidden link."
   },
   {
     "id": "en-hard-01",
     "code": "KXG4Y4",
     "title": "She sells seashells",
     "category": "Hard",
-    "body": "She sells seashells by the seashore. The shells she sells are seashells, I am sure. Unique New York, unique New York. How much wood would a woodchuck chuck?"
+    "body": "She sells seashells by the seashore. The shells she sells are surely seashells. Peter Piper picked a peck of pickled peppers. How much wood would a woodchuck chuck?"
   },
   {
     "id": "en-hard-02",
     "code": "N4KZ5B",
-    "title": "Digits and signs",
+    "title": "Digits, time, and scores",
     "category": "Hard",
-    "body": "In 2026 the lesson started at 8:30. The journal showed marks 9, 10, and 8, and task #14 asked for 25% of 80. The answer was written in the notebook: 20."
+    "body": "The coding quiz started at 9:15 and lasted 45 minutes. Task #12 asked for 25% of 160 plus 18. Team 6-A finished with 98 points out of 100 and zero hints!"
   },
   {
     "id": "en-hard-03",
     "code": "NH2NUM",
     "title": "Quick brown fox",
     "category": "Hard",
-    "body": "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. Amazingly few discotheques provide jukeboxes. Sphinx of black quartz, judge my vow."
+    "body": "The quick brown fox jumps over the lazy dog. The five boxing wizards jump quickly! Bright vixens jump, dozy fowl quack. Sphinx of black quartz, judge my vow."
   },
   {
     "id": "en-hard-04",
     "code": "NX2N7K",
-    "title": "Punctuation on the way",
+    "title": "Campfire dialogue",
     "category": "Hard",
-    "body": "Stop! Who goes there? It is I, the postman. A letter, a card, a paper - all in the bag. Where to take them? 7 Peace Street, flat 12. May I leave them by the door? Yes, you may."
+    "body": "Wait! Did you hear that? What is moving in the bushes? \"Relax, it is just a hedgehog!\" whispered Max. Water, map, flashlight - all in your bag? Great, let's head back: camp is 2 km away."
   },
   {
     "id": "en-hard-05",
     "code": "PVWYR5",
-    "title": "Mixed set",
+    "title": "Python code basics",
     "category": "Hard",
-    "body": "How razorback-jumping frogs can level six piqued gymnasts! Then type the mixed line: 120 km/h, window #3, room 12-B. Keep the rhythm even when the signs change."
+    "body": "def next_level(score, bonus): total = score + bonus; return total; points = [10, 20, 30]; for p in points: print(\"bot_1:\", next_level(p, 5))"
   }
 ]
