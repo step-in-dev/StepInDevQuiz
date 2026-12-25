@@ -73,6 +73,7 @@
 .catalog-reset-ok {
   border-color: var(--bad);
   background: var(--bad-wash);
+  box-shadow: 0 2px 0 var(--wrong);
   color: var(--bad);
   font-weight: 600;
 }
@@ -187,8 +188,7 @@
   border-bottom: 0;
 }
 
-.catalog-row:hover,
-.catalog-row.is-done:hover {
+.catalog-row:hover {
   background: #f8f5ee;
 }
 
@@ -202,7 +202,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 2rem;
+  min-width: 2.25rem;
   height: 1.9rem;
   border: 1px solid var(--key-border, #c8c2b7);
   border-radius: 0.42rem;
@@ -317,7 +317,8 @@
   .catalog-row-status,
   .catalog-reset,
   .catalog-reset-ok,
-  .catalog-reset-cancel {
+  .catalog-reset-cancel,
+  .lang-tab {
     transition: none;
   }
 

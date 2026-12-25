@@ -156,21 +156,35 @@ describe('stepindev-typing-catalog', () => {
         key: (section as HTMLElement).dataset.section,
         title: section.querySelector('h2')?.textContent,
         progress: section.querySelector('.catalog-section-progress')?.textContent,
-        zone: ['zone-lr', 'zone-lp', 'zone-lm', 'zone-li', 'zone-ri'].find((name) =>
-          section.classList.contains(name),
-        ),
+        zones: [...section.classList].filter((name) => name.startsWith('zone-')),
       }),
     );
     expect(sections).toEqual([
-      { key: 'custom', title: 'От учителя', progress: '0 из 1', zone: 'zone-lr' },
-      { key: 'warmup', title: 'Разминка', progress: '0 из 2', zone: 'zone-lp' },
-      { key: 'general', title: 'Тексты', progress: '0 из 1', zone: 'zone-lm' },
-      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zone: 'zone-li' },
-      { key: 'hard', title: 'Сложные', progress: '0 из 1', zone: 'zone-ri' },
+      { key: 'custom', title: 'От учителя', progress: '0 из 1', zones: ['zone-lr'] },
+      { key: 'warmup', title: 'Разминка', progress: '0 из 2', zones: ['zone-lp'] },
+      { key: 'general', title: 'Тексты', progress: '0 из 1', zones: ['zone-lm'] },
+      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zones: ['zone-li'] },
+      { key: 'hard', title: 'Сложные', progress: '0 из 1', zones: ['zone-ri'] },
     ]);
     expect(element.shadowRoot?.querySelector('.catalog-progress-track')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
+  });
+
+  it('keeps the neutral keycap for the other section', async () => {
+    const otherItem = {
+      id: 'ru-other-01',
+      title: 'Прочее',
+      language: 'ru' as const,
+      category: null,
+      charCount: 120,
+      isBuiltIn: true,
+    };
+    stubFetch(async () => jsonResponse({ ...catalog, items: [otherItem] }));
+    const element = await mountCatalog();
+    const section = element.shadowRoot?.querySelector("[data-section='other']");
+    expect(section?.querySelector('h2')?.textContent).toBe('Другие тексты');
+    expect([...(section?.classList ?? [])].filter((name) => name.startsWith('zone-'))).toEqual([]);
   });
 
   it('numbers pending rows uniformly across custom and built-in sections', async () => {
