@@ -111,20 +111,33 @@ describe('stepindev-typing', () => {
     ).toBe('ShiftLeft');
   });
 
-  it('shows the layout banner after two wrong-layout keys', async () => {
+  it('shows the layout banner immediately on a wrong-layout press without counting an error', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);
     element.setAttribute('src', '/api/typing/texts/ABCDEF');
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
     const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
-    typeKey(input, 'r', 'KeyR');
-    typeKey(input, 'r', 'KeyR');
     const banner = element.shadowRoot?.querySelector('.layout-banner') as HTMLElement;
+
+    typeKey(input, 'r', 'KeyR');
     expect(banner.hidden).toBe(false);
-    expect(banner.textContent).toContain('раскладка EN');
+    expect(banner.getAttribute('role')).toBe('status');
+    expect(banner.textContent).toContain('переключите на RU');
+    expect(banner.textContent).not.toContain('Alt+Shift');
+    expect(banner.textContent).not.toContain('Win+Space');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+    expect(
+      element.shadowRoot?.querySelector('.ch.is-current')?.classList.contains('is-wrong'),
+    ).toBe(false);
+
+    typeKey(input, 'x', 'KeyX');
+    expect(banner.hidden).toBe(false);
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+
     typeKey(input, 'к', 'KeyR');
     expect(banner.hidden).toBe(true);
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
   });
 
   it('ignores held-key repeats', async () => {

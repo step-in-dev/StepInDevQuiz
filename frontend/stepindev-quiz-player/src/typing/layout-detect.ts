@@ -1,39 +1,63 @@
-import { findKeyForChar, layoutProducesChar } from './keyboard-layouts';
+import { layoutProducesChar } from './keyboard-layouts';
 import type { TypingLanguage } from './typing-document';
 
 const LANGUAGES: readonly TypingLanguage[] = ['ru', 'en', 'be'];
+const LATIN_LETTER = /^[a-z]$/i;
+const CYRILLIC_LETTER = /^[а-яёіў]$/i;
+const RU_ONLY_LETTER = /^[ищъ]$/i;
+const BE_ONLY_LETTER = /^[іў]$/i;
 
-export function detectWrongLayout(
-  code: string,
-  pressedKey: string,
-  expectedChar: string,
-  target: TypingLanguage,
-): TypingLanguage | null {
-  if (code.length === 0 || pressedKey.length !== 1 || expectedChar.length === 0) {
-    return null;
+const CROSS_SCRIPT_CODES: ReadonlySet<string> = new Set([
+  'Backquote',
+  'BracketLeft',
+  'BracketRight',
+  'Semicolon',
+  'Quote',
+  'Comma',
+  'Period',
+]);
+
+export function isWrongLayout(code: string, pressedKey: string, target: TypingLanguage): boolean {
+  if (pressedKey.length !== 1) {
+    return false;
   }
 
-  const expectedHit = findKeyForChar(target, expectedChar);
-  if (!expectedHit || expectedHit.code !== code) {
-    return null;
+  if (isWrongScriptChar(pressedKey, target)) {
+    return true;
   }
 
-  if (pressedKey.toLowerCase() === expectedChar.toLowerCase()) {
-    return null;
+  if (!CROSS_SCRIPT_CODES.has(code) || layoutProducesChar(target, code, pressedKey)) {
+    return false;
   }
 
-  for (const language of LANGUAGES) {
-    if (language === target) {
-      continue;
-    }
-    if (layoutProducesChar(language, code, pressedKey)) {
-      return language;
-    }
-  }
-
-  return null;
+  return LANGUAGES.some(
+    (language) => language !== target && layoutProducesChar(language, code, pressedKey),
+  );
 }
 
-export function layoutBannerText(suspected: TypingLanguage, target: TypingLanguage): string {
-  return `Похоже, включена раскладка ${suspected.toUpperCase()} — переключите на ${target.toUpperCase()} (Alt+Shift / Win+Space)`;
+export function isTargetLayoutEvidence(pressedKey: string, target: TypingLanguage): boolean {
+  if (pressedKey.length !== 1) {
+    return false;
+  }
+  if (target === 'en') {
+    return LATIN_LETTER.test(pressedKey);
+  }
+  if (!CYRILLIC_LETTER.test(pressedKey)) {
+    return false;
+  }
+  return target === 'be' ? !RU_ONLY_LETTER.test(pressedKey) : !BE_ONLY_LETTER.test(pressedKey);
+}
+
+export function layoutBannerText(target: TypingLanguage): string {
+  return `Похоже, включена другая раскладка — переключите на ${target.toUpperCase()}`;
+}
+
+function isWrongScriptChar(char: string, target: TypingLanguage): boolean {
+  if (target === 'en') {
+    return CYRILLIC_LETTER.test(char);
+  }
+  if (LATIN_LETTER.test(char)) {
+    return true;
+  }
+  return target === 'be' ? RU_ONLY_LETTER.test(char) : BE_ONLY_LETTER.test(char);
 }

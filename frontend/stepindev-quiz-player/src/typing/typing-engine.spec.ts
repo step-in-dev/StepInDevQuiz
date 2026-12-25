@@ -53,4 +53,54 @@ describe('typing-engine', () => {
     expect(restarted.totalKeystrokes).toBe(0);
     expect(state.index).toBe(1);
   });
+
+  it('flags wrong layout without penalties or starting the timer', () => {
+    let state = createTypingState(documentModel);
+    state = applyKeyInput(state, { key: 'r', code: 'KeyR', nowMs: 1000 });
+    expect(state.wrongLayout).toBe(true);
+    expect(state.index).toBe(0);
+    expect(state.errorCount).toBe(0);
+    expect(state.totalKeystrokes).toBe(0);
+    expect(state.errorSeq).toBe(0);
+    expect(state.errorsByChar).toEqual({});
+    expect(state.startedAtMs).toBeNull();
+    expect(state.lastErrorKey).toBeNull();
+    expect(state.lastErrorCode).toBeNull();
+
+    // Another wrong-layout key on a different physical key keeps wrongLayout without penalties
+    state = applyKeyInput(state, { key: 'x', code: 'KeyX', nowMs: 1200 });
+    expect(state.wrongLayout).toBe(true);
+    expect(state.errorCount).toBe(0);
+    expect(state.totalKeystrokes).toBe(0);
+    expect(state.startedAtMs).toBeNull();
+
+    // Mid-text wrong layout preserves startedAtMs
+    state = applyKeyInput(state, { key: 'к', code: 'KeyR', nowMs: 2000 });
+    expect(state.wrongLayout).toBe(false);
+    expect(state.startedAtMs).toBe(2000);
+    state = applyKeyInput(state, { key: 'j', code: 'KeyJ', nowMs: 2500 });
+    expect(state.wrongLayout).toBe(true);
+    expect(state.startedAtMs).toBe(2000);
+    expect(state.errorCount).toBe(0);
+    expect(state.index).toBe(1);
+  });
+
+  it('clears wrongLayout on target-layout typo or correct key, keeps it on shared keys', () => {
+    let state = createTypingState(documentModel);
+    state = applyKeyInput(state, { key: 'x', code: 'KeyX', nowMs: 1000 });
+    expect(state.wrongLayout).toBe(true);
+
+    // Shared key counts as an ordinary error and keeps the banner visible
+    state = applyKeyInput(state, { key: ' ', code: 'Space', nowMs: 1100 });
+    expect(state.wrongLayout).toBe(true);
+    expect(state.errorCount).toBe(1);
+    expect(state.totalKeystrokes).toBe(1);
+    expect(state.startedAtMs).toBe(1100);
+
+    // Target-layout typo counts as an error and clears wrongLayout
+    state = applyKeyInput(state, { key: 'а', code: 'KeyF', nowMs: 1200 });
+    expect(state.wrongLayout).toBe(false);
+    expect(state.errorCount).toBe(2);
+    expect(state.totalKeystrokes).toBe(2);
+  });
 });

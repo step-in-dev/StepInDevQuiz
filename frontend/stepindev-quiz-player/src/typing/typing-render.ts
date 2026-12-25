@@ -59,6 +59,7 @@ export function renderTyping(
   const hud = buildTypingHud(ownerDocument, documentModel, nav);
   const banner = ownerDocument.createElement('div');
   banner.className = 'layout-banner';
+  banner.setAttribute('role', 'status');
   banner.hidden = true;
 
   const box = ownerDocument.createElement('div');
@@ -125,9 +126,9 @@ export function renderTyping(
     paintChars(chars, state);
     box.classList.toggle('has-error', state.lastErrorKey !== null);
     paintTypingHud(hud, state, documentModel.language);
-    banner.hidden = state.suspectedLayout === null;
-    if (state.suspectedLayout) {
-      banner.textContent = layoutBannerText(state.suspectedLayout, documentModel.language);
+    banner.hidden = !state.wrongLayout;
+    if (state.wrongLayout) {
+      banner.textContent = layoutBannerText(documentModel.language);
     }
     const isActive = state.finishedAtMs === null;
     const showKeyboard = keyboardOn && isActive;

@@ -1,5 +1,5 @@
-import { detectWrongLayout } from './layout-detect';
-import type { StudentTypingTextDocument, TypingLanguage } from './typing-document';
+import { isTargetLayoutEvidence, isWrongLayout } from './layout-detect';
+import type { StudentTypingTextDocument } from './typing-document';
 
 export interface TypingKeyInput {
   key: string;
@@ -19,8 +19,7 @@ export interface TypingState {
   lastErrorCode: string | null;
   errorSeq: number;
   errorsByChar: Record<string, number>;
-  consecutiveLayoutMismatches: number;
-  suspectedLayout: TypingLanguage | null;
+  wrongLayout: boolean;
 }
 
 export interface TypingMetrics {
@@ -45,8 +44,7 @@ export function createTypingState(document: StudentTypingTextDocument): TypingSt
     lastErrorCode: null,
     errorSeq: 0,
     errorsByChar: {},
-    consecutiveLayoutMismatches: 0,
-    suspectedLayout: null,
+    wrongLayout: false,
   };
 }
 
@@ -60,12 +58,15 @@ export function applyKeyInput(state: TypingState, input: TypingKeyInput): Typing
     return state;
   }
 
-  const startedAtMs = state.startedAtMs ?? input.nowMs;
   if (input.key === expected) {
-    return applyCorrect(state, startedAtMs, input.nowMs);
+    return applyCorrect(state, state.startedAtMs ?? input.nowMs, input.nowMs);
   }
 
-  return applyError(state, input, expected, startedAtMs);
+  if (isWrongLayout(input.code, input.key, state.document.language)) {
+    return applyWrongLayout(state);
+  }
+
+  return applyError(state, input, expected, state.startedAtMs ?? input.nowMs);
 }
 
 export function computeMetrics(state: TypingState, nowMs: number): TypingMetrics {
@@ -99,8 +100,16 @@ function applyCorrect(state: TypingState, startedAtMs: number, nowMs: number): T
     correctKeystrokes: state.correctKeystrokes + 1,
     lastErrorKey: null,
     lastErrorCode: null,
-    consecutiveLayoutMismatches: 0,
-    suspectedLayout: null,
+    wrongLayout: false,
+  };
+}
+
+function applyWrongLayout(state: TypingState): TypingState {
+  return {
+    ...state,
+    lastErrorKey: null,
+    lastErrorCode: null,
+    wrongLayout: true,
   };
 }
 
@@ -110,8 +119,6 @@ function applyError(
   expected: string,
   startedAtMs: number,
 ): TypingState {
-  const detected = detectWrongLayout(input.code, input.key, expected, state.document.language);
-  const consecutive = detected === null ? 0 : state.consecutiveLayoutMismatches + 1;
   const errorsByChar = {
     ...state.errorsByChar,
     [expected]: (state.errorsByChar[expected] ?? 0) + 1,
@@ -125,8 +132,7 @@ function applyError(
     lastErrorCode: input.code,
     errorSeq: state.errorSeq + 1,
     errorsByChar,
-    consecutiveLayoutMismatches: consecutive,
-    suspectedLayout: consecutive >= 2 ? detected : null,
+    wrongLayout: state.wrongLayout && !isTargetLayoutEvidence(input.key, state.document.language),
   };
 }
 

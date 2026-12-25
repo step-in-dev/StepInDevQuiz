@@ -55,6 +55,17 @@ public sealed class TypingTakeE2ETests
                 el.shadowRoot?.querySelector('.typing-input')?.blur();
             }");
         await TypeKey(_page, "x");
+        await Assertions.Expect(typing.Locator(".layout-banner")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".layout-banner")).ToContainTextAsync("переключите на RU");
+        await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 0");
+        await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
+        Assert.That(
+            await typing.EvaluateAsync<bool>(
+                "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
+            Is.True);
+
+        await TypeKey(_page, "а");
+        await Assertions.Expect(typing.Locator(".layout-banner")).ToBeHiddenAsync();
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 1");
         await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
         Assert.That(
