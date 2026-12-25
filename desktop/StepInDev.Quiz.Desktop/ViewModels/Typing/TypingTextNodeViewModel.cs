@@ -5,7 +5,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 {
-    private bool _showLanguageBadge = true;
     private string _languageBadge = "RU";
 
     public TypingTextNodeViewModel(TypingTextLibraryEntry entry)
@@ -21,21 +20,9 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     public int WordCount { get; private set; }
 
-    public override string BadgeText => _showLanguageBadge ? _languageBadge : string.Empty;
+    public override string BadgeText => _languageBadge;
 
-    public override bool HasBadge => _showLanguageBadge;
-
-    public void SetShowLanguageBadge(bool show)
-    {
-        if (_showLanguageBadge == show)
-        {
-            return;
-        }
-
-        _showLanguageBadge = show;
-        OnPropertyChanged(nameof(BadgeText));
-        OnPropertyChanged(nameof(HasBadge));
-    }
+    public override bool HasBadge => true;
 
     public void Apply(TypingTextLibraryEntry entry)
     {
@@ -51,7 +38,6 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         DisplayTitle = FormatDisplayTitle(entry.Title);
         TreeTitle = DisplayTitle;
         OnPropertyChanged(nameof(BadgeText));
-        OnPropertyChanged(nameof(HasBadge));
         RefreshToolTip();
     }
 

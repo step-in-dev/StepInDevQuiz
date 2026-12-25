@@ -13,7 +13,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     private TypingTextEditorViewModel? _editor;
     private TypingCatalogSettingsViewModel? _catalog;
     private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
-    private bool _suppressLanguageFilterProjection;
 
     public TypingWorkspaceViewModel(MainViewModel shell) : base(shell) { }
     internal TypingTextEditorViewModel? Editor => _editor;
@@ -21,21 +20,10 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     internal Func<Task<string?>>? PickOpenTxtPathAsync { get; set; }
     internal Func<string, Task<string?>>? PickSaveTxtPathAsync { get; set; }
 
-    [ObservableProperty]
-    public partial TypingLanguage? SelectedLanguageFilter { get; set; }
-
     public bool IsCatalogSelected => ActiveTarget == CatalogTarget;
 
     [ObservableProperty]
     public partial ViewModelBase? SelectedRightPane { get; set; }
-
-    public bool IsFilterAll => SelectedLanguageFilter is null;
-
-    public bool IsFilterRu => SelectedLanguageFilter == TypingLanguage.Ru;
-
-    public bool IsFilterEn => SelectedLanguageFilter == TypingLanguage.En;
-
-    public bool IsFilterBe => SelectedLanguageFilter == TypingLanguage.Be;
 
     protected override string ItemKindSingular => "текст";
 
@@ -192,39 +180,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override UiPreferences WithSortOrder(UiPreferences current, LibrarySortOrder order) =>
         current with { TypingSortOrder = order };
 
-    protected override bool MatchesAdditionalFilter(LibraryItemNodeViewModel item) =>
-        item is not TypingTextNodeViewModel text
-        || SelectedLanguageFilter is null
-        || text.Language == SelectedLanguageFilter;
-
-    protected override void OnItemsSnapshotReady(IReadOnlyList<LibraryItemNodeViewModel> items)
-    {
-        var showBadge = SelectedLanguageFilter is null;
-        foreach (var item in items.OfType<TypingTextNodeViewModel>())
-        {
-            item.SetShowLanguageBadge(showBadge);
-        }
-    }
-
     protected override (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching,
         string searchText) =>
-        TypingBuiltInProjection.Build(_builtInTexts, SelectedLanguageFilter, searchText, groupExpanded, isSearching);
-
-    protected override string DeleteConfirmMessage()
-    {
-        if (GetSingleSelectedFolder() is { } folder)
-        {
-            var hidden = AllItems.Count(item => item.FolderId == folder.Id) - folder.ItemCount;
-            if (hidden > 0)
-            {
-                return $"В папке «{folder.Name}» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?";
-            }
-        }
-
-        return base.DeleteConfirmMessage();
-    }
+        TypingBuiltInProjection.Build(_builtInTexts, searchText, groupExpanded, isSearching);
 
     internal void MarkTextSaved(Guid textId)
     {
@@ -235,7 +195,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return;
         }
 
-        ApplyEditorToNode(node, editor);
+        node.UpdateFromEditor(editor);
         MarkItemUpdated(node);
         if (ShouldReprojectAfterSave(node))
         {
@@ -270,15 +230,10 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             node.DisplayTitle,
             TypingText.DisplayTitle(editor.Title),
             StringComparison.Ordinal);
-        ApplyEditorToNode(node, editor);
+        node.UpdateFromEditor(editor);
         if (titleChanged && SortOrder == LibrarySortOrder.Title)
         {
             ReorderItemNode(node);
-        }
-
-        if (SelectedLanguageFilter is { } filter && editor.Language != filter)
-        {
-            _ = ReprojectKeepingSelectionAsync();
         }
     }
 
@@ -286,27 +241,14 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     private Task SelectCatalogAsync() => NavigateToAsync(CatalogTarget);
 
     [RelayCommand]
-    private void FilterAll() => SetFilter(null);
-
-    [RelayCommand]
-    private void FilterRu() => SetFilter(TypingLanguage.Ru);
-
-    [RelayCommand]
-    private void FilterEn() => SetFilter(TypingLanguage.En);
-
-    [RelayCommand]
-    private void FilterBe() => SetFilter(TypingLanguage.Be);
-
-    [RelayCommand]
     private async Task NewTextAsync()
     {
         try
         {
             await EnsureCurrentSavedAsync();
-            var language = SelectedLanguageFilter ?? TypingLanguage.Ru;
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
-                service.Create(string.Empty, language, string.Empty, folderId));
+                service.Create(string.Empty, TypingLanguage.Ru, string.Empty, folderId));
             await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
@@ -336,10 +278,9 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 title = title[..TypingLimits.MaxTitleLength].TrimEnd();
             }
 
-            var language = SelectedLanguageFilter ?? TypingLanguage.Ru;
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
-                service.Create(title, language, body, folderId));
+                service.Create(title, TypingLanguage.Ru, body, folderId));
             await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
@@ -381,14 +322,13 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
-            if (ResolveDuplicateBuiltIn() is not { } source)
+            if (ResolveDuplicateBuiltIn() is not { } sourceId)
             {
                 return;
             }
 
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
-                service.DuplicateBuiltIn(source.Id, folderId: null));
-            RevealDuplicatedLanguage(source.Language);
+                service.DuplicateBuiltIn(sourceId, folderId: null));
             await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
@@ -397,62 +337,27 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    private (string Id, TypingLanguage Language)? ResolveDuplicateBuiltIn()
+    private string? ResolveDuplicateBuiltIn()
     {
         if (SelectedBuiltInNode is TypingBuiltInItemNodeViewModel selected)
         {
-            return (selected.Id, selected.Language);
+            return selected.Id;
         }
 
         if (ActiveTarget is { Kind: LibraryTargetKind.BuiltInItem, Key: { } key }
             && BuiltInText(key) is { } fromTarget)
         {
-            return (fromTarget.Id, fromTarget.Language);
+            return fromTarget.Id;
         }
 
-        return _editor is { IsBuiltIn: true, BuiltInId: { } editorId }
-            ? (editorId, _editor.Language)
-            : null;
+        return _editor is { IsBuiltIn: true, BuiltInId: { } editorId } ? editorId : null;
     }
 
     private BuiltInTypingText? BuiltInText(string id) =>
         _builtInTexts.FirstOrDefault(text => text.Id == id);
 
-    private void RevealDuplicatedLanguage(TypingLanguage language)
-    {
-        if (SelectedLanguageFilter is { } filter && filter != language)
-        {
-            _suppressLanguageFilterProjection = true;
-            SelectedLanguageFilter = language;
-            _suppressLanguageFilterProjection = false;
-        }
-    }
-
     private bool ShouldReprojectAfterSave(TypingTextNodeViewModel node) =>
-        !IsDateGrouped && NeedsFilterReproject(node);
-
-    private bool NeedsFilterReproject(TypingTextNodeViewModel node) =>
-        HasSearchText
-        || FindVisibleItemNode(node.Id) is null
-        || (SelectedLanguageFilter is { } filter && node.Language != filter);
-
-    private void SetFilter(TypingLanguage? language) => SelectedLanguageFilter = language;
-
-    partial void OnSelectedLanguageFilterChanged(TypingLanguage? value)
-    {
-        OnPropertyChanged(nameof(IsFilterAll));
-        OnPropertyChanged(nameof(IsFilterRu));
-        OnPropertyChanged(nameof(IsFilterEn));
-        OnPropertyChanged(nameof(IsFilterBe));
-        OnItemsSnapshotReady(AllItems);
-        if (_suppressLanguageFilterProjection)
-        {
-            return;
-        }
-
-        RebuildBuiltInTree(revealSelected: ActiveTarget.Kind == LibraryTargetKind.BuiltInItem);
-        _ = ReprojectKeepingSelectionAsync();
-    }
+        !IsDateGrouped && (HasSearchText || FindVisibleItemNode(node.Id) is null);
 
     internal Task OpenCustomAsync(Guid id) => NavigateToAsync(LibraryTarget.CustomItem(id));
 
@@ -462,12 +367,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             selectTarget: LibraryTarget.CustomItem(id),
             expandSelectedParent: true);
         await OpenItemAsync(id, version);
-    }
-
-    private void ApplyEditorToNode(TypingTextNodeViewModel node, TypingTextEditorViewModel editor)
-    {
-        node.UpdateFromEditor(editor);
-        node.SetShowLanguageBadge(SelectedLanguageFilter is null);
     }
 
     private void DetachEditor()

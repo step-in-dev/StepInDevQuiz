@@ -147,7 +147,7 @@ public abstract partial class LibraryWorkspaceViewModel
     private Guid? ApplyTreeProjection(bool expandSelectedParent, bool revealTarget)
     {
         var now = NowProvider();
-        var projection = _tree.Project(SortOrder, SearchText, now, MatchesAdditionalFilter);
+        var projection = _tree.Project(SortOrder, SearchText, now);
         var revealItemId = RevealItemId(expandSelectedParent);
         var revealFolderId = ActiveTarget.Kind == LibraryTargetKind.Folder ? ActiveTarget.Id : null;
         // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
@@ -165,7 +165,7 @@ public abstract partial class LibraryWorkspaceViewModel
             }
 
             now = NowProvider();
-            projection = _tree.Project(SortOrder, SearchText, now, MatchesAdditionalFilter);
+            projection = _tree.Project(SortOrder, SearchText, now);
         }
 
         Guid? expandedParentId = null;

@@ -312,7 +312,9 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await ConfirmAsync("Удалить", DeleteConfirmMessage());
+            var confirmed = await ConfirmAsync(
+                "Удалить",
+                LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural));
             if (!confirmed)
             {
                 return;
@@ -369,9 +371,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             NotifyCaughtError(ex);
         }
     }
-
-    protected virtual string DeleteConfirmMessage() =>
-        LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural);
 
     private bool CanRenameFolder() => IsSingleFolderSelected;
 

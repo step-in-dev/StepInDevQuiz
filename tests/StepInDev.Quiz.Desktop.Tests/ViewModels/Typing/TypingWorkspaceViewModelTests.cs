@@ -26,23 +26,7 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task LanguageFilter_HidesOtherLanguages()
-    {
-        using var host = new EditorTestHost();
-        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", TypingLanguage.Ru));
-        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Cat", "The cat sits here.", TypingLanguage.En));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-
-        workspace.FilterBeCommand.Execute(null);
-
-        Assert.That(CustomTexts(workspace), Is.Empty);
-        Assert.That(BuiltInTexts(workspace).All(node => node.Language == TypingLanguage.Be), Is.True);
-        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(20));
-    }
-
-    [Test]
-    public async Task LanguageFilter_HidesRedundantLanguageBadgesAndGroupHeaders()
+    public async Task CustomAndBuiltInTrees_ShowExpectedBadgesAndLanguageGroups()
     {
         using var host = new EditorTestHost();
         host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", TypingLanguage.Ru));
@@ -54,21 +38,6 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(
             LanguageGroups(workspace).Select(node => (node.Title, node.LeafCount)),
             Is.EqualTo(new[] { ("Русский", 20), ("English", 20), ("Беларуская", 20) }));
-
-        workspace.FilterRuCommand.Execute(null);
-
-        Assert.That(CustomTexts(workspace).All(node => !node.HasBadge), Is.True);
-        Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
-        Assert.That(LanguageGroups(workspace), Is.Empty);
-        Assert.That(
-            workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().Select(node => node.Title),
-            Does.Contain("Разминка"));
-
-        workspace.FilterAllCommand.Execute(null);
-
-        Assert.That(CustomTexts(workspace).All(node => node.HasBadge), Is.True);
-        Assert.That(BuiltInTexts(workspace).All(node => !node.HasBadge), Is.True);
-        Assert.That(LanguageGroups(workspace).Any(node => node.Title == "Русский"), Is.True);
     }
 
     [Test]
@@ -88,13 +57,6 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(Category(russian, "Тексты").IsExpanded, Is.False);
         Assert.That(Category(russian, "Информатика").IsExpanded, Is.False);
         Assert.That(Category(russian, "Сложные").IsExpanded, Is.False);
-
-        workspace.FilterEnCommand.Execute(null);
-
-        var categories = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
-        Assert.That(categories.All(node => !node.IsPrimaryGroup), Is.True);
-        Assert.That(categories.Single(node => node.Title == "Разминка").IsExpanded, Is.True);
-        Assert.That(categories.Where(node => node.Title != "Разминка").All(node => !node.IsExpanded), Is.True);
     }
 
     [Test]
@@ -256,7 +218,6 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterRuCommand.Execute(null);
         await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var customChanged = false;
@@ -276,27 +237,32 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task AutosaveLanguageChange_RebuildsCustomTreeWithoutTouchingBuiltInTree()
+    public async Task AutosaveLanguageChange_UpdatesBadgeInPlaceWithoutResettingTrees()
     {
         using var host = new EditorTestHost();
         var id = Guid.NewGuid();
         host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterRuCommand.Execute(null);
         await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
+        var customChanged = false;
         var builtInChanged = false;
+        workspace.TreeRoots.CollectionChanged += (_, _) => customChanged = true;
         workspace.BuiltInRoots.CollectionChanged += (_, _) => builtInChanged = true;
+        var node = workspace.FindCustomNode(id)!;
+        Assert.That(node.BadgeText, Is.EqualTo("RU"));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Language = TypingLanguage.En;
         await editor.SaveQuietAsync();
 
-        Assert.That(workspace.FindCustomNode(id), Is.Null);
-        Assert.That(workspace.CustomItemCount, Is.EqualTo(0));
+        Assert.That(customChanged, Is.False);
         Assert.That(builtInChanged, Is.False);
-        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(20));
+        Assert.That(workspace.FindCustomNode(id), Is.SameAs(node));
+        Assert.That(node.BadgeText, Is.EqualTo("EN"));
+        Assert.That(workspace.CustomItemCount, Is.EqualTo(1));
+        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(60));
     }
 
     [Test]
@@ -348,32 +314,6 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(folder.IsExpanded, Is.False);
         Assert.That(workspace.FindCustomNode(id)!.DisplayTitle, Is.EqualTo("Конспект урока"));
         Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindCustomNode(id)));
-    }
-
-    [Test]
-    public async Task FoldState_SurvivesLanguageFilterAndCollapsedParents()
-    {
-        using var host = new EditorTestHost();
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-
-        var english = LanguageGroups(workspace).Single(node => node.Title == "English");
-        english.IsExpanded = true;
-        Category(english, "Тексты").IsExpanded = true;
-        english.IsExpanded = false;
-
-        workspace.FilterEnCommand.Execute(null);
-
-        var filtered = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
-        Assert.That(filtered.Single(node => node.Title == "Разминка").IsExpanded, Is.True);
-        Assert.That(filtered.Single(node => node.Title == "Тексты").IsExpanded, Is.False);
-
-        workspace.FilterAllCommand.Execute(null);
-
-        english = LanguageGroups(workspace).Single(node => node.Title == "English");
-        Assert.That(english.IsExpanded, Is.False);
-        Assert.That(Category(english, "Тексты").IsExpanded, Is.True);
-        Assert.That(Category(english, "Разминка").IsExpanded, Is.False);
     }
 
     [Test]

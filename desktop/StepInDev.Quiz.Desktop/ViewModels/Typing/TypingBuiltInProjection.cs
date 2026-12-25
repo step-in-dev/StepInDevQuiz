@@ -7,14 +7,13 @@ internal static class TypingBuiltInProjection
 {
     public static (IReadOnlyList<ViewModelBase> Roots, int ItemCount) Build(
         IReadOnlyList<BuiltInTypingText> builtIn,
-        TypingLanguage? languageFilter,
         string searchText,
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching)
     {
         var roots = new List<ViewModelBase>();
         var itemCount = 0;
-        var filtered = Filter(builtIn, languageFilter, searchText).ToList();
+        var filtered = Filter(builtIn, searchText).ToList();
         foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
         {
             var texts = filtered.Where(item => item.Language == language).ToList();
@@ -24,13 +23,7 @@ internal static class TypingBuiltInProjection
             }
 
             itemCount += texts.Count;
-            if (languageFilter is null)
-            {
-                roots.Add(BuildLanguageGroup(language, texts, languageFilter, groupExpanded, isSearching));
-                continue;
-            }
-
-            roots.AddRange(BuildCategoryGroups(language, texts, languageFilter, groupExpanded, isSearching));
+            roots.Add(BuildLanguageGroup(language, texts, groupExpanded, isSearching));
         }
 
         return (roots, itemCount);
@@ -39,7 +32,6 @@ internal static class TypingBuiltInProjection
     private static LibraryBuiltInGroupNodeViewModel BuildLanguageGroup(
         TypingLanguage language,
         List<BuiltInTypingText> texts,
-        TypingLanguage? languageFilter,
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching)
     {
@@ -52,8 +44,7 @@ internal static class TypingBuiltInProjection
         {
             LeafCount = texts.Count
         };
-        foreach (var categoryNode in BuildCategoryGroups(
-                     language, texts, languageFilter, groupExpanded, isSearching))
+        foreach (var categoryNode in BuildCategoryGroups(language, texts, groupExpanded, isSearching))
         {
             languageNode.Items.Add(categoryNode);
         }
@@ -64,7 +55,6 @@ internal static class TypingBuiltInProjection
     private static IEnumerable<LibraryBuiltInGroupNodeViewModel> BuildCategoryGroups(
         TypingLanguage language,
         List<BuiltInTypingText> texts,
-        TypingLanguage? languageFilter,
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching)
     {
@@ -82,9 +72,8 @@ internal static class TypingBuiltInProjection
                 continue;
             }
 
-            var key = CategoryKey(languageFilter, language, category);
-            var defaultExpanded = category == TypingCategory.Warmup
-                && (languageFilter is not null || language == TypingLanguage.Ru);
+            var key = CategoryKey(language, category);
+            var defaultExpanded = category == TypingCategory.Warmup && language == TypingLanguage.Ru;
             var categoryNode = new LibraryBuiltInGroupNodeViewModel(
                 key,
                 TypingUiCopy.CategoryLabel(category),
@@ -102,13 +91,8 @@ internal static class TypingBuiltInProjection
         }
     }
 
-    private static string CategoryKey(
-        TypingLanguage? languageFilter,
-        TypingLanguage language,
-        TypingCategory category) =>
-        languageFilter is null
-            ? $"cat:{language}:{category}"
-            : $"filter:cat:{language}:{category}";
+    private static string CategoryKey(TypingLanguage language, TypingCategory category) =>
+        $"cat:{language}:{category}";
 
     private static bool GroupExpanded(
         IReadOnlyDictionary<string, bool> groupExpanded,
@@ -120,9 +104,6 @@ internal static class TypingBuiltInProjection
 
     private static IEnumerable<BuiltInTypingText> Filter(
         IReadOnlyList<BuiltInTypingText> builtIn,
-        TypingLanguage? languageFilter,
         string searchText) =>
-        builtIn.Where(item =>
-            (languageFilter is null || item.Language == languageFilter)
-            && LibraryTreeProjection.MatchesTitleOrCode(item.Title, item.Code, searchText));
+        builtIn.Where(item => LibraryTreeProjection.MatchesTitleOrCode(item.Title, item.Code, searchText));
 }

@@ -14,9 +14,6 @@ public partial class LibraryTreeView : UserControl
     public static readonly StyledProperty<object?> ToolbarProperty =
         AvaloniaProperty.Register<LibraryTreeView, object?>(nameof(Toolbar));
 
-    public static readonly StyledProperty<object?> HeaderContentProperty =
-        AvaloniaProperty.Register<LibraryTreeView, object?>(nameof(HeaderContent));
-
     public static readonly StyledProperty<ContextMenu?> TreeContextMenuProperty =
         AvaloniaProperty.Register<LibraryTreeView, ContextMenu?>(nameof(TreeContextMenu));
 
@@ -73,12 +70,6 @@ public partial class LibraryTreeView : UserControl
     {
         get => GetValue(ToolbarProperty);
         set => SetValue(ToolbarProperty, value);
-    }
-
-    public object? HeaderContent
-    {
-        get => GetValue(HeaderContentProperty);
-        set => SetValue(HeaderContentProperty, value);
     }
 
     public ContextMenu? TreeContextMenu

@@ -355,7 +355,7 @@ public sealed class TypingWorkspaceSelectionTests
     }
 
     [AvaloniaTest]
-    public async Task NewFolder_WhileLanguageFiltered_HighlightsFolderAndAllowsAddingText()
+    public async Task NewFolder_HighlightsFolderAndAllowsAddingText()
     {
         using var host = new EditorTestHost();
         await host.Shell.TypingWorkspace.LoadAsync();
@@ -363,7 +363,6 @@ public sealed class TypingWorkspaceSelectionTests
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
-        workspace.FilterEnCommand.Execute(null);
         workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
         Dispatcher.UIThread.RunJobs();
 
@@ -384,7 +383,7 @@ public sealed class TypingWorkspaceSelectionTests
         Dispatcher.UIThread.RunJobs();
 
         var created = host.TypingTexts.Items.Values.Single();
-        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.Ru));
         Assert.That(created.FolderId, Is.EqualTo(folder.Id));
         Assert.That(workspace.FindFolderNode(folder.Id)!.ItemCount, Is.EqualTo(1));
     }

@@ -12,8 +12,7 @@ public sealed record LibraryTreeProjectionRequest(
     IReadOnlyDictionary<Guid, bool>? PreviousExpanded,
     IReadOnlySet<LibraryDateBucket>? CollapsedDateBuckets = null,
     IReadOnlyDictionary<LibraryDateBucket, bool>? PreviousDateExpanded = null,
-    DateTimeOffset? Now = null,
-    Func<LibraryItemNodeViewModel, bool>? ItemFilter = null);
+    DateTimeOffset? Now = null);
 
 public sealed record LibraryTreeProjectionResult(
     IReadOnlyList<ViewModelBase> Roots,
@@ -116,13 +115,12 @@ public static class LibraryTreeProjection
         string query,
         bool isFiltered)
     {
-        var visibleItems = VisibleItems(request);
         var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, request.SortOrder));
         var folderNodes = new List<LibraryFolderNodeViewModel>();
         var visibleItemCount = 0;
         foreach (var folder in request.Folders.OrderBy(folder => folder.Name, Natural))
         {
-            var folderItems = visibleItems.Where(item => item.FolderId == folder.Id);
+            var folderItems = request.Items.Where(item => item.FolderId == folder.Id);
             if (isFiltered && !ContainsQuery(folder.Name, query))
             {
                 folderItems = folderItems.Where(item => MatchesSearch(item, query));
@@ -148,7 +146,7 @@ public static class LibraryTreeProjection
             folderNodes.Add(node);
         }
 
-        var rootItems = visibleItems
+        var rootItems = request.Items
             .Where(item => item.FolderId is null)
             .Where(item => !isFiltered || MatchesSearch(item, query))
             .Order(itemComparer)
@@ -166,10 +164,9 @@ public static class LibraryTreeProjection
         string query,
         bool isFiltered)
     {
-        var visibleItems = VisibleItems(request);
         var folderNames = request.Folders.ToDictionary(folder => folder.Id, folder => folder.Name);
         var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, request.SortOrder));
-        var matching = visibleItems.Where(item =>
+        var matching = request.Items.Where(item =>
             !isFiltered || MatchesSearch(item, query) || MatchesFolderQuery(item, folderNames, query));
         var sorted = matching.Order(itemComparer).ToList();
         var referenceNow = request.Now ?? DateTimeOffset.Now;
@@ -215,11 +212,6 @@ public static class LibraryTreeProjection
             IsDateGrouped: true,
             sorted.Count);
     }
-
-    private static IReadOnlyList<LibraryItemNodeViewModel> VisibleItems(LibraryTreeProjectionRequest request) =>
-        request.ItemFilter is null
-            ? request.Items
-            : request.Items.Where(request.ItemFilter).ToList();
 
     private static DateTimeOffset? BucketTimestamp(LibraryItemNodeViewModel item, LibrarySortOrder sortOrder) =>
         sortOrder == LibrarySortOrder.LastAttemptNewest ? item.SortActivityAt : item.UpdatedAt;

@@ -61,29 +61,6 @@
                                        ItemIcon="{StaticResource TextDescriptionIcon}"
                                        DragFormat="x-stepindev-typing-id"
                                        CreateItemCommand="{Binding NewTextCommand}">
-                    <views:LibraryTreeView.HeaderContent>
-                        <Border Classes="typing-segment-track"
-                                Margin="0,0,0,6">
-                            <UniformGrid Columns="4">
-                                <Button Content="Все"
-                                        Classes="typing-segment"
-                                        Classes.active="{Binding IsFilterAll}"
-                                        Command="{Binding FilterAllCommand}" />
-                                <Button Content="RU"
-                                        Classes="typing-segment"
-                                        Classes.active="{Binding IsFilterRu}"
-                                        Command="{Binding FilterRuCommand}" />
-                                <Button Content="EN"
-                                        Classes="typing-segment"
-                                        Classes.active="{Binding IsFilterEn}"
-                                        Command="{Binding FilterEnCommand}" />
-                                <Button Content="BE"
-                                        Classes="typing-segment"
-                                        Classes.active="{Binding IsFilterBe}"
-                                        Command="{Binding FilterBeCommand}" />
-                            </UniformGrid>
-                        </Border>
-                    </views:LibraryTreeView.HeaderContent>
                     <views:LibraryTreeView.Toolbar>
                         <StackPanel Orientation="Horizontal"
                                     Spacing="2"

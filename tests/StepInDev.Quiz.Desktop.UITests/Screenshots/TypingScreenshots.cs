@@ -197,72 +197,6 @@ public sealed class TypingScreenshots
     }
 
     [AvaloniaTest]
-    public async Task TypingWorkspace_FilteredLanguageKeepsCustomFolders()
-    {
-        using var host = new EditorTestHost();
-        var schoolId = Guid.NewGuid();
-        var classId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingFolders.Seed(new TypingFolderSummary(classId, "6А", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(new TypingTextDetails(
-            Guid.NewGuid(),
-            "Конспект",
-            TypingLanguage.Ru,
-            "Кот сидит на окне.",
-            "AAAAAA",
-            schoolId,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow));
-        await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.FilterEnCommand.Execute(null);
-        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindFolderNode(classId));
-
-        host.Shell.SelectedSection = WorkspaceSection.Typing;
-        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
-        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
-        Dispatcher.UIThread.RunJobs();
-
-        var school = host.Shell.TypingWorkspace.TreeRoots.OfType<LibraryFolderNodeViewModel>()
-            .Single(node => node.Name == "Школа");
-        var classroom = host.Shell.TypingWorkspace.TreeRoots.OfType<LibraryFolderNodeViewModel>()
-            .Single(node => node.Name == "6А");
-        Assert.That(school.ItemCount, Is.EqualTo(0));
-        Assert.That(classroom.ItemCount, Is.EqualTo(0));
-        Assert.That(host.Shell.TypingWorkspace.SelectedNode, Is.SameAs(classroom));
-        AssertFolderRowOnScreen(window, "Школа", "0");
-        AssertFolderRowOnScreen(window, "6А", "0");
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-en-folders"));
-    }
-
-    [AvaloniaTest]
-    public async Task TypingWorkspace_FilteredRuBuiltIn()
-    {
-        using var host = new EditorTestHost();
-        await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
-        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01")!);
-        await WaitForEditor(host);
-
-        host.Shell.SelectedSection = WorkspaceSection.Typing;
-        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
-        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
-
-        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
-        Assert.That(editor.IsBuiltIn, Is.True);
-        Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
-        Assert.That(
-            EnumerateLibrary(host.Shell.TypingWorkspace.BuiltInRoots)
-                .OfType<TypingBuiltInItemNodeViewModel>()
-                .All(node => !node.HasBadge),
-            Is.True);
-        Assert.That(
-            host.Shell.TypingWorkspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>()
-                .Any(node => node.IsPrimaryGroup),
-            Is.False);
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
-    }
-
-    [AvaloniaTest]
     public async Task TypingWorkspace_AfterRapidTitleAutosave()
     {
         using var host = new EditorTestHost();
@@ -276,7 +210,6 @@ public sealed class TypingScreenshots
             rootId, "Кот", TypingLanguage.Ru, "Кот сидит на окне.", "BBBBBB", null,
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
         await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(rootId));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -302,7 +235,7 @@ public sealed class TypingScreenshots
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
         var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
         var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "LibraryTree");
-        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(3));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
         Assert.That(host.Shell.TypingWorkspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-after-rapid-title-autosave"));
@@ -379,50 +312,9 @@ public sealed class TypingScreenshots
     }
 
 
-    private static IEnumerable<ViewModelBase> EnumerateLibrary(IEnumerable<ViewModelBase> roots)
-    {
-        foreach (var node in roots)
-        {
-            yield return node;
-            if (node is LibraryBuiltInGroupNodeViewModel group)
-            {
-                foreach (var child in EnumerateLibrary(group.Items))
-                {
-                    yield return child;
-                }
-            }
-            else if (node is ILibraryGroupNode folder)
-            {
-                foreach (var child in folder.Items)
-                {
-                    yield return child;
-                }
-            }
-        }
-    }
-
     private static int TopLevelCount(TreeView tree) =>
         tree.ItemsPanelRoot?.Children.Count
         ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");
-
-    private static void AssertFolderRowOnScreen(Window window, string name, string count)
-    {
-        var row = window.GetVisualDescendants()
-            .OfType<TreeViewItem>()
-            .Single(item => item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name)
-                && item.GetVisualDescendants().OfType<TreeViewItem>()
-                    .All(child => !child.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name)));
-        Assert.That(row.IsVisible, Is.True);
-        var origin = row.TranslatePoint(new Point(0, 0), window);
-        Assert.That(origin, Is.Not.Null);
-        Assert.That(origin!.Value.Y, Is.GreaterThan(0).And.LessThan(window.Bounds.Height));
-        Assert.That(
-            row.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name && block.IsVisible),
-            Is.True);
-        Assert.That(
-            row.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == count && block.IsVisible),
-            Is.True);
-    }
 
     private static async Task WaitForEditor(EditorTestHost host)
     {

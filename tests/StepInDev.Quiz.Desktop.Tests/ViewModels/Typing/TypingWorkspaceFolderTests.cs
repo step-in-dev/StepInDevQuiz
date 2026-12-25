@@ -7,54 +7,8 @@ using StepInDev.Quiz.Domain.Typing;
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
 [TestFixture]
-public sealed class TypingWorkspaceFolderFilterTests
+public sealed class TypingWorkspaceFolderTests
 {
-    [Test]
-    public async Task LanguageFilter_KeepsCustomFoldersVisibleWithFilteredCounts()
-    {
-        using var host = new EditorTestHost();
-        var schoolId = Guid.NewGuid();
-        var emptyId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingFolders.Seed(new TypingFolderSummary(emptyId, "Пустая", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", folderId: schoolId));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-
-        workspace.FilterEnCommand.Execute(null);
-
-        var school = Folder(workspace, "Школа");
-        var empty = Folder(workspace, "Пустая");
-        Assert.That(school.ItemCount, Is.EqualTo(0));
-        Assert.That(empty.ItemCount, Is.EqualTo(0));
-        Assert.That(workspace.CustomItemCount, Is.EqualTo(0));
-        Assert.That(workspace.ShowCustomEmptyState, Is.False);
-        Assert.That(CustomTexts(workspace), Is.Empty);
-
-        workspace.FilterRuCommand.Execute(null);
-
-        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(1));
-        Assert.That(Folder(workspace, "Пустая").ItemCount, Is.EqualTo(0));
-    }
-
-    [Test]
-    public async Task LanguageFilter_KeepsSelectedFolderAcrossFilterSwitches()
-    {
-        using var host = new EditorTestHost();
-        var schoolId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", folderId: schoolId));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-        await workspace.SelectNodeAsync(workspace.FindFolderNode(schoolId));
-
-        workspace.FilterEnCommand.Execute(null);
-
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<LibraryFolderNodeViewModel>());
-        Assert.That(((LibraryFolderNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(schoolId));
-        Assert.That(workspace.IsSingleFolderSelected, Is.True);
-    }
-
     [Test]
     public async Task NewFolder_WhileBuiltInOpen_SelectsFolderWithoutReselectingBuiltIn()
     {
@@ -70,23 +24,6 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
         Assert.That(workspace.SelectedBuiltInNode, Is.Null);
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).IsBuiltIn, Is.True);
-    }
-
-    [Test]
-    public async Task LanguageFilter_WhileFolderSelectedAndBuiltInOpen_DoesNotReselectBuiltIn()
-    {
-        using var host = new EditorTestHost();
-        var folderId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
-        await workspace.SelectNodeAsync(workspace.FindFolderNode(folderId));
-
-        workspace.FilterEnCommand.Execute(null);
-
-        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
-        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
     }
 
     [Test]
@@ -111,42 +48,38 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
-    public async Task DuplicateBuiltIn_WhileFilteredToOtherLanguage_ShowsTheCopy()
+    public async Task DuplicateBuiltIn_CreatesAndOpensCustomCopy()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
         await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
-        workspace.FilterRuCommand.Execute(null);
 
         await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
 
         var copy = host.TypingTexts.Items.Values.Single();
         Assert.That(copy.Language, Is.EqualTo(TypingLanguage.Be));
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Be));
         Assert.That(workspace.FindCustomNode(copy.Id), Is.Not.Null);
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(copy.Id));
     }
 
     [Test]
-    public async Task DuplicateBuiltIn_WhenCopyFails_KeepsLanguageFilter()
+    public async Task DuplicateBuiltIn_WhenCopyFails_ShowsError()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
         await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
-        workspace.FilterRuCommand.Execute(null);
         host.TypingTexts.FailNextDuplicateBuiltIn = true;
 
         await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
 
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Ru));
         Assert.That(host.TypingTexts.Items, Is.Empty);
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Не удалось дублировать текст."]));
     }
 
     [Test]
-    public async Task DuplicateBuiltIn_UsesSelectedNodeWhenOpenEditorHasAnotherLanguage()
+    public async Task DuplicateBuiltIn_UsesSelectedBuiltInNodeWhileDirtyCustomEditorSaves()
     {
         using var host = new EditorTestHost();
         var customId = Guid.NewGuid();
@@ -155,7 +88,6 @@ public sealed class TypingWorkspaceFolderFilterTests
         await workspace.LoadAsync();
         await workspace.SelectNodeAsync(workspace.FindCustomNode(customId));
         var belarusian = workspace.FindBuiltInNode("be-warmup-01")!;
-        workspace.FilterRuCommand.Execute(null);
 
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,19 +111,17 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         var copy = host.TypingTexts.Items.Values.Single(item => item.Id != customId);
         Assert.That(copy.Language, Is.EqualTo(TypingLanguage.Be));
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Be));
         Assert.That(workspace.FindCustomNode(copy.Id), Is.Not.Null);
     }
 
     [Test]
-    public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
+    public async Task NewFolder_IsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();
         var existingId = Guid.NewGuid();
         host.TypingTexts.Seed(Details(existingId, "Cat", "The cat sits here.", TypingLanguage.En));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
         await workspace.SelectNodeAsync(workspace.FindCustomNode(existingId));
         workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
 
@@ -200,24 +130,22 @@ public sealed class TypingWorkspaceFolderFilterTests
         var folder = Folder(workspace, "6А");
         Assert.That(folder.ItemCount, Is.EqualTo(0));
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
 
         await workspace.NewTextCommand.ExecuteAsync(null);
 
         var created = host.TypingTexts.Items.Values.Single(item => item.Id != existingId);
-        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.Ru));
         Assert.That(created.FolderId, Is.EqualTo(folder.Id));
         Assert.That(Folder(workspace, "6А").ItemCount, Is.EqualTo(1));
         Assert.That(workspace.FindCustomNode(created.Id), Is.Not.Null);
     }
 
     [Test]
-    public async Task ImportTxt_WhileLanguageFiltered_PutsImportedTextInTheSelectedFolder()
+    public async Task ImportTxt_PutsImportedTextInTheSelectedFolder()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
         workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
         await workspace.NewFolderCommand.ExecuteAsync(null);
         var folder = Folder(workspace, "6А");
@@ -235,7 +163,7 @@ public sealed class TypingWorkspaceFolderFilterTests
         }
 
         var created = host.TypingTexts.Items.Values.Single();
-        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.Ru));
         Assert.That(created.FolderId, Is.EqualTo(folder.Id));
         Assert.That(created.Title, Is.EqualTo(Path.GetFileNameWithoutExtension(path)));
         Assert.That(created.Body, Is.EqualTo("The cat sits here."));
@@ -243,7 +171,7 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
-    public async Task Search_StillHidesNonMatchingFoldersEvenWhenLanguageFiltered()
+    public async Task Search_HidesNonMatchingFoldersAndClearRestoresThem()
     {
         using var host = new EditorTestHost();
         var schoolId = Guid.NewGuid();
@@ -252,7 +180,6 @@ public sealed class TypingWorkspaceFolderFilterTests
         host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", folderId: schoolId));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
 
         workspace.SearchText = "house";
 
@@ -260,7 +187,7 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         workspace.ClearSearchCommand.Execute(null);
 
-        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(0));
+        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(1));
         Assert.That(Folder(workspace, "Пустая").ItemCount, Is.EqualTo(0));
     }
 
@@ -270,37 +197,14 @@ public sealed class TypingWorkspaceFolderFilterTests
         using var host = new EditorTestHost();
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
         workspace.SearchText = "house";
         workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
 
         await workspace.NewFolderCommand.ExecuteAsync(null);
 
         Assert.That(workspace.SearchText, Is.Empty);
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
         var folder = Folder(workspace, "6А");
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
-    }
-
-    [Test]
-    public async Task RenameFolder_WhileLanguageFilteredAndCountIsZero_KeepsFolderVisibleAndSelected()
-    {
-        using var host = new EditorTestHost();
-        var schoolId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", folderId: schoolId));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
-        await workspace.SelectNodeAsync(workspace.FindFolderNode(schoolId));
-        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("Лицей");
-
-        await workspace.RenameFolderCommand.ExecuteAsync(null);
-
-        var folder = Folder(workspace, "Лицей");
-        Assert.That(folder.ItemCount, Is.EqualTo(0));
-        Assert.That(workspace.SelectedNode, Is.SameAs(folder));
-        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
     }
 
     [Test]
@@ -325,51 +229,7 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
-    public async Task DeleteFolder_WhileLanguageFilterHidesTexts_WarnsAndDeletesOnlyAfterConfirm()
-    {
-        using var host = new EditorTestHost();
-        var schoolId = Guid.NewGuid();
-        var textId = Guid.NewGuid();
-        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
-        host.TypingTexts.Seed(Details(textId, "Кот", "Кот сидит на окне.", folderId: schoolId));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-        workspace.FilterEnCommand.Execute(null);
-        await workspace.SelectNodeAsync(workspace.FindFolderNode(schoolId));
-        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(0));
-
-        string? confirmMessage = null;
-        workspace.ConfirmAsync = (_, message) =>
-        {
-            confirmMessage = message;
-            return Task.FromResult(false);
-        };
-
-        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
-
-        Assert.That(
-            confirmMessage,
-            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
-        Assert.That(workspace.FindFolderNode(schoolId), Is.Not.Null);
-        Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.True);
-
-        workspace.ConfirmAsync = (_, message) =>
-        {
-            confirmMessage = message;
-            return Task.FromResult(true);
-        };
-        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
-
-        Assert.That(
-            confirmMessage,
-            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
-        Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
-        Assert.That(workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
-        Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
-    }
-
-    [Test]
-    public async Task DeleteFolder_WhileSearchHidesSiblingTexts_UsesTheSameHiddenTextsWarning()
+    public async Task DeleteFolder_WhileSearchHidesSiblingTexts_UsesStandardConfirmAndDeletesAllTexts()
     {
         using var host = new EditorTestHost();
         var schoolId = Guid.NewGuid();
@@ -393,9 +253,7 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         await workspace.DeleteSelectedCommand.ExecuteAsync(null);
 
-        Assert.That(
-            confirmMessage,
-            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
+        Assert.That(confirmMessage, Is.EqualTo("Удалить папку «Школа» и все тексты в ней?"));
         Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
         Assert.That(host.TypingTexts.Items.ContainsKey(catId), Is.False);
         Assert.That(host.TypingTexts.Items.ContainsKey(houseId), Is.False);
@@ -449,34 +307,8 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
     }
 
-
-    private static IEnumerable<ViewModelBase> EnumerateLibrary(IEnumerable<ViewModelBase> roots)
-    {
-        foreach (var node in roots)
-        {
-            yield return node;
-            if (node is LibraryBuiltInGroupNodeViewModel group)
-            {
-                foreach (var child in EnumerateLibrary(group.Items))
-                {
-                    yield return child;
-                }
-            }
-            else if (node is ILibraryGroupNode folder)
-            {
-                foreach (var child in folder.Items)
-                {
-                    yield return child;
-                }
-            }
-        }
-    }
-
     private static LibraryFolderNodeViewModel Folder(TypingWorkspaceViewModel workspace, string name) =>
         workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(node => node.Name == name);
-
-    private static IEnumerable<TypingTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>
-        EnumerateLibrary(workspace.TreeRoots).OfType<TypingTextNodeViewModel>();
 
     private static TypingTextDetails Details(
         Guid id,

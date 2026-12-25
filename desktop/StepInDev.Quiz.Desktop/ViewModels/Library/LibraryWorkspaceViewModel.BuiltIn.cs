@@ -49,8 +49,6 @@ public abstract partial class LibraryWorkspaceViewModel
 
     public bool IsBuiltInItemSelected => SelectedBuiltInNode is not null;
 
-    protected virtual bool MatchesAdditionalFilter(LibraryItemNodeViewModel item) => true;
-
     protected virtual (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching,

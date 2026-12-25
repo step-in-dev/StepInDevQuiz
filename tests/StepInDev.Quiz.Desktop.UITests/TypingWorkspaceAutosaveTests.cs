@@ -33,15 +33,13 @@ public sealed class TypingWorkspaceAutosaveTests
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
-        workspace.FilterRuCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
         await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
 
         var builtInTree = Tree(window, "BuiltInTree");
         var customTree = Tree(window, "LibraryTree");
-        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(3));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
 
         var thread = new ThreadFlag();
@@ -56,7 +54,7 @@ public sealed class TypingWorkspaceAutosaveTests
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
-        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(3));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
         Assert.That(thread.OffUiThread, Is.False);
         Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
@@ -78,8 +76,6 @@ public sealed class TypingWorkspaceAutosaveTests
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
-        workspace.FilterRuCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
         await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
         Dispatcher.UIThread.RunJobs();
 
@@ -128,8 +124,6 @@ public sealed class TypingWorkspaceAutosaveTests
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var workspace = host.Shell.TypingWorkspace;
-        workspace.FilterRuCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
         await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
         Dispatcher.UIThread.RunJobs();
 

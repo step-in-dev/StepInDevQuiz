@@ -17,10 +17,6 @@
                 CornerRadius="8"
                 Padding="4">
             <DockPanel>
-                <ContentControl x:Name="HeaderChrome"
-                                DockPanel.Dock="Top"
-                                Content="{Binding HeaderContent, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
-                                IsVisible="{Binding HeaderContent, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Grid x:Name="SearchChrome"
                       DockPanel.Dock="Top"
                       ColumnDefinitions="*,Auto"
