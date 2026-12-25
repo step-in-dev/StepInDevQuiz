@@ -112,7 +112,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady), nameof(HasReadinessIssues), nameof(ReadinessIssueMessages))]
-    [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand), nameof(CopyQuizUrlCommand))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
@@ -705,7 +705,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private Task CopyCodeAsync() =>
         TakeCodeShareActions.CopyTextAsync(Code, CopyTextAsync, _workspace.NotifySuccess, "Код скопирован");
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsReady))]
     private Task CopyQuizUrlAsync() =>
         TakeCodeShareActions.CopyTakeUrlAsync(
             _shell.SelectedUrl,

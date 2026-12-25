@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -14,6 +15,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private bool _dirty;
     private int _editVersion;
     private string? _integrityIssue;
+    private string? _bodyBeforeNormalize;
+    private bool _applyingNormalize;
 
     public TypingTextEditorViewModel(
         MainViewModel shell,
@@ -71,6 +74,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     internal Func<string, Task<string?>>? PickSaveTxtPathAsync { get; set; }
 
+    internal Func<int>? GetBodyCaretIndex { get; set; }
+
+    internal Action<int, int>? SelectBodyRange { get; set; }
+
     public Guid Id { get; }
 
     public string? BuiltInId { get; }
@@ -100,7 +107,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady), nameof(HasReadinessIssues))]
-    [NotifyCanExecuteChangedFor(nameof(OpenInBrowserCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenInBrowserCommand), nameof(CopyUrlCommand))]
     public partial IReadOnlyList<string> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
@@ -111,7 +118,26 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public partial bool HasUnsupportedChars { get; set; }
 
     [ObservableProperty]
+    public partial bool IsIntegrityError { get; set; }
+
+    [ObservableProperty]
     public partial bool CanNormalizeForKeyboard { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanUndoNormalize { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanFindNextOffLayout { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestedLanguage), nameof(SwitchLanguageLabel))]
+    public partial TypingLanguage? SuggestedLanguage { get; set; }
+
+    public bool HasSuggestedLanguage => IsCustom && SuggestedLanguage is not null;
+
+    public string SwitchLanguageLabel => SuggestedLanguage is { } lang
+        ? $"Переключить на {TypingUiCopy.LanguageBadge(lang)}"
+        : string.Empty;
 
     [ObservableProperty]
     public partial string UnsupportedCharsSummary { get; set; } = string.Empty;
@@ -149,7 +175,16 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         QueueSave();
     }
 
-    partial void OnBodyChanged(string value) => RefreshAndQueueSave();
+    partial void OnBodyChanged(string value)
+    {
+        if (!_applyingNormalize)
+        {
+            _bodyBeforeNormalize = null;
+            CanUndoNormalize = false;
+        }
+
+        RefreshAndQueueSave();
+    }
 
     private void RefreshAndQueueSave()
     {
@@ -187,7 +222,68 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             return;
         }
 
-        Body = TypingTextNormalizer.NormalizeForKeyboard(Body, Language);
+        var normalized = TypingTextNormalizer.NormalizeForKeyboard(Body, Language);
+        if (string.Equals(normalized, Body, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _bodyBeforeNormalize = Body;
+        _applyingNormalize = true;
+        try
+        {
+            Body = normalized;
+        }
+        finally
+        {
+            _applyingNormalize = false;
+        }
+
+        CanUndoNormalize = true;
+    }
+
+    [RelayCommand]
+    private void UndoNormalize()
+    {
+        if (IsBuiltIn || _bodyBeforeNormalize is not { } previous)
+        {
+            return;
+        }
+
+        _bodyBeforeNormalize = null;
+        CanUndoNormalize = false;
+        _applyingNormalize = true;
+        try
+        {
+            Body = previous;
+        }
+        finally
+        {
+            _applyingNormalize = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SwitchToSuggestedLanguage()
+    {
+        if (IsCustom && SuggestedLanguage is { } target)
+        {
+            Language = target;
+        }
+    }
+
+    public int FindNextOffLayoutPosition(int startIndex) =>
+        TypingTextNormalizer.FindNextOffLayoutIndex(Body, Language, startIndex, preferManual: true);
+
+    [RelayCommand]
+    private void FindNextOffLayout()
+    {
+        var start = GetBodyCaretIndex?.Invoke() ?? 0;
+        var index = FindNextOffLayoutPosition(start);
+        if (index >= 0)
+        {
+            SelectBodyRange?.Invoke(index, 1);
+        }
     }
 
     [RelayCommand]
@@ -197,7 +293,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private Task CopyCodeAsync() =>
         TakeCodeShareActions.CopyTextAsync(Code, CopyTextAsync, _workspace.NotifySuccess, "Код скопирован");
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsReady))]
     private Task CopyUrlAsync() =>
         TakeCodeShareActions.CopyTakeUrlAsync(
             _shell.SelectedUrl,
@@ -320,23 +416,27 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             : Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
         var isBodyOverLimit = (Body?.Length ?? 0) > TypingLimits.MaxBodyLength;
         IsBodyOverLimit = isBodyOverLimit;
+        var wordLabel = RussianCopy.Plural(stats.WordCount, "слово", "слова", "слов");
         StatsText = isBodyOverLimit
-            ? $"{stats.CharCount} / {TypingLimits.MaxBodyLength} зн. · {stats.WordCount} слов · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин"
-            : $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин";
+            ? $"{stats.CharCount} / {TypingLimits.MaxBodyLength} зн. · {stats.WordCount} {wordLabel} · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин"
+            : $"{stats.CharCount} зн. · {stats.WordCount} {wordLabel} · ~{minutes} мин при {TypingTextNormalizer.EstimatedCharsPerMinute} зн/мин";
 
         if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)
         {
-            ShowIntegrityIssue("Название текста не должно превышать 120 символов.");
+            ShowIntegrityIssue("Название текста не должно превышать 120 символов.", allowNormalize: false);
             return;
         }
 
         if (isBodyOverLimit)
         {
-            ShowIntegrityIssue("Текст не должен превышать 4000 символов.");
+            ShowIntegrityIssue(
+                "Текст не должен превышать 4000 символов.",
+                allowNormalize: IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language));
             return;
         }
 
         _integrityIssue = null;
+        IsIntegrityError = false;
         var draft = TypingText.Create(
             Title ?? string.Empty,
             Language,
@@ -346,18 +446,23 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             string.IsNullOrWhiteSpace(Code) ? "AAAAAA" : Code);
         var readiness = TypingReadiness.Check(draft);
         ReadinessIssues = readiness.Issues;
-        var layoutIssue = TypingReadiness.LayoutIssue(Body, Language);
-        HasUnsupportedChars = layoutIssue is not null;
-        CanNormalizeForKeyboard = IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language);
-        UnsupportedCharsSummary = layoutIssue ?? string.Empty;
+        var diagnosis = TypingReadiness.DiagnoseLayout(Body, Language);
+        HasUnsupportedChars = diagnosis.Summary is not null;
+        CanNormalizeForKeyboard = IsCustom && diagnosis.CanNormalize;
+        CanFindNextOffLayout = IsCustom && diagnosis.HasManualOffLayoutChars;
+        SuggestedLanguage = IsCustom ? diagnosis.SuggestedLanguage : null;
+        UnsupportedCharsSummary = diagnosis.Summary ?? string.Empty;
     }
 
-    private void ShowIntegrityIssue(string message)
+    private void ShowIntegrityIssue(string message, bool allowNormalize)
     {
         _integrityIssue = message;
+        IsIntegrityError = true;
         ReadinessIssues = [message];
         HasUnsupportedChars = true;
-        CanNormalizeForKeyboard = false;
+        CanNormalizeForKeyboard = allowNormalize;
+        CanFindNextOffLayout = false;
+        SuggestedLanguage = null;
         UnsupportedCharsSummary = message;
     }
 }

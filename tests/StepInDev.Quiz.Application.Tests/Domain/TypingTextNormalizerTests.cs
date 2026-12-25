@@ -108,4 +108,108 @@ public sealed class TypingTextNormalizerTests
         Assert.That(stats.CharCount, Is.EqualTo(expectedChars));
         Assert.That(stats.EstimatedSeconds, Is.EqualTo(expectedSeconds));
     }
+
+    [Test]
+    public void NormalizeSpaces_TrimsAndCollapsesOnlyAsciiSpaces()
+    {
+        Assert.That(TypingTextNormalizer.NormalizeSpaces(null), Is.Empty);
+        Assert.That(
+            TypingTextNormalizer.NormalizeSpaces("  Кот   сидит  на окне.  "),
+            Is.EqualTo("Кот сидит на окне."));
+        Assert.That(
+            TypingTextNormalizer.NormalizeSpaces("  «Кот»   —\tокно  "),
+            Is.EqualTo("«Кот» —\tокно"));
+    }
+
+    [Test]
+    public void NormalizeForKeyboard_HandlesFormCInvisiblesAndExtraUnicodeTypography()
+    {
+        var decomposedRu = "май\u0301 и\u0306 е\u0308".Normalize(System.Text.NormalizationForm.FormD);
+        var normalizedRu = TypingTextNormalizer.NormalizeForKeyboard(decomposedRu, TypingLanguage.Ru);
+        Assert.That(normalizedRu, Is.EqualTo("май й ё"));
+
+        var decomposedBe = "у\u0306".Normalize(System.Text.NormalizationForm.FormD);
+        Assert.That(TypingTextNormalizer.NormalizeForKeyboard(decomposedBe, TypingLanguage.Be), Is.EqualTo("ў"));
+
+        var artifacts = "\uFEFFтест\u00ADсло\u200Bво\u0301\u2010один\u2012два\u2015три\u2002\u2003четыре";
+        Assert.That(
+            TypingTextNormalizer.NormalizeForKeyboard(artifacts, TypingLanguage.Ru),
+            Is.EqualTo("тестслово-один-два-три четыре"));
+    }
+
+    [Test]
+    public void CanImproveByNormalize_AllowsOverLimitWhenLengthShrinks()
+    {
+        var overLimitWithSpaces = new string('а', TypingLimits.MaxBodyLength) + "   ";
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(overLimitWithSpaces, TypingLanguage.Ru), Is.True);
+
+        var overLimitClean = new string('а', TypingLimits.MaxBodyLength + 1);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize(overLimitClean, TypingLanguage.Ru), Is.False);
+    }
+
+    [Test]
+    public void DiagnoseLayout_DeduplicatesCrlfAndSeparatesLineBreaks()
+    {
+        var crlf = TypingReadiness.DiagnoseLayout("Первая строка\r\nвторая строка.", TypingLanguage.Ru);
+        Assert.That(crlf.HasLineBreaksOrTabs, Is.True);
+        Assert.That(crlf.HasOffLayoutChars, Is.False);
+        Assert.That(crlf.HasManualOffLayoutChars, Is.False);
+        Assert.That(
+            crlf.Summary,
+            Is.EqualTo("Тренажёр печатает текст в одну строку — переносы строк нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+
+        var tabOnly = TypingReadiness.DiagnoseLayout("Первая\tвторая строка.", TypingLanguage.Ru);
+        Assert.That(
+            tabOnly.Summary,
+            Is.EqualTo("Тренажёр печатает текст в одну строку — табуляцию нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+
+        var both = TypingReadiness.DiagnoseLayout("Первая\r\n\tвторая строка.", TypingLanguage.Ru);
+        Assert.That(
+            both.Summary,
+            Is.EqualTo("Тренажёр печатает текст в одну строку — переносы строк и табуляцию нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры»."));
+    }
+
+    [Test]
+    public void DiagnoseLayout_LabelsScriptsInvisiblesAndTruncatesOverSix()
+    {
+        var homoglyph = TypingReadiness.DiagnoseLayout("Привет мир e и\u00A0тест\u00ADдом\u0301", TypingLanguage.Ru);
+        Assert.That(homoglyph.Summary, Does.Contain("e (лат.)"));
+        Assert.That(homoglyph.Summary, Does.Contain("неразрывный пробел"));
+        Assert.That(homoglyph.Summary, Does.Contain("мягкий перенос"));
+        Assert.That(homoglyph.Summary, Does.Contain("знак ударения"));
+
+        var beInRu = TypingReadiness.DiagnoseLayout("Привет і тут.", TypingLanguage.Ru);
+        Assert.That(beInRu.Summary, Does.Contain("і (бел.)"));
+
+        var ruInBe = TypingReadiness.DiagnoseLayout("Прывітанне и тут.", TypingLanguage.Be);
+        Assert.That(ruInBe.Summary, Does.Contain("и (рус.)"));
+
+        var cyrInEn = TypingReadiness.DiagnoseLayout("Hello world а.", TypingLanguage.En);
+        Assert.That(cyrInEn.Summary, Does.Contain("а (кир.)"));
+
+        var many = TypingReadiness.DiagnoseLayout("Привет @#$^&~<>.", TypingLanguage.Ru);
+        Assert.That(many.Summary, Does.Contain(" и ещё 2"));
+    }
+
+    [Test]
+    public void FindNextOffLayoutIndex_AdvancesAndWrapsManualOffenders()
+    {
+        var text = "Привет\ne мир @ тут e.";
+        var first = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, 0, preferManual: true);
+        Assert.That(first, Is.EqualTo(text.IndexOf('e')));
+
+        var second = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, first + 1, preferManual: true);
+        Assert.That(second, Is.EqualTo(text.IndexOf('@')));
+
+        var third = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, second + 1, preferManual: true);
+        Assert.That(third, Is.EqualTo(text.LastIndexOf('e')));
+
+        var wrapped = TypingTextNormalizer.FindNextOffLayoutIndex(text, TypingLanguage.Ru, third + 1, preferManual: true);
+        Assert.That(wrapped, Is.EqualTo(first));
+
+        var onlyBreak = "Первая\nвторая строка.";
+        Assert.That(
+            TypingTextNormalizer.FindNextOffLayoutIndex(onlyBreak, TypingLanguage.Ru, 0, preferManual: true),
+            Is.EqualTo(-1));
+    }
 }

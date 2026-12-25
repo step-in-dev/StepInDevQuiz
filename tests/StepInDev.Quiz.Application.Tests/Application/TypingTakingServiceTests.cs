@@ -41,7 +41,7 @@ public sealed class TypingTakingServiceTests
         Assert.That(ex!.Message, Is.EqualTo("Текст ещё не готов к прохождению."));
         Assert.That(
             ex.Issues,
-            Does.Contain("В тексте есть символы, которых нет на клавиатуре: «, ». Нажмите «Нормализовать для клавиатуры»."));
+            Does.Contain("В тексте есть символы вне раскладки RU: «, ». Нажмите «Нормализовать для клавиатуры»."));
     }
 
     [Test]
@@ -97,6 +97,49 @@ public sealed class TypingTakingServiceTests
         var ex = Assert.ThrowsAsync<TypingTextNotFoundException>(() => taking.GetStudentCatalog("ABCDEF"));
         Assert.That(ex!.Message, Does.Contain("ABCDEF"));
         Assert.That(await repository.GetCatalogConfig(), Is.Null);
+    }
+
+    [Test]
+    public async Task GetStudentTextAndCatalog_NormalizeExtraSpaces()
+    {
+        var (taking, texts, _, catalog) = Create();
+        var settings = await catalog.GetSettings();
+        var id = await texts.Create("Пробелы", TypingLanguage.Ru, "  Кот   сидит  на окне.  ", folderId: null);
+        var custom = await texts.GetById(id);
+        await catalog.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+            EnableRu: true,
+            EnableEn: false,
+            EnableBe: false,
+            ShowBuiltIn: false,
+            ShowCustom: true));
+
+        var doc = await taking.GetStudentText(custom.Code);
+        var catalogDoc = await taking.GetStudentCatalog(settings.Code);
+
+        Assert.That(doc.Body, Is.EqualTo("Кот сидит на окне."));
+        Assert.That(catalogDoc.Items.Single().CharCount, Is.EqualTo("Кот сидит на окне.".Length));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_SortsCustomItemsAlphabetically()
+    {
+        var (taking, texts, _, catalog) = Create();
+        var settings = await catalog.GetSettings();
+        await texts.Create("Яблоко", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await texts.Create("Арбуз", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await texts.Create("Банан", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await catalog.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+            EnableRu: true,
+            EnableEn: false,
+            EnableBe: false,
+            ShowBuiltIn: false,
+            ShowCustom: true));
+
+        var catalogDoc = await taking.GetStudentCatalog(settings.Code);
+
+        Assert.That(
+            catalogDoc.Items.Select(item => item.Title).ToList(),
+            Is.EqualTo(["Арбуз", "Банан", "Яблоко"]));
     }
 
     private static (

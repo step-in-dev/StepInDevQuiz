@@ -51,18 +51,17 @@ public sealed class FakeTypingTextService : ITypingTextService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var id = Guid.NewGuid();
-        var now = DateTimeOffset.UtcNow;
-        _items[id] = new TypingTextDetails(
-            id,
-            title?.Trim() ?? string.Empty,
-            language,
-            body ?? string.Empty,
-            JoinCode.Generate(),
-            folderId,
-            now,
-            now);
-        return Task.FromResult(id);
+        var text = TypingText.Create(title, language, body, folderId, TimeProvider.System);
+        _items[text.Id] = new TypingTextDetails(
+            text.Id,
+            text.Title,
+            text.Language,
+            text.Body,
+            text.Code,
+            text.FolderId,
+            text.CreatedAt,
+            text.UpdatedAt);
+        return Task.FromResult(text.Id);
     }
 
     public async Task Update(

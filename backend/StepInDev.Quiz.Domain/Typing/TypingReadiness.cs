@@ -1,9 +1,21 @@
+using System.Globalization;
+
 namespace StepInDev.Quiz.Domain.Typing;
 
 public sealed record TypingReadinessResult(bool IsReady, IReadOnlyList<string> Issues);
 
+public sealed record TypingLayoutDiagnosis(
+    string? Summary,
+    bool HasLineBreaksOrTabs,
+    bool HasOffLayoutChars,
+    bool CanNormalize,
+    bool HasManualOffLayoutChars,
+    TypingLanguage? SuggestedLanguage);
+
 public static class TypingReadiness
 {
+    private const int MaxListedChars = 6;
+
     public static TypingReadinessResult Check(TypingText text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -24,41 +36,208 @@ public static class TypingReadiness
         return new TypingReadinessResult(issues.Count == 0, issues);
     }
 
-    public static string? LayoutIssue(string? body, TypingLanguage language)
+    public static string? LayoutIssue(string? body, TypingLanguage language) =>
+        DiagnoseLayout(body, language).Summary;
+
+    public static TypingLayoutDiagnosis DiagnoseLayout(string? body, TypingLanguage language)
     {
         var untypable = TypingTextNormalizer.FindOffLayoutChars(body, language);
         if (untypable.Count == 0)
         {
-            return null;
+            return new TypingLayoutDiagnosis(null, false, false, false, false, null);
         }
 
-        var listed = FormatChars(untypable);
-        if (!TypingTextNormalizer.CanImproveByNormalize(body, language))
-        {
-            return $"В тексте есть символы, которых нет на клавиатуре: {listed}. Уберите их или смените язык текста.";
-        }
-
+        var lineBreaks = untypable.Where(TypingTextNormalizer.IsLineBreakOrTab).ToList();
+        var other = untypable.Where(ch => !TypingTextNormalizer.IsLineBreakOrTab(ch)).ToList();
+        var canNormalize = TypingTextNormalizer.CanImproveByNormalize(body, language);
         var remaining = TypingTextNormalizer.FindOffLayoutChars(
             TypingTextNormalizer.NormalizeForKeyboard(body, language),
             language);
-        if (remaining.Count == 0)
+        var hasManual = remaining.Count > 0;
+        var suggested = hasManual ? TypingLanguageDetector.SuggestLanguageSwitch(body, language) : null;
+
+        var summary = BuildSummary(language, lineBreaks, other, canNormalize, hasManual, suggested);
+        return new TypingLayoutDiagnosis(
+            summary,
+            HasLineBreaksOrTabs: lineBreaks.Count > 0,
+            HasOffLayoutChars: other.Count > 0,
+            CanNormalize: canNormalize,
+            HasManualOffLayoutChars: hasManual,
+            SuggestedLanguage: suggested);
+    }
+
+    private static string BuildSummary(
+        TypingLanguage language,
+        IReadOnlyList<char> lineBreaks,
+        List<char> other,
+        bool canNormalize,
+        bool hasManual,
+        TypingLanguage? suggested)
+    {
+        if (other.Count == 0)
         {
-            return $"В тексте есть символы, которых нет на клавиатуре: {listed}. Нажмите «Нормализовать для клавиатуры».";
+            return BuildLineBreakOnlySummary(lineBreaks);
         }
 
-        return $"В тексте есть символы, которых нет на клавиатуре: {listed}. Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста.";
+        var listed = FormatChars(other, language);
+        var currentBadge = LanguageBadge(language);
+        if (suggested is { } target)
+        {
+            return $"Похоже, текст на языке {LanguageLabel(target)}, а выбрана раскладка {currentBadge}. Переключите язык текста или уберите символы вне раскладки: {listed}.";
+        }
+
+        var prefix = BuildOffLayoutPrefix(lineBreaks, currentBadge, listed);
+        return prefix + BuildActionSuffix(canNormalize, hasManual);
     }
 
-    private static string FormatChars(IReadOnlyList<char> chars)
+    private static string BuildLineBreakOnlySummary(IReadOnlyList<char> lineBreaks)
     {
-        var shown = chars.Take(6).Select(FormatChar);
-        return string.Join(", ", shown);
+        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
+        var hasTab = lineBreaks.Any(ch => ch == '\t');
+        var what = (hasBreak, hasTab) switch
+        {
+            (true, true) => "переносы строк и табуляцию",
+            (true, false) => "переносы строк",
+            _ => "табуляцию"
+        };
+        return $"Тренажёр печатает текст в одну строку — {what} нужно заменить пробелами. Нажмите «Нормализовать для клавиатуры».";
     }
 
-    private static string FormatChar(char ch) => ch switch
+    private static string BuildOffLayoutPrefix(
+        IReadOnlyList<char> lineBreaks,
+        string currentBadge,
+        string listed)
     {
-        '\n' or '\r' => "перенос строки",
-        '\t' => "табуляция",
-        _ => ch.ToString()
+        if (lineBreaks.Count == 0)
+        {
+            return $"В тексте есть символы вне раскладки {currentBadge}: {listed}.";
+        }
+
+        var hasBreak = lineBreaks.Any(ch => ch is '\r' or '\n');
+        var breakKind = hasBreak ? "переносы строк" : "табуляция";
+        return $"В тексте есть {breakKind} и символы вне раскладки {currentBadge}: {listed}.";
+    }
+
+    private static string BuildActionSuffix(bool canNormalize, bool hasManual)
+    {
+        if (!canNormalize)
+        {
+            return " Уберите их или смените язык текста.";
+        }
+
+        return hasManual
+            ? " Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."
+            : " Нажмите «Нормализовать для клавиатуры».";
+    }
+
+    private static string LanguageBadge(TypingLanguage language) => language switch
+    {
+        TypingLanguage.En => "EN",
+        TypingLanguage.Be => "BE",
+        _ => "RU"
     };
+
+    private static string LanguageLabel(TypingLanguage language) => language switch
+    {
+        TypingLanguage.En => "English (EN)",
+        TypingLanguage.Be => "Беларуская (BE)",
+        _ => "Русский (RU)"
+    };
+
+    private static string FormatChars(IReadOnlyList<char> chars, TypingLanguage language)
+    {
+        var labels = chars
+            .Select(ch => FormatChar(ch, language))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var shown = string.Join(", ", labels.Take(MaxListedChars));
+        return labels.Count > MaxListedChars
+            ? $"{shown} и ещё {labels.Count - MaxListedChars}"
+            : shown;
+    }
+
+    private static string FormatChar(char ch, TypingLanguage language)
+    {
+        var special = FormatSpecialChar(ch);
+        if (special is not null)
+        {
+            return special;
+        }
+
+        var script = FormatScriptMismatch(ch, language);
+        if (script is not null)
+        {
+            return script;
+        }
+
+        return IsControlOrFormat(ch) ? $"U+{(int)ch:X4}" : ch.ToString();
+    }
+
+    private static string? FormatSpecialChar(char ch)
+    {
+        if (ch is '\n' or '\r')
+        {
+            return "перенос строки";
+        }
+
+        if (ch == '\t')
+        {
+            return "табуляция";
+        }
+
+        if (ch == '\u00A0')
+        {
+            return "неразрывный пробел";
+        }
+
+        if (TypingTextNormalizer.IsSpecialSpace(ch))
+        {
+            return "пробел (спец.)";
+        }
+
+        if (ch == '\u00AD')
+        {
+            return "мягкий перенос";
+        }
+
+        if (TypingTextNormalizer.IsZeroWidthOrBom(ch))
+        {
+            return "невидимый символ";
+        }
+
+        if (ch == '\u0301')
+        {
+            return "знак ударения";
+        }
+
+        return TypingTextNormalizer.IsCombiningMark(ch) ? "диакритика" : null;
+    }
+
+    private static string? FormatScriptMismatch(char ch, TypingLanguage language)
+    {
+        if (language != TypingLanguage.En && TypingTextNormalizer.IsAsciiLatinLetter(ch))
+        {
+            return $"{ch} (лат.)";
+        }
+
+        if (language != TypingLanguage.Be && TypingTextNormalizer.IsBelarusianOnlyLetter(ch))
+        {
+            return $"{ch} (бел.)";
+        }
+
+        if (language == TypingLanguage.Be && TypingTextNormalizer.IsRussianOnlyLetter(ch))
+        {
+            return $"{ch} (рус.)";
+        }
+
+        if (language == TypingLanguage.En && TypingTextNormalizer.IsCyrillicLetter(ch))
+        {
+            return $"{ch} (кир.)";
+        }
+
+        return null;
+    }
+
+    private static bool IsControlOrFormat(char ch) =>
+        char.IsControl(ch) || CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format;
 }

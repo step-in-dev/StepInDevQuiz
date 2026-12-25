@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -20,6 +21,10 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     public int WordCount { get; private set; }
 
+    public bool IsReady { get; private set; } = true;
+
+    public override bool IsNotReady => !IsReady;
+
     public override string BadgeText => _languageBadge;
 
     public override bool HasBadge => true;
@@ -31,6 +36,7 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         Language = entry.Language;
         CharCount = entry.CharCount;
         WordCount = entry.WordCount;
+        IsReady = entry.IsReady;
         SearchCode = entry.Code;
         CreatedAt = entry.CreatedAt;
         UpdatedAt = entry.UpdatedAt;
@@ -38,6 +44,7 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         DisplayTitle = FormatDisplayTitle(entry.Title);
         TreeTitle = DisplayTitle;
         OnPropertyChanged(nameof(BadgeText));
+        OnPropertyChanged(nameof(IsNotReady));
         RefreshToolTip();
     }
 
@@ -63,7 +70,8 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
             CreatedAt,
             UpdatedAt,
             ToolTipFolderName,
-            ToolTipDisplayOffset);
+            ToolTipDisplayOffset,
+            isReady: IsReady);
     }
 }
 
@@ -94,7 +102,7 @@ public sealed class TypingBuiltInItemNodeViewModel : LibraryBuiltInItemNodeViewM
 internal static class TypingUiCopy
 {
     public static string FormatTextStats(int charCount, int wordCount) =>
-        $"{charCount} зн. · {wordCount} слов";
+        $"{charCount} зн. · {wordCount} {RussianCopy.Plural(wordCount, "слово", "слова", "слов")}";
 
     public static string LanguageBadge(TypingLanguage language) => language switch
     {

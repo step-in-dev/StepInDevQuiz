@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace StepInDev.Quiz.Domain.Typing;
@@ -6,8 +7,10 @@ public static class TypingTextNormalizer
 {
     private const string RuPunctuation = "!\"№;%:?*()_+-=.,/\\";
     private const string BePunctuation = "!\"№;%:?*()_+-=.,/'\\";
+    private const string TypographicDashes = "—–−‑\u2010\u2012\u2015";
+    private const string RussianOnlyLetters = "ИиЩщЪъ";
 
-    public static string NormalizeForKeyboard(string? text, TypingLanguage language)
+    public static string NormalizeSpaces(string? text)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -18,11 +21,32 @@ public static class TypingTextNormalizer
         var pendingSpace = false;
         foreach (var ch in text)
         {
+            AppendMapped(builder, ch, ref pendingSpace);
+        }
+
+        return builder.ToString();
+    }
+
+    public static string NormalizeForKeyboard(string? text, TypingLanguage language)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var composed = text.Normalize(NormalizationForm.FormC);
+        var builder = new StringBuilder(composed.Length);
+        var pendingSpace = false;
+        foreach (var ch in composed)
+        {
+            if (IsStrippedArtifact(ch))
+            {
+                continue;
+            }
+
             if (ch == '…')
             {
-                AppendMapped(builder, '.', ref pendingSpace);
-                AppendMapped(builder, '.', ref pendingSpace);
-                AppendMapped(builder, '.', ref pendingSpace);
+                AppendEllipsis(builder, ref pendingSpace);
                 continue;
             }
 
@@ -35,6 +59,13 @@ public static class TypingTextNormalizer
         }
 
         return builder.ToString();
+    }
+
+    private static void AppendEllipsis(StringBuilder builder, ref bool pendingSpace)
+    {
+        AppendMapped(builder, '.', ref pendingSpace);
+        AppendMapped(builder, '.', ref pendingSpace);
+        AppendMapped(builder, '.', ref pendingSpace);
     }
 
     private static void AppendMapped(StringBuilder builder, char mapped, ref bool pendingSpace)
@@ -69,7 +100,79 @@ public static class TypingTextNormalizer
             return false;
         }
 
-        return FindOffLayoutChars(body, language).Any(ch => !normalized.Contains(ch));
+        if (body.Length > TypingLimits.MaxBodyLength && normalized.Length < body.Length)
+        {
+            return true;
+        }
+
+        var before = FindOffLayoutChars(body, language);
+        var after = FindOffLayoutChars(normalized, language);
+        return after.Count < before.Count || before.Any(ch => !normalized.Contains(ch));
+    }
+
+    public static int FindNextOffLayoutIndex(
+        string? text,
+        TypingLanguage language,
+        int startIndex,
+        bool preferManual = true)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return -1;
+        }
+
+        var clamped = Math.Clamp(startIndex, 0, text.Length);
+        var match = ScanOffLayout(text, language, clamped, text.Length, preferManual);
+        return match >= 0 ? match : ScanOffLayout(text, language, 0, clamped, preferManual);
+    }
+
+    private static int ScanOffLayout(
+        string text,
+        TypingLanguage language,
+        int from,
+        int to,
+        bool preferManual)
+    {
+        for (var i = from; i < to; i++)
+        {
+            var isMatch = preferManual
+                ? IsManualOffLayoutAt(text, i, language)
+                : !IsAllowedOnLayout(text[i], language);
+            if (isMatch)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsManualOffLayoutAt(string text, int index, TypingLanguage language)
+    {
+        var ch = text[index];
+        if (IsAllowedOnLayout(ch, language) || IsStrippedArtifact(ch))
+        {
+            return false;
+        }
+
+        if (IsCombiningMark(ch) && IsComposedWithPreviousAllowed(text, index, language))
+        {
+            return false;
+        }
+
+        var mapped = NormalizeForKeyboard(ch.ToString(), language);
+        return mapped.Length > 0 && FindOffLayoutChars(mapped, language).Count > 0;
+    }
+
+    private static bool IsComposedWithPreviousAllowed(string text, int index, TypingLanguage language)
+    {
+        if (index <= 0)
+        {
+            return false;
+        }
+
+        var composed = text.Substring(index - 1, 2).Normalize(NormalizationForm.FormC);
+        return composed.All(ch => IsAllowedOnLayout(ch, language));
     }
 
     private static List<char> FindRejectedChars(string? text, Func<char, bool> isAllowed)
@@ -104,6 +207,16 @@ public static class TypingTextNormalizer
 
         return text.All(ch => IsAllowedOnLayout(ch, language));
     }
+
+    public static bool IsAllowedOnLayout(char ch, TypingLanguage language) => language switch
+    {
+        TypingLanguage.En => ch is >= ' ' and <= '~',
+        TypingLanguage.Ru => IsRuChar(ch),
+        TypingLanguage.Be => IsBeChar(ch),
+        _ => false
+    };
+
+    public static bool IsLineBreakOrTab(char ch) => ch is '\r' or '\n' or '\t';
 
     public const int EstimatedCharsPerMinute = 80;
 
@@ -148,6 +261,18 @@ public static class TypingTextNormalizer
         return IsNormalizedSpace(ch) ? ' ' : ch;
     }
 
+    internal static bool IsStrippedArtifact(char ch) =>
+        ch == '\u00AD' || ch == '\u0301' || IsZeroWidthOrBom(ch);
+
+    internal static bool IsCombiningMark(char ch) =>
+        CharUnicodeInfo.GetUnicodeCategory(ch) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark;
+
+    internal static bool IsSpecialSpace(char ch) =>
+        (ch >= '\u2002' && ch <= '\u200A') || ch is '\u202F' or '\u205F' || ch == '\u3000';
+
+    internal static bool IsZeroWidthOrBom(char ch) =>
+        ch is '\u200B' or '\u200C' or '\u200D' or '\uFEFF';
+
     private static bool IsTypographicDoubleQuote(char ch) =>
         ch is '«' or '»' || ch is '„' or '“' || ch == '”';
 
@@ -155,10 +280,10 @@ public static class TypingTextNormalizer
         ch is '‘' or '’' || ch is '‚' or 'ʼ' || ch == '´';
 
     private static bool IsTypographicDash(char ch) =>
-        ch is '—' or '–' || ch is '−' or '‑';
+        TypographicDashes.Contains(ch);
 
     private static bool IsNormalizedSpace(char ch) =>
-        ch is '\r' or '\n' || ch == '\t' || ch is '\u00A0' or '\u2009' || ch == '\u202F';
+        IsLineBreakOrTab(ch) || ch == '\u00A0' || IsSpecialSpace(ch);
 
     private static bool IsKeyboardChar(char ch)
     {
@@ -167,16 +292,8 @@ public static class TypingTextNormalizer
             return true;
         }
 
-        return IsRussianLetter(ch) || IsBelarusianLetter(ch) || ch == '№';
+        return IsCyrillicLetter(ch) || ch == '№';
     }
-
-    private static bool IsAllowedOnLayout(char ch, TypingLanguage language) => language switch
-    {
-        TypingLanguage.En => ch is >= ' ' and <= '~',
-        TypingLanguage.Ru => IsRuChar(ch),
-        TypingLanguage.Be => IsBeChar(ch),
-        _ => false
-    };
 
     private static bool IsRuChar(char ch) =>
         ch is ' ' or (>= '0' and <= '9')
@@ -185,25 +302,30 @@ public static class TypingTextNormalizer
 
     private static bool IsBeChar(char ch)
     {
-        if (IsAbsentFromBelarusianLayout(ch))
+        if (IsRussianOnlyLetter(ch))
         {
             return false;
         }
 
         return ch is ' ' or (>= '0' and <= '9')
-            || IsRussianLetter(ch)
-            || IsBelarusianLetter(ch)
+            || IsCyrillicLetter(ch)
             || BePunctuation.Contains(ch);
     }
 
-    private static bool IsAbsentFromBelarusianLayout(char ch) =>
-        ch is 'И' or 'и' || ch is 'Щ' or 'щ' || ch is 'Ъ' or 'ъ';
+    internal static bool IsAsciiLatinLetter(char ch) =>
+        ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
+
+    internal static bool IsRussianOnlyLetter(char ch) =>
+        RussianOnlyLetters.Contains(ch);
+
+    internal static bool IsBelarusianOnlyLetter(char ch) =>
+        ch is 'І' or 'і' or 'Ў' or 'ў';
+
+    internal static bool IsCyrillicLetter(char ch) =>
+        IsRussianLetter(ch) || IsBelarusianOnlyLetter(ch);
 
     private static bool IsRussianLetter(char ch) =>
-        ch is >= 'А' and <= 'я' || ch is 'Ё' or 'ё';
-
-    private static bool IsBelarusianLetter(char ch) =>
-        ch is 'І' or 'і' || ch is 'Ў' or 'ў';
+        ch is (>= 'А' and <= 'я') or 'Ё' or 'ё';
 
     private static int CountWords(string text)
     {

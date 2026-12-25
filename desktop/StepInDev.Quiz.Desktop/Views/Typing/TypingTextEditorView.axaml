@@ -32,6 +32,7 @@
                         <ComboBox Grid.Column="1"
                                   ItemsSource="{Binding LanguageOptions}"
                                   SelectedItem="{Binding SelectedLanguageOption}"
+                                  ToolTip.Tip="Язык и раскладка клавиатуры"
                                   MinWidth="76"
                                   VerticalAlignment="Center">
                             <ComboBox.ItemTemplate>
@@ -125,20 +126,29 @@
 
         <Border DockPanel.Dock="Top"
                 IsVisible="{Binding HasUnsupportedChars}"
-                Background="{StaticResource AppWarningWashBrush}"
-                BorderBrush="{StaticResource AppWarningBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Padding="12,8"
+                Classes="typing-banner"
+                Classes.error="{Binding IsIntegrityError}"
                 Margin="0,0,0,8">
             <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Classes="typing-secondary warning"
-                        Content="Нормализовать для клавиатуры"
-                        Command="{Binding NormalizeForKeyboardCommand}"
-                        IsVisible="{Binding CanNormalizeForKeyboard}"
-                        Margin="12,0,0,0"
-                        VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center">
+                    <Button Classes="typing-secondary warning"
+                            Content="{Binding SwitchLanguageLabel}"
+                            Command="{Binding SwitchToSuggestedLanguageCommand}"
+                            IsVisible="{Binding HasSuggestedLanguage}" />
+                    <Button Classes="typing-secondary warning"
+                            Classes.error="{Binding IsIntegrityError}"
+                            Content="Нормализовать для клавиатуры"
+                            Command="{Binding NormalizeForKeyboardCommand}"
+                            IsVisible="{Binding CanNormalizeForKeyboard}" />
+                    <Button Classes="typing-secondary warning"
+                            Content="Найти следующий"
+                            Command="{Binding FindNextOffLayoutCommand}"
+                            IsVisible="{Binding CanFindNextOffLayout}" />
+                </StackPanel>
                 <TextBlock Text="{Binding UnsupportedCharsSummary}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center" />
@@ -147,14 +157,24 @@
 
         <Border DockPanel.Dock="Bottom"
                 Padding="4,6,0,0">
-            <TextBlock Text="{Binding StatsText}"
-                       Classes="typing-stats"
-                       Classes.over-limit="{Binding IsBodyOverLimit}" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Classes="typing-undo-link"
+                        Content="Отменить нормализацию"
+                        Command="{Binding UndoNormalizeCommand}"
+                        IsVisible="{Binding CanUndoNormalize}"
+                        VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatsText}"
+                           Classes="typing-stats"
+                           Classes.over-limit="{Binding IsBodyOverLimit}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
         </Border>
 
         <Border Classes="typing-editor-card"
                 Classes.editable="{Binding IsCustom}">
-            <TextBox Classes="typing-body"
+            <TextBox x:Name="BodyTextBox"
+                     Classes="typing-body"
                      Text="{Binding Body}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"

@@ -271,7 +271,16 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var body = await TypingTxtExport.ReadAsync(path);
+            var rawBody = await TypingTxtExport.ReadAsync(path);
+            var language = TypingLanguageDetector.TryDetectLanguage(rawBody, out var detected)
+                ? detected
+                : TypingLanguage.Ru;
+            var normalized = TypingTextNormalizer.NormalizeForKeyboard(rawBody, language);
+            if (normalized.Length > TypingLimits.MaxBodyLength)
+            {
+                throw new InvalidTypingTextException("Текст не должен превышать 4000 символов.");
+            }
+
             var title = Path.GetFileNameWithoutExtension(path).Trim();
             if (title.Length > TypingLimits.MaxTitleLength)
             {
@@ -280,8 +289,12 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
-                service.Create(title, TypingLanguage.Ru, body, folderId));
+                service.Create(title, language, normalized, folderId));
             await OpenCreatedCustomAsync(id);
+            if (!string.Equals(normalized, rawBody, StringComparison.Ordinal))
+            {
+                NotifySuccess($"Текст импортирован и подготовлен для клавиатуры ({TypingUiCopy.LanguageBadge(language)})");
+            }
         }
         catch (Exception ex)
         {

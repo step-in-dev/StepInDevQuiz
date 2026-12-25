@@ -163,7 +163,7 @@ public sealed class TypingWorkspaceFolderTests
         }
 
         var created = host.TypingTexts.Items.Values.Single();
-        Assert.That(created.Language, Is.EqualTo(TypingLanguage.Ru));
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
         Assert.That(created.FolderId, Is.EqualTo(folder.Id));
         Assert.That(created.Title, Is.EqualTo(Path.GetFileNameWithoutExtension(path)));
         Assert.That(created.Body, Is.EqualTo("The cat sits here."));

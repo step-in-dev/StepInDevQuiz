@@ -58,7 +58,7 @@ public sealed class TypingTextTests
         Assert.That(fancyResult.IsReady, Is.False);
         Assert.That(
             fancyResult.Issues[0],
-            Is.EqualTo("В тексте есть символы, которых нет на клавиатуре: «, ». Нажмите «Нормализовать для клавиатуры»."));
+            Is.EqualTo("В тексте есть символы вне раскладки RU: «, ». Нажмите «Нормализовать для клавиатуры»."));
         Assert.That(readyResult.IsReady, Is.True);
         Assert.That(readyResult.Issues, Is.Empty);
     }
@@ -79,7 +79,8 @@ public sealed class TypingTextTests
         Assert.That(TypingReadiness.Check(english).IsReady, Is.True);
         Assert.That(
             TypingReadiness.Check(latinInRu).Issues[0],
-            Is.EqualTo("В тексте есть символы, которых нет на клавиатуре: H, e, l, o, w, r. Уберите их или смените язык текста."));
+            Is.EqualTo(
+                "Похоже, текст на языке English (EN), а выбрана раскладка RU. Переключите язык текста или уберите символы вне раскладки: H (лат.), e (лат.), l (лат.), o (лат.), w (лат.), r (лат.) и ещё 1."));
         Assert.That(
             TypingReadiness.Check(numeroInEn).Issues[0],
             Does.Contain("Нажмите «Нормализовать для клавиатуры»."));
@@ -89,7 +90,7 @@ public sealed class TypingTextTests
         Assert.That(
             TypingReadiness.LayoutIssue("Кот’ Hello!!!!", TypingLanguage.Ru),
             Is.EqualTo(
-                "В тексте есть символы, которых нет на клавиатуре: ’, H, e, l, o. Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
+                "В тексте есть символы вне раскладки RU: ’, H (лат.), e (лат.), l (лат.), o (лат.). Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
         var typographicApostrophe = TypingText.Create(
             "Кот",
             TypingLanguage.Ru,
@@ -100,7 +101,7 @@ public sealed class TypingTextTests
         Assert.That(TypingReadiness.Check(typographicApostrophe).IsReady, Is.False);
         Assert.That(
             TypingReadiness.Check(typographicApostrophe).Issues[0],
-            Is.EqualTo("В тексте есть символы, которых нет на клавиатуре: ’. Нажмите «Нормализовать для клавиатуры»."));
+            Is.EqualTo("В тексте есть символы вне раскладки RU: ’. Нажмите «Нормализовать для клавиатуры»."));
         var slash = TypingText.Create("Путь", TypingLanguage.Ru, @"Откройте файл путь\кот.", null, Time, "GGGGGG");
         Assert.That(TypingReadiness.Check(slash).IsReady, Is.True);
     }

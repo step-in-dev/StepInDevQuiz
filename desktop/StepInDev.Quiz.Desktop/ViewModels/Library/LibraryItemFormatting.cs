@@ -39,11 +39,17 @@ public static class LibraryItemFormatting
         DateTimeOffset? createdAt,
         DateTimeOffset updatedAt,
         string? folderName = null,
-        TimeSpan? displayOffset = null)
+        TimeSpan? displayOffset = null,
+        bool isReady = true)
     {
         var text = new StringBuilder(displayTitle);
         AppendFolder(text, folderName);
         text.Append('\n').Append(stats);
+        if (!isReady)
+        {
+            text.Append('\n').Append("Не готов к прохождению");
+        }
+
         AppendDates(text, createdAt, updatedAt, displayOffset);
         return text.ToString();
     }

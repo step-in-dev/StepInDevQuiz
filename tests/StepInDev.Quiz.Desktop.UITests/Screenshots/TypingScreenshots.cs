@@ -71,6 +71,8 @@ public sealed class TypingScreenshots
         var notReady = status.FindControl<Button>("NotReadyButton")
             ?? throw new AssertionException("NotReadyButton should be in JoinCodeStatusButton.");
         Assert.That(notReady.IsVisible, Is.True);
+        var dots = window.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "NotReadyDot").ToList();
+        Assert.That(dots.Count(d => d.IsVisible), Is.EqualTo(1));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-custom-folders"));
     }
 
@@ -268,12 +270,105 @@ public sealed class TypingScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(editor.IsBodyOverLimit, Is.True);
+        Assert.That(editor.IsIntegrityError, Is.True);
         Assert.That(editor.StatsText, Does.Contain("4120 / 4000 зн."));
         Assert.That(editor.HasUnsupportedChars, Is.True);
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.Notifier.Errors, Is.Empty);
         Assert.That(window.GetVisualDescendants().OfType<NotificationCard>(), Is.Empty);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-body-over-limit"));
+    }
+
+    [AvaloniaTest]
+    public async Task TypingWorkspace_LanguageSwitchBanner()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "English",
+            TypingLanguage.Ru,
+            "Hello, world! This is an English typing practice sentence.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        host.TypingTexts.Seed(details);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.HasSuggestedLanguage, Is.True);
+        Assert.That(editor.SwitchLanguageLabel, Is.EqualTo("Переключить на EN"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-language-switch"));
+    }
+
+    [AvaloniaTest]
+    public async Task TypingWorkspace_FindNextOffLayoutSelectsChar()
+    {
+        using var host = new EditorTestHost();
+        var body = "Привет, e мир! Это тестовая строка.";
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Опечатка",
+            TypingLanguage.Ru,
+            body,
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        host.TypingTexts.Seed(details);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.CanFindNextOffLayout, Is.True);
+        editor.FindNextOffLayoutCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var bodyTextBox = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "BodyTextBox");
+        Assert.That(bodyTextBox.SelectedText, Is.EqualTo("e"));
+        Assert.That(Math.Min(bodyTextBox.SelectionStart, bodyTextBox.SelectionEnd), Is.EqualTo(body.IndexOf('e')));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-find-next-off-layout"));
+    }
+
+    [AvaloniaTest]
+    public async Task TypingWorkspace_CatalogSettings_EmptyWarning()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Черновик",
+            TypingLanguage.Ru,
+            "Коротко",
+            "BBBBBB",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectCatalogCommand.ExecuteAsync(null);
+        var catalog = (TypingCatalogSettingsViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        catalog.ShowBuiltIn = false;
+        catalog.ShowCustom = true;
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        Assert.That(catalog.IsReady, Is.False);
+        Assert.That(catalog.HasReadinessIssues, Is.True);
+        var status = window.GetVisualDescendants().OfType<JoinCodeStatusButton>().Single();
+        var notReady = status.FindControl<Button>("NotReadyButton")
+            ?? throw new AssertionException("NotReadyButton should be in JoinCodeStatusButton.");
+        Assert.That(notReady.IsVisible, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-catalog-empty"));
     }
 
     [AvaloniaTest]

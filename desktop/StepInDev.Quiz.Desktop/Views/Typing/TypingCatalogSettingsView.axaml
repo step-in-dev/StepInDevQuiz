@@ -24,16 +24,13 @@
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
                             VerticalAlignment="Center">
-                    <Button ToolTip.Tip="Копировать код"
-                            Classes="icon quiet"
-                            Command="{Binding CopyCodeCommand}">
-                        <TextBlock Text="{Binding Code}"
-                                   FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                   FontWeight="SemiBold"
-                                   FontSize="14"
-                                   VerticalAlignment="Center" />
-                    </Button>
+                    <controls:JoinCodeStatusButton x:Name="JoinCodeStatus"
+                                                   Code="{Binding Code}"
+                                                   CopyCodeCommand="{Binding CopyCodeCommand}"
+                                                   IsReady="{Binding IsReady}"
+                                                   Issues="{Binding ReadinessIssues}" />
                     <Button ToolTip.Tip="Открыть в браузере"
+                            ToolTip.ShowOnDisabled="True"
                             Classes="icon quiet"
                             Command="{Binding OpenInBrowserCommand}">
                         <PathIcon Data="{StaticResource OpenInBrowserIcon}"
@@ -58,6 +55,15 @@
             </controls:PairWrapPanel>
         </Border>
 
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding HasReadinessIssues}"
+                Classes="typing-banner"
+                Margin="0,0,0,8">
+            <TextBlock Text="{Binding EmptyWarningText}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+        </Border>
+
         <Border Background="{StaticResource AppCardBrush}"
                 BorderBrush="{StaticResource AppBorderBrush}"
                 BorderThickness="1"
@@ -77,8 +83,12 @@
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="#5B6B7A" />
-                <CheckBox Content="Встроенные тексты" IsChecked="{Binding ShowBuiltIn}" />
-                <CheckBox Content="Мои тексты" IsChecked="{Binding ShowCustom}" />
+                <CheckBox Content="{Binding BuiltInOptionLabel}" IsChecked="{Binding ShowBuiltIn}" />
+                <CheckBox Content="{Binding CustomOptionLabel}" IsChecked="{Binding ShowCustom}" />
+                <TextBlock Text="{Binding SummaryText}"
+                           Classes="typing-catalog-subtitle"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0" />
             </StackPanel>
         </Border>
     </DockPanel>

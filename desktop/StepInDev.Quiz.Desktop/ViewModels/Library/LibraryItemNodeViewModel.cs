@@ -27,6 +27,8 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
 
     public virtual bool IsPracticeMode => false;
 
+    public virtual bool IsNotReady => false;
+
     /// <summary>Full title, used by dialogs, exports, search, and sorting.</summary>
     [ObservableProperty]
     public partial string DisplayTitle { get; set; }

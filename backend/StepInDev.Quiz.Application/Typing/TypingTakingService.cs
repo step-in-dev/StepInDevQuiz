@@ -108,12 +108,13 @@ public sealed class TypingTakingService : ITypingTakingService
 
         if (config.ShowCustom)
         {
-            foreach (var text in await _repository.ListAllCustom(cancellationToken))
+            var customItems = (await _repository.ListAllCustom(cancellationToken))
+                .Where(text => IsLanguageEnabled(config, text.Language) && TypingReadiness.Check(text).IsReady)
+                .OrderBy(text => TypingText.DisplayTitle(text.Title), StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(text => text.Id);
+            foreach (var text in customItems)
             {
-                if (IsLanguageEnabled(config, text.Language) && TypingReadiness.Check(text).IsReady)
-                {
-                    items.Add(ToCustomItem(text));
-                }
+                items.Add(ToCustomItem(text));
             }
         }
 
@@ -137,7 +138,7 @@ public sealed class TypingTakingService : ITypingTakingService
             TypingText.DisplayTitle(text.Title),
             TypingCopy.LanguageCode(text.Language),
             Category: null,
-            text.Body,
+            TypingTextNormalizer.NormalizeSpaces(text.Body),
             IsBuiltIn: false);
 
     private static StudentTypingTextDocument ToBuiltInDocument(BuiltInTypingText text) =>
@@ -164,7 +165,7 @@ public sealed class TypingTakingService : ITypingTakingService
             TypingText.DisplayTitle(text.Title),
             TypingCopy.LanguageCode(text.Language),
             Category: null,
-            text.Body.Length,
+            TypingTextNormalizer.NormalizeSpaces(text.Body).Length,
             IsBuiltIn: false);
 
     private static List<string> EnabledLanguages(TypingCatalogConfig config)

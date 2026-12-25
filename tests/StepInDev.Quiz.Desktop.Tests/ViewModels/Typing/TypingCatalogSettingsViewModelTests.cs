@@ -158,6 +158,50 @@ public sealed class TypingCatalogSettingsViewModelTests
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
     }
 
+    [Test]
+    public async Task LiveCountsAndEmptyStates_UpdateReadinessAndGateShareCommands()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Готовый", "Кот сидит на окне."));
+        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Черновик", "Коротко"));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
+        var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
+
+        Assert.That(catalog.BuiltInOptionLabel, Is.EqualTo("Встроенные тексты (60)"));
+        Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (готово 1 из 2)"));
+        Assert.That(catalog.SummaryText, Is.EqualTo("Сейчас в каталоге: 60 текстов (RU: 20, EN: 20, BE: 20)"));
+        Assert.That(catalog.IsReady, Is.True);
+        Assert.That(catalog.OpenInBrowserCommand.CanExecute(null), Is.True);
+        Assert.That(catalog.CopyUrlCommand.CanExecute(null), Is.True);
+
+        catalog.EnableRu = false;
+        catalog.EnableEn = false;
+        catalog.EnableBe = false;
+        Assert.That(catalog.IsReady, Is.False);
+        Assert.That(catalog.EmptyWarningText, Is.EqualTo("Не выбран ни один язык — ученики увидят пустой каталог."));
+        Assert.That(catalog.OpenInBrowserCommand.CanExecute(null), Is.False);
+        Assert.That(catalog.CopyUrlCommand.CanExecute(null), Is.False);
+
+        catalog.EnableRu = true;
+        catalog.ShowBuiltIn = false;
+        catalog.ShowCustom = false;
+        Assert.That(catalog.IsReady, Is.False);
+        Assert.That(catalog.EmptyWarningText, Is.EqualTo("Не выбран ни один источник текстов — ученики увидят пустой каталог."));
+
+        catalog.ShowCustom = true;
+        Assert.That(catalog.IsReady, Is.True);
+        Assert.That(catalog.SummaryText, Is.EqualTo("Сейчас в каталоге: 1 текст (RU: 1)"));
+
+        catalog.EnableRu = false;
+        catalog.EnableEn = true;
+        Assert.That(catalog.IsReady, Is.False);
+        Assert.That(
+            catalog.EmptyWarningText,
+            Is.EqualTo("Нет готовых текстов для выбранных языков и источников — ученики увидят пустой каталог."));
+    }
+
     private static TypingTextDetails Details(
         Guid id,
         string title,

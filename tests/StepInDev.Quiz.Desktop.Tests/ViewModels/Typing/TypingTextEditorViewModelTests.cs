@@ -105,8 +105,11 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(editor.IsReady, Is.False);
         Assert.That(editor.HasUnsupportedChars, Is.True);
         Assert.That(editor.CanNormalizeForKeyboard, Is.False);
-        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("H"));
-        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("Уберите их или смените язык текста."));
+        Assert.That(editor.SuggestedLanguage, Is.EqualTo(TypingLanguage.En));
+        Assert.That(editor.HasSuggestedLanguage, Is.True);
+        Assert.That(editor.SwitchLanguageLabel, Is.EqualTo("Переключить на EN"));
+        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("H (лат.)"));
+        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("English (EN)"));
         editor.NormalizeForKeyboardCommand.Execute(null);
         Assert.That(editor.Body, Is.EqualTo("Hello, world!!!!"));
     }
@@ -190,7 +193,7 @@ public sealed class TypingTextEditorViewModelTests
             DateTimeOffset.UtcNow);
         var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
 
-        Assert.That(editor.StatsText, Is.EqualTo("106 зн. · 1 слов · ~2 мин при 80 зн/мин"));
+        Assert.That(editor.StatsText, Is.EqualTo("106 зн. · 1 слово · ~2 мин при 80 зн/мин"));
     }
 
     [Test]
@@ -211,14 +214,16 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(editor.IsReady, Is.False);
         Assert.That(editor.ReadinessIssues, Has.Count.EqualTo(2));
         Assert.That(editor.ReadinessIssues[0], Is.EqualTo("Текст должен содержать минимум 10 символов."));
-        Assert.That(editor.ReadinessIssues[1], Does.Contain("В тексте есть символы, которых нет на клавиатуре:"));
+        Assert.That(editor.ReadinessIssues[1], Does.Contain("H (лат.)"));
         Assert.That(editor.OpenInBrowserCommand.CanExecute(null), Is.False);
+        Assert.That(editor.CopyUrlCommand.CanExecute(null), Is.False);
 
         editor.Body = "Кот сидит на окне.";
 
         Assert.That(editor.IsReady, Is.True);
         Assert.That(editor.ReadinessIssues, Is.Empty);
         Assert.That(editor.OpenInBrowserCommand.CanExecute(null), Is.True);
+        Assert.That(editor.CopyUrlCommand.CanExecute(null), Is.True);
     }
 
     [Test]

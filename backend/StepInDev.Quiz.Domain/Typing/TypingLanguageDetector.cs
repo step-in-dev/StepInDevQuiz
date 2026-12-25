@@ -1,0 +1,121 @@
+using System.Text;
+
+namespace StepInDev.Quiz.Domain.Typing;
+
+public static class TypingLanguageDetector
+{
+    private const double MinStrongScriptRatio = 0.75;
+    private const int MinStrongScriptLetters = 3;
+
+    public static bool TryDetectLanguage(string? text, out TypingLanguage language)
+    {
+        var counts = CountScripts(text);
+        var totalLetters = counts.Latin + counts.Cyrillic;
+        if (totalLetters == 0)
+        {
+            language = TypingLanguage.Ru;
+            return false;
+        }
+
+        if (counts.Latin > counts.Cyrillic)
+        {
+            language = TypingLanguage.En;
+            return true;
+        }
+
+        if (counts.BeExclusive > 0 && counts.BeExclusive >= counts.RuExclusive)
+        {
+            language = TypingLanguage.Be;
+            return true;
+        }
+
+        language = TypingLanguage.Ru;
+        return true;
+    }
+
+    public static TypingLanguage? SuggestLanguageSwitch(string? text, TypingLanguage currentLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(text)
+            || TypingTextNormalizer.FindOffLayoutChars(text, currentLanguage).Count == 0)
+        {
+            return null;
+        }
+
+        if (!TryDetectLanguage(text, out var detected) || detected == currentLanguage)
+        {
+            return null;
+        }
+
+        var currentRemaining = RemainingOffLayoutCount(text, currentLanguage);
+        var targetRemaining = RemainingOffLayoutCount(text, detected);
+        if (targetRemaining >= currentRemaining)
+        {
+            return null;
+        }
+
+        if (targetRemaining == 0)
+        {
+            return detected;
+        }
+
+        return HasStrongTargetScript(CountScripts(text), detected) ? detected : null;
+    }
+
+    private static int RemainingOffLayoutCount(string text, TypingLanguage language) =>
+        TypingTextNormalizer.FindOffLayoutChars(
+            TypingTextNormalizer.NormalizeForKeyboard(text, language),
+            language).Count;
+
+    private static bool HasStrongTargetScript(ScriptCounts counts, TypingLanguage target)
+    {
+        var total = counts.Latin + counts.Cyrillic;
+        if (total < MinStrongScriptLetters)
+        {
+            return false;
+        }
+
+        var targetLetters = target == TypingLanguage.En ? counts.Latin : counts.Cyrillic;
+        return targetLetters >= MinStrongScriptLetters
+            && targetLetters / (double)total >= MinStrongScriptRatio;
+    }
+
+    private static ScriptCounts CountScripts(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return default;
+        }
+
+        var composed = text.Normalize(NormalizationForm.FormC);
+        var latin = 0;
+        var cyrillic = 0;
+        var beExclusive = 0;
+        var ruExclusive = 0;
+
+        foreach (var ch in composed)
+        {
+            if (TypingTextNormalizer.IsAsciiLatinLetter(ch))
+            {
+                latin++;
+            }
+            else if (TypingTextNormalizer.IsBelarusianOnlyLetter(ch))
+            {
+                cyrillic++;
+                beExclusive++;
+            }
+            else if (TypingTextNormalizer.IsRussianOnlyLetter(ch))
+            {
+                cyrillic++;
+                ruExclusive++;
+            }
+            else if (TypingTextNormalizer.IsCyrillicLetter(ch))
+            {
+                cyrillic++;
+            }
+        }
+
+        return new ScriptCounts(latin, cyrillic, beExclusive, ruExclusive);
+    }
+
+    private readonly record struct ScriptCounts(int Latin, int Cyrillic, int BeExclusive, int RuExclusive);
+}

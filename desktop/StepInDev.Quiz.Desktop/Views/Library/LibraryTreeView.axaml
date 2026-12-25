@@ -261,12 +261,19 @@
                                                            TextWrapping="NoWrap"
                                                            TextTrimming="CharacterEllipsis"
                                                            VerticalAlignment="Center" />
-                                                <Border x:Name="VariantBadge"
-                                                        Grid.Column="2"
-                                                        Classes="variant-badge"
-                                                        IsVisible="{Binding HasBadge}">
-                                                    <TextBlock Text="{Binding BadgeText}" />
-                                                </Border>
+                                                <StackPanel Grid.Column="2"
+                                                            Orientation="Horizontal"
+                                                            Spacing="4"
+                                                            VerticalAlignment="Center">
+                                                    <Border x:Name="NotReadyDot"
+                                                            Classes="not-ready-dot"
+                                                            IsVisible="{Binding IsNotReady}" />
+                                                    <Border x:Name="VariantBadge"
+                                                            Classes="variant-badge"
+                                                            IsVisible="{Binding HasBadge}">
+                                                        <TextBlock Text="{Binding BadgeText}" />
+                                                    </Border>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </TreeView.DataTemplates>

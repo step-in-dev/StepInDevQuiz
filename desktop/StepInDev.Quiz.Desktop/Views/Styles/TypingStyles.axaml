@@ -128,6 +128,55 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Border.typing-banner">
+        <Setter Property="Background" Value="{StaticResource AppWarningWashBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Border.typing-banner.error">
+        <Setter Property="Background" Value="#FDECEC" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Button.typing-secondary.warning.error">
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Button.typing-secondary.warning.error /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Button.typing-secondary.warning.error:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#FAD7D7" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Button.typing-secondary.warning.error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#FAD7D7" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Button.typing-undo-link">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.typing-undo-link /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.typing-undo-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Opacity" Value="0.8" />
+    </Style>
+
     <Style Selector="TextBlock.typing-stats">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
