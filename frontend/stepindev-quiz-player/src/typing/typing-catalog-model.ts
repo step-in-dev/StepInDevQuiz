@@ -12,6 +12,11 @@ const CUSTOM_SECTION_ZONE = 'zone-lr';
 /** Finger-zone classes from key-zones.css cycled across non-custom sections. */
 const BUILTIN_SECTION_ZONES = ['zone-lm', 'zone-lp', 'zone-li', 'zone-ri', 'zone-rr'] as const;
 
+export interface CatalogSectionWithZone {
+  section: StudentTypingCatalogSection;
+  zoneClass: string;
+}
+
 export function resolveCatalogLanguage(
   enabled: TypingLanguage[],
   saved: TypingLanguage | null,
@@ -38,14 +43,18 @@ export function sectionsForLanguage(
   );
 }
 
-export function sectionZoneClass(
-  section: Pick<StudentTypingCatalogSection, 'key'>,
-  builtInIndex: number,
-): string {
-  if (section.key === CUSTOM_SECTION_KEY) {
-    return CUSTOM_SECTION_ZONE;
-  }
-  return BUILTIN_SECTION_ZONES[builtInIndex % BUILTIN_SECTION_ZONES.length]!;
+export function sectionsWithZones(
+  sections: StudentTypingCatalogSection[],
+): CatalogSectionWithZone[] {
+  let builtInIndex = 0;
+  return sections.map((section) => {
+    if (section.key === CUSTOM_SECTION_KEY) {
+      return { section, zoneClass: CUSTOM_SECTION_ZONE };
+    }
+    const zoneClass = BUILTIN_SECTION_ZONES[builtInIndex % BUILTIN_SECTION_ZONES.length]!;
+    builtInIndex++;
+    return { section, zoneClass };
+  });
 }
 
 export function completedCount(

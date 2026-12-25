@@ -106,7 +106,7 @@ public sealed class TypingTakingService : ITypingTakingService
         var builtInTexts = config.ShowBuiltIn ? _builtIn.All : [];
 
         var sections = new List<StudentTypingCatalogSection>();
-        foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
+        foreach (var language in TypingCopy.LanguageOrder)
         {
             if (!IsLanguageEnabled(config, language))
             {

@@ -79,7 +79,13 @@ public sealed class TypingTakingApiTests
         var draft = await SeedDraftText();
 
         var ok = await _client.GetAsync($"/api/typing/texts/{ready.Code}");
-        var document = await ok.Content.ReadFromJsonAsync<StudentTypingTextDocument>(JsonOptions);
+        var okBody = await ok.Content.ReadAsStringAsync();
+        using (var json = JsonDocument.Parse(okBody))
+        {
+            Assert.That(json.RootElement.TryGetProperty("category", out _), Is.False);
+        }
+
+        var document = JsonSerializer.Deserialize<StudentTypingTextDocument>(okBody, JsonOptions);
         Assert.That(ok.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(ok.Headers.CacheControl?.NoStore, Is.True);
         Assert.That(document!.Title, Is.EqualTo("Кот"));
@@ -113,7 +119,16 @@ public sealed class TypingTakingApiTests
         }
 
         var response = await _client.GetAsync($"/api/typing/catalog/{catalog.Code}");
-        var document = await response.Content.ReadFromJsonAsync<StudentTypingCatalogDocument>(JsonOptions);
+        var body = await response.Content.ReadAsStringAsync();
+        using (var json = JsonDocument.Parse(body))
+        {
+            var firstItem = json.RootElement.GetProperty("sections")[0].GetProperty("items")[0];
+            Assert.That(firstItem.TryGetProperty("category", out _), Is.False);
+            Assert.That(firstItem.TryGetProperty("language", out _), Is.False);
+            Assert.That(firstItem.TryGetProperty("isBuiltIn", out _), Is.False);
+        }
+
+        var document = JsonSerializer.Deserialize<StudentTypingCatalogDocument>(body, JsonOptions);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(document!.EnabledLanguages, Is.EqualTo(EnabledBeOnly));
         Assert.That(document.Sections, Is.Not.Empty);

@@ -176,6 +176,35 @@ public sealed class TypingTakingServiceTests
             }));
     }
 
+    [Test]
+    public void TypingCopy_CoversEveryCategoryOnceWithValidCodesAndLabels()
+    {
+        var allCategories = Enum.GetValues<TypingCategory>();
+        Assert.That(TypingCopy.CategoryOrder, Is.EquivalentTo(allCategories));
+        Assert.That(TypingCopy.CategoryOrder, Is.Unique);
+
+        var codes = new HashSet<string>(StringComparer.Ordinal);
+        var labels = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var category in allCategories)
+        {
+            var code = TypingCopy.CategoryCode(category);
+            var label = TypingCopy.CategoryLabel(category);
+
+            Assert.That(code, Is.Not.Empty);
+            Assert.That(code, Is.Not.EqualTo(TypingCopy.CustomSectionKey));
+            Assert.That(codes.Add(code), Is.True, $"Duplicate code: {code}");
+            Assert.That(TypingCopy.TryParseCategory(code, out var parsed), Is.True);
+            Assert.That(parsed, Is.EqualTo(category));
+
+            Assert.That(label, Is.Not.Empty);
+            Assert.That(labels.Add(label), Is.True, $"Duplicate label: {label}");
+        }
+
+        const TypingCategory invalid = (TypingCategory)999;
+        Assert.Throws<ArgumentOutOfRangeException>(() => TypingCopy.CategoryCode(invalid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TypingCopy.CategoryLabel(invalid));
+    }
+
     private static (
         TypingTakingService Taking,
         TypingTextService Texts,

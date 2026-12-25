@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { sectionsForLanguage, sectionZoneClass } from './typing-catalog-model';
-import { parseTypingCatalogDocument, parseTypingTextDocument } from './typing-document';
+import { sectionsForLanguage, sectionsWithZones } from './typing-catalog-model';
+import {
+  parseTypingCatalogDocument,
+  parseTypingTextDocument,
+  type StudentTypingCatalogSection,
+} from './typing-document';
 
 describe('typing-catalog-model backend-driven sections', () => {
   it('parses arbitrary section keys and titles and preserves backend order', () => {
@@ -47,14 +51,35 @@ describe('typing-catalog-model backend-driven sections', () => {
     ]);
   });
 
-  it('assigns zone-lr to custom and cycles built-in finger-zone classes', () => {
-    expect(sectionZoneClass({ key: 'custom' }, 0)).toBe('zone-lr');
-    expect(sectionZoneClass({ key: 'first' }, 0)).toBe('zone-lm');
-    expect(sectionZoneClass({ key: 'second' }, 1)).toBe('zone-lp');
-    expect(sectionZoneClass({ key: 'third' }, 2)).toBe('zone-li');
-    expect(sectionZoneClass({ key: 'fourth' }, 3)).toBe('zone-ri');
-    expect(sectionZoneClass({ key: 'fifth' }, 4)).toBe('zone-rr');
-    expect(sectionZoneClass({ key: 'sixth' }, 5)).toBe('zone-lm');
+  it('assigns zone-lr to custom without advancing the built-in palette cycle', () => {
+    const makeSection = (key: string): StudentTypingCatalogSection => ({
+      key,
+      title: key,
+      language: 'ru',
+      items: [{ id: `${key}-1`, title: 'Текст', charCount: 10 }],
+    });
+
+    const result = sectionsWithZones([
+      makeSection('custom'),
+      makeSection('first'),
+      makeSection('second'),
+      makeSection('custom'),
+      makeSection('third'),
+      makeSection('fourth'),
+      makeSection('fifth'),
+      makeSection('sixth'),
+    ]);
+
+    expect(result.map(({ section, zoneClass }) => [section.key, zoneClass])).toEqual([
+      ['custom', 'zone-lr'],
+      ['first', 'zone-lm'],
+      ['second', 'zone-lp'],
+      ['custom', 'zone-lr'],
+      ['third', 'zone-li'],
+      ['fourth', 'zone-ri'],
+      ['fifth', 'zone-rr'],
+      ['sixth', 'zone-lm'],
+    ]);
   });
 
   it('parses typing text documents without a category field and ignores extra fields', () => {
@@ -74,5 +99,45 @@ describe('typing-catalog-model backend-driven sections', () => {
       body: 'аа оо вал вол лава',
       isBuiltIn: true,
     });
+  });
+
+  it('rejects malformed catalog sections', () => {
+    const base = { code: 'ABCDEF', enabledLanguages: ['ru'] };
+
+    expect(() => parseTypingCatalogDocument({ ...base, sections: [null] })).toThrow(
+      'Раздел каталога должен быть объектом.',
+    );
+    expect(() =>
+      parseTypingCatalogDocument({
+        ...base,
+        sections: [{ key: 'k', title: 'T', language: 'ru', items: null }],
+      }),
+    ).toThrow('В разделе каталога нет списка текстов.');
+    expect(() =>
+      parseTypingCatalogDocument({
+        ...base,
+        sections: [{ key: '', title: 'T', language: 'ru', items: [] }],
+      }),
+    ).toThrow('Нужен ключ раздела каталога.');
+    expect(() =>
+      parseTypingCatalogDocument({
+        ...base,
+        sections: [{ key: 'k', title: '', language: 'ru', items: [] }],
+      }),
+    ).toThrow('Нужно название раздела каталога.');
+    expect(() =>
+      parseTypingCatalogDocument({
+        ...base,
+        sections: [{ key: 'k', title: 'T', language: 'de', items: [] }],
+      }),
+    ).toThrow('Некорректный язык текста.');
+    expect(() =>
+      parseTypingCatalogDocument({
+        ...base,
+        sections: [
+          { key: 'k', title: 'T', language: 'ru', items: [{ id: '1', title: 'A', charCount: -1 }] },
+        ],
+      }),
+    ).toThrow('Нужна длина текста.');
   });
 });

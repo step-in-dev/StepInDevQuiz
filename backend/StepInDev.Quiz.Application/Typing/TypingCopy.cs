@@ -7,6 +7,13 @@ public static class TypingCopy
     public const string CustomSectionKey = "custom";
     public const string CustomSectionTitle = "От учителя";
 
+    public static IReadOnlyList<TypingLanguage> LanguageOrder { get; } =
+    [
+        TypingLanguage.Ru,
+        TypingLanguage.En,
+        TypingLanguage.Be
+    ];
+
     public static IReadOnlyList<TypingCategory> CategoryOrder { get; } =
     [
         TypingCategory.TouchTyping,
@@ -19,10 +26,11 @@ public static class TypingCopy
     public static string CategoryLabel(TypingCategory category) => category switch
     {
         TypingCategory.TouchTyping => "Десять пальцев",
+        TypingCategory.Warmup => "Разминка",
         TypingCategory.General => "Тексты",
         TypingCategory.Informatics => "Информатика",
         TypingCategory.Hard => "Сложные",
-        _ => "Разминка"
+        _ => throw new ArgumentOutOfRangeException(nameof(category), category, null)
     };
 
     public static string LanguageCode(TypingLanguage language) => language switch
@@ -35,10 +43,11 @@ public static class TypingCopy
     public static string CategoryCode(TypingCategory category) => category switch
     {
         TypingCategory.TouchTyping => "touch_typing",
+        TypingCategory.Warmup => "warmup",
         TypingCategory.General => "general",
         TypingCategory.Informatics => "informatics",
         TypingCategory.Hard => "hard",
-        _ => "warmup"
+        _ => throw new ArgumentOutOfRangeException(nameof(category), category, null)
     };
 
     public static bool TryParseLanguage(string? value, out TypingLanguage language)

@@ -14,7 +14,7 @@ internal static class TypingBuiltInProjection
         var roots = new List<ViewModelBase>();
         var itemCount = 0;
         var filtered = Filter(builtIn, searchText).ToList();
-        foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
+        foreach (var language in TypingCopy.LanguageOrder)
         {
             var texts = filtered.Where(item => item.Language == language).ToList();
             if (texts.Count == 0)
@@ -67,7 +67,7 @@ internal static class TypingBuiltInProjection
             }
 
             var key = CategoryKey(language, category);
-            var defaultExpanded = category == TypingCategory.TouchTyping && language == TypingLanguage.Ru;
+            var defaultExpanded = category == TypingCopy.CategoryOrder[0] && language == TypingLanguage.Ru;
             var categoryNode = new LibraryBuiltInGroupNodeViewModel(
                 key,
                 TypingCopy.CategoryLabel(category),

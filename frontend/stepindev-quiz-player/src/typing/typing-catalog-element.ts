@@ -8,7 +8,7 @@ import {
   hasCatalogItems,
   resolveCatalogLanguage,
   sectionsForLanguage,
-  sectionZoneClass,
+  sectionsWithZones,
 } from './typing-catalog-model';
 import {
   languageLabel,
@@ -127,9 +127,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
       return;
     }
 
-    let builtInIndex = 0;
-    for (const section of sections) {
-      const zoneClass = sectionZoneClass(section, section.key === 'custom' ? 0 : builtInIndex++);
+    for (const { section, zoneClass } of sectionsWithZones(sections)) {
       wrap.append(this.#buildSection(section, zoneClass, progress));
     }
     this.#shadow.append(style, wrap);
