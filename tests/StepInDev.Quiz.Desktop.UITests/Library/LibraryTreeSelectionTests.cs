@@ -149,6 +149,18 @@ public sealed class LibraryTreeSelectionTests
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(tree.SelectedItem));
     }
 
+    [AvaloniaTest]
+    public async Task HeaderTitle_WhenUnset_CollapsesCardHeaderInQuizWorkspace()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));
+        await host.Workspace.LoadAsync();
+        var window = Show(host);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+
+        Assert.That(treeView.HeaderTitle, Is.Null);
+        Assert.That(treeView.CardHeader.IsVisible, Is.False);
+    }
+
     private static Window Show(EditorTestHost host)
     {
         var window = new Window

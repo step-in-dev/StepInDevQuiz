@@ -11,6 +11,9 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class LibraryTreeView : UserControl
 {
+    public static readonly StyledProperty<string?> HeaderTitleProperty =
+        AvaloniaProperty.Register<LibraryTreeView, string?>(nameof(HeaderTitle));
+
     public static readonly StyledProperty<object?> ToolbarProperty =
         AvaloniaProperty.Register<LibraryTreeView, object?>(nameof(Toolbar));
 
@@ -65,6 +68,12 @@ public partial class LibraryTreeView : UserControl
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
     internal DataFormat<string> ItemIdFormat => _drag.ItemIdFormat;
+
+    public string? HeaderTitle
+    {
+        get => GetValue(HeaderTitleProperty);
+        set => SetValue(HeaderTitleProperty, value);
+    }
 
     public object? Toolbar
     {

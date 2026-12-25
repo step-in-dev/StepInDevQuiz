@@ -1,6 +1,11 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels">
+    <Style Selector="TextBlock.library-card-title">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
     <Style Selector="TextBox.library-search">
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Height" Value="28" />

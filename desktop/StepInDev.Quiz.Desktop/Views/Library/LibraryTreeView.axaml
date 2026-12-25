@@ -17,6 +17,14 @@
                 CornerRadius="8"
                 Padding="4">
             <DockPanel>
+                <TextBlock x:Name="CardHeader"
+                           DockPanel.Dock="Top"
+                           Text="{Binding HeaderTitle, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                           Classes="library-card-title"
+                           Margin="6,4,6,6"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding HeaderTitle, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <Grid x:Name="SearchChrome"
                       DockPanel.Dock="Top"
                       ColumnDefinitions="*,Auto"

@@ -5,7 +5,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
@@ -25,7 +25,19 @@
     <Style Selector="Button.typing-catalog-tile.active /template/ ContentPresenter#PART_ContentPresenter,
                      Button.typing-catalog-tile.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppTextSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.typing-catalog-indicator">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.typing-catalog-tile.active Border.typing-catalog-indicator">
+        <Setter Property="Background" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="PathIcon.typing-catalog-chevron">
+        <Setter Property="Foreground" Value="#5B6B7A" />
+    </Style>
+    <Style Selector="Button.typing-catalog-tile.active PathIcon.typing-catalog-chevron">
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
     </Style>
     <Style Selector="TextBlock.typing-catalog-title">
         <Setter Property="FontSize" Value="13" />

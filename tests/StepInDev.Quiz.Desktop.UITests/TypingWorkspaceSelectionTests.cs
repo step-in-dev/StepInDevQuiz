@@ -123,7 +123,19 @@ public sealed class TypingWorkspaceSelectionTests
             ?? throw new AssertionException("Карточка каталога должна быть на окне.");
         var treeTop = tree.TranslatePoint(new Point(0, 0), window)
             ?? throw new AssertionException("Дерево текстов должно быть на окне.");
-        Assert.That(treeTop.Y - tileBottom.Y, Is.EqualTo(8).Within(0.5));
+        Assert.That(treeTop.Y - tileBottom.Y, Is.EqualTo(12).Within(0.5));
+        var chevron = tile.GetVisualDescendants().OfType<PathIcon>().Single(icon => icon.Name == "CatalogChevron");
+        var indicator = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "CatalogActiveIndicator");
+        Assert.That(chevron.IsVisible, Is.True);
+        Assert.That(BrushColor(indicator.Background), Is.EqualTo(Colors.Transparent));
+
+        Assert.That(tree.CardHeader.IsVisible, Is.True);
+        Assert.That(tree.CardHeader.Text, Is.EqualTo("Отдельные тексты"));
+        var headerBottom = tree.CardHeader.TranslatePoint(new Point(0, tree.CardHeader.Bounds.Height), window)
+            ?? throw new AssertionException("Заголовок списка текстов должен быть на окне.");
+        var searchTop = tree.SearchChrome.TranslatePoint(new Point(0, 0), window)
+            ?? throw new AssertionException("Строка поиска должна быть на окне.");
+        Assert.That(headerBottom.Y, Is.LessThanOrEqualTo(searchTop.Y));
 
         var labels = tile.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToArray();
         Assert.That(labels, Does.Contain("Каталог для учеников"));
@@ -133,6 +145,8 @@ public sealed class TypingWorkspaceSelectionTests
 
         ClickCatalogTile(window);
         await WaitForCatalog(workspace);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(BrushColor(indicator.Background), Is.EqualTo(Color.Parse("#2C7A7B")));
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                 block.Text == "Каталог для учеников"

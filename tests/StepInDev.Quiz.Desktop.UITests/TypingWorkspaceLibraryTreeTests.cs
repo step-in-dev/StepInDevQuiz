@@ -169,6 +169,10 @@ public sealed class TypingWorkspaceLibraryTreeTests
         Assert.That(workspace.FindCustomNode(nestedId)!.FolderId, Is.EqualTo(folderId));
 
         AssertRejectedNonDropAfterTreeHover(
+            window, treeView, item, nestedId, CenterOnWindow(window, treeView.CardHeader), folderId, host);
+        Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
+
+        AssertRejectedNonDropAfterTreeHover(
             window, treeView, item, nestedId, CenterOnWindow(window, treeView.SearchChrome), folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
