@@ -127,6 +127,7 @@ public sealed class TypingWorkspaceSelectionTests
         var chevron = tile.GetVisualDescendants().OfType<PathIcon>().Single(icon => icon.Name == "CatalogChevron");
         var indicator = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "CatalogActiveIndicator");
         Assert.That(chevron.IsVisible, Is.True);
+        Assert.That(BrushColor(chevron.Foreground), Is.EqualTo(Color.Parse("#5B6B7A")));
         Assert.That(BrushColor(indicator.Background), Is.EqualTo(Colors.Transparent));
 
         Assert.That(tree.CardHeader.IsVisible, Is.True);
@@ -147,6 +148,7 @@ public sealed class TypingWorkspaceSelectionTests
         await WaitForCatalog(workspace);
         Dispatcher.UIThread.RunJobs();
         Assert.That(BrushColor(indicator.Background), Is.EqualTo(Color.Parse("#2C7A7B")));
+        Assert.That(BrushColor(chevron.Foreground), Is.EqualTo(Color.Parse("#2C7A7B")));
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                 block.Text == "Каталог для учеников"

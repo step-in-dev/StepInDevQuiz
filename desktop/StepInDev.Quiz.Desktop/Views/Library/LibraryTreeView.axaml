@@ -24,6 +24,7 @@
                            Margin="6,4,6,6"
                            TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"
+                           controls:TrimmedToolTipAssist.IsEnabled="True"
                            IsVisible="{Binding HeaderTitle, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <Grid x:Name="SearchChrome"
                       DockPanel.Dock="Top"
