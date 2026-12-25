@@ -26,7 +26,6 @@ public sealed class TypingTakingServiceTests
         Assert.That(customDoc.IsBuiltIn, Is.False);
         Assert.That(builtInDoc.Id, Is.EqualTo("be-warmup-01"));
         Assert.That(builtInDoc.Language, Is.EqualTo("be"));
-        Assert.That(builtInDoc.Category, Is.EqualTo("warmup"));
         Assert.That(builtInDoc.IsBuiltIn, Is.True);
     }
 
@@ -59,10 +58,11 @@ public sealed class TypingTakingServiceTests
 
         var document = await taking.GetStudentCatalog(settings.Code);
         Assert.That(document.EnabledLanguages, Is.EqualTo(EnabledBeOnly));
-        Assert.That(document.Items, Is.Not.Empty);
-        Assert.That(document.Items.All(item => item.Language == "be"), Is.True);
+        Assert.That(document.Sections, Is.Not.Empty);
+        Assert.That(document.Sections.All(section => section.Language == "be"), Is.True);
+        Assert.That(document.Sections.All(section => section.Items.Count > 0), Is.True);
 
-        var item = document.Items[0];
+        var item = document.Sections[0].Items[0];
         var text = await taking.GetStudentCatalogText(settings.Code, item.Id);
         Assert.That(text.Language, Is.EqualTo("be"));
     }
@@ -81,7 +81,10 @@ public sealed class TypingTakingServiceTests
             ShowCustom: false));
 
         var document = await taking.GetStudentCatalog(settings.Code);
-        Assert.That(document.Items.Any(item => item.Id == customId.ToString()), Is.False);
+        Assert.That(document.Sections.Any(section => section.Key == TypingCopy.CustomSectionKey), Is.False);
+        Assert.That(
+            document.Sections.SelectMany(section => section.Items).Any(item => item.Id == customId.ToString()),
+            Is.False);
 
         var ex = Assert.ThrowsAsync<TypingTextNotFoundException>(
             () => taking.GetStudentCatalogText(settings.Code, customId.ToString()));
@@ -117,7 +120,7 @@ public sealed class TypingTakingServiceTests
         var catalogDoc = await taking.GetStudentCatalog(settings.Code);
 
         Assert.That(doc.Body, Is.EqualTo("Кот сидит на окне."));
-        Assert.That(catalogDoc.Items.Single().CharCount, Is.EqualTo("Кот сидит на окне.".Length));
+        Assert.That(catalogDoc.Sections.Single().Items.Single().CharCount, Is.EqualTo("Кот сидит на окне.".Length));
     }
 
     [Test]
@@ -136,10 +139,41 @@ public sealed class TypingTakingServiceTests
             ShowCustom: true));
 
         var catalogDoc = await taking.GetStudentCatalog(settings.Code);
+        var section = catalogDoc.Sections.Single();
+
+        Assert.That(section.Key, Is.EqualTo(TypingCopy.CustomSectionKey));
+        Assert.That(section.Title, Is.EqualTo("От учителя"));
+        Assert.That(
+            section.Items.Select(item => item.Title).ToList(),
+            Is.EqualTo(["Арбуз", "Банан", "Яблоко"]));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_OrdersSectionsWithCustomFirstThenCanonicalCategories()
+    {
+        var (taking, texts, _, catalog) = Create();
+        var settings = await catalog.GetSettings();
+        await texts.Create("От учителя тест", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await catalog.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+            EnableRu: true,
+            EnableEn: false,
+            EnableBe: false,
+            ShowBuiltIn: true,
+            ShowCustom: true));
+
+        var catalogDoc = await taking.GetStudentCatalog(settings.Code);
 
         Assert.That(
-            catalogDoc.Items.Select(item => item.Title).ToList(),
-            Is.EqualTo(["Арбуз", "Банан", "Яблоко"]));
+            catalogDoc.Sections.Select(section => (section.Key, section.Title)).ToList(),
+            Is.EqualTo(new (string Key, string Title)[]
+            {
+                ("custom", "От учителя"),
+                ("touch_typing", "Десять пальцев"),
+                ("warmup", "Разминка"),
+                ("general", "Тексты"),
+                ("informatics", "Информатика"),
+                ("hard", "Сложные")
+            }));
     }
 
     private static (

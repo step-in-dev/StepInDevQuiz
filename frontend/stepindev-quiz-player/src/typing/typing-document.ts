@@ -1,11 +1,9 @@
 export type TypingLanguage = 'ru' | 'en' | 'be';
-export type TypingCategory = 'touch_typing' | 'warmup' | 'general' | 'informatics' | 'hard';
 
 export interface StudentTypingTextDocument {
   id: string;
   title: string;
   language: TypingLanguage;
-  category: TypingCategory | null;
   body: string;
   isBuiltIn: boolean;
 }
@@ -13,16 +11,20 @@ export interface StudentTypingTextDocument {
 export interface StudentTypingCatalogItem {
   id: string;
   title: string;
-  language: TypingLanguage;
-  category: TypingCategory | null;
   charCount: number;
-  isBuiltIn: boolean;
+}
+
+export interface StudentTypingCatalogSection {
+  key: string;
+  title: string;
+  language: TypingLanguage;
+  items: StudentTypingCatalogItem[];
 }
 
 export interface StudentTypingCatalogDocument {
   code: string;
   enabledLanguages: TypingLanguage[];
-  items: StudentTypingCatalogItem[];
+  sections: StudentTypingCatalogSection[];
 }
 
 export function parseTypingTextDocument(raw: unknown): StudentTypingTextDocument {
@@ -34,7 +36,6 @@ export function parseTypingTextDocument(raw: unknown): StudentTypingTextDocument
     id: requiredString(raw.id, 'Нужен идентификатор текста.'),
     title: requiredString(raw.title, 'Нужно название текста.'),
     language: parseLanguage(raw.language),
-    category: parseOptionalCategory(raw.category),
     body: requiredString(raw.body, 'Нужен текст для печати.'),
     isBuiltIn: raw.isBuiltIn === true,
   };
@@ -45,14 +46,14 @@ export function parseTypingCatalogDocument(raw: unknown): StudentTypingCatalogDo
     throw new Error('Документ каталога должен быть объектом.');
   }
 
-  if (!Array.isArray(raw.enabledLanguages) || !Array.isArray(raw.items)) {
-    throw new Error('В каталоге нет списка языков или текстов.');
+  if (!Array.isArray(raw.enabledLanguages) || !Array.isArray(raw.sections)) {
+    throw new Error('В каталоге нет списка языков или разделов.');
   }
 
   return {
     code: requiredString(raw.code, 'Нужен код каталога текстов.'),
     enabledLanguages: raw.enabledLanguages.map(parseLanguage),
-    items: raw.items.map(parseCatalogItem),
+    sections: raw.sections.map(parseCatalogSection),
   };
 }
 
@@ -70,21 +71,21 @@ export function languageLabel(language: TypingLanguage): string {
   return 'Русский';
 }
 
-export function categoryLabel(category: TypingCategory | null): string {
-  switch (category) {
-    case 'touch_typing':
-      return 'Десять пальцев';
-    case 'warmup':
-      return 'Разминка';
-    case 'general':
-      return 'Тексты';
-    case 'informatics':
-      return 'Информатика';
-    case 'hard':
-      return 'Сложные';
-    default:
-      return '';
+function parseCatalogSection(raw: unknown): StudentTypingCatalogSection {
+  if (!isRecord(raw)) {
+    throw new Error('Раздел каталога должен быть объектом.');
   }
+
+  if (!Array.isArray(raw.items)) {
+    throw new Error('В разделе каталога нет списка текстов.');
+  }
+
+  return {
+    key: requiredString(raw.key, 'Нужен ключ раздела каталога.'),
+    title: requiredString(raw.title, 'Нужно название раздела каталога.'),
+    language: parseLanguage(raw.language),
+    items: raw.items.map(parseCatalogItem),
+  };
 }
 
 function parseCatalogItem(raw: unknown): StudentTypingCatalogItem {
@@ -100,10 +101,7 @@ function parseCatalogItem(raw: unknown): StudentTypingCatalogItem {
   return {
     id: requiredString(raw.id, 'Нужен идентификатор текста.'),
     title: requiredString(raw.title, 'Нужно название текста.'),
-    language: parseLanguage(raw.language),
-    category: parseOptionalCategory(raw.category),
     charCount,
-    isBuiltIn: raw.isBuiltIn === true,
   };
 }
 
@@ -112,22 +110,6 @@ function parseLanguage(value: unknown): TypingLanguage {
     return value;
   }
   throw new Error('Некорректный язык текста.');
-}
-
-function parseOptionalCategory(value: unknown): TypingCategory | null {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-  if (
-    value === 'touch_typing' ||
-    value === 'warmup' ||
-    value === 'general' ||
-    value === 'informatics' ||
-    value === 'hard'
-  ) {
-    return value;
-  }
-  throw new Error('Некорректная категория текста.');
 }
 
 function requiredString(value: unknown, message: string): string {

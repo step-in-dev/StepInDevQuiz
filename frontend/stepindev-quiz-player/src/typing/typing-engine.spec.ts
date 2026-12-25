@@ -6,7 +6,6 @@ const documentModel: StudentTypingTextDocument = {
   id: 't1',
   title: 'Проба',
   language: 'ru',
-  category: null,
   body: 'кот',
   isBuiltIn: false,
 };

@@ -117,13 +117,4 @@ internal static class TypingUiCopy
         TypingLanguage.Be => "Беларуская",
         _ => "Русский"
     };
-
-    public static string CategoryLabel(TypingCategory category) => category switch
-    {
-        TypingCategory.TouchTyping => "Десять пальцев",
-        TypingCategory.General => "Тексты",
-        TypingCategory.Informatics => "Информатика",
-        TypingCategory.Hard => "Сложные",
-        _ => "Разминка"
-    };
 }

@@ -13,7 +13,6 @@ function makeState(
     id: 'hands-test',
     title: 'Test',
     language,
-    category: null,
     body,
     isBuiltIn: false,
   };

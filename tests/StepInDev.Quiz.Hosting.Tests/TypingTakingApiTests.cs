@@ -116,8 +116,11 @@ public sealed class TypingTakingApiTests
         var document = await response.Content.ReadFromJsonAsync<StudentTypingCatalogDocument>(JsonOptions);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(document!.EnabledLanguages, Is.EqualTo(EnabledBeOnly));
-        Assert.That(document.Items, Is.Not.Empty);
-        Assert.That(document.Items.All(item => item.Language == "be"), Is.True);
+        Assert.That(document.Sections, Is.Not.Empty);
+        Assert.That(document.Sections.All(section => section.Language == "be"), Is.True);
+        Assert.That(document.Sections.All(section => section.Items.Count > 0), Is.True);
+        Assert.That(document.Sections[0].Key, Is.EqualTo("touch_typing"));
+        Assert.That(document.Sections[0].Title, Is.EqualTo("Десять пальцев"));
 
         var hidden = await _client.GetAsync($"/api/typing/catalog/{catalog.Code}/texts/ru-warmup-01");
         Assert.That(hidden.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));

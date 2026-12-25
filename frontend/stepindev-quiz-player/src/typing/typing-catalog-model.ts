@@ -1,49 +1,16 @@
-import {
-  categoryLabel,
-  type StudentTypingCatalogItem,
-  type TypingCategory,
-  type TypingLanguage,
+import type {
+  StudentTypingCatalogDocument,
+  StudentTypingCatalogItem,
+  StudentTypingCatalogSection,
+  TypingLanguage,
 } from './typing-document';
 import type { TypingProgressMap } from './typing-progress';
 
-export type CatalogSectionKey = 'custom' | TypingCategory | 'other';
+const CUSTOM_SECTION_KEY = 'custom';
+const CUSTOM_SECTION_ZONE = 'zone-lr';
 
-export interface CatalogSection {
-  key: CatalogSectionKey;
-  title: string;
-  items: StudentTypingCatalogItem[];
-}
-
-const SECTION_ORDER: CatalogSectionKey[] = [
-  'custom',
-  'touch_typing',
-  'warmup',
-  'general',
-  'informatics',
-  'hard',
-  'other',
-];
-
-const SECTION_TITLES: Record<CatalogSectionKey, string> = {
-  custom: 'От учителя',
-  touch_typing: categoryLabel('touch_typing'),
-  warmup: categoryLabel('warmup'),
-  general: categoryLabel('general'),
-  informatics: categoryLabel('informatics'),
-  hard: categoryLabel('hard'),
-  other: 'Другие тексты',
-};
-
-/** Finger-zone class from key-zones.css; null keeps the neutral key colour. */
-export const SECTION_ZONES: Record<CatalogSectionKey, string | null> = {
-  custom: 'zone-lr',
-  touch_typing: 'zone-lm',
-  warmup: 'zone-lp',
-  general: 'zone-li',
-  informatics: 'zone-ri',
-  hard: 'zone-rr',
-  other: null,
-};
+/** Finger-zone classes from key-zones.css cycled across non-custom sections. */
+const BUILTIN_SECTION_ZONES = ['zone-lm', 'zone-lp', 'zone-li', 'zone-ri', 'zone-rr'] as const;
 
 export function resolveCatalogLanguage(
   enabled: TypingLanguage[],
@@ -58,21 +25,27 @@ export function resolveCatalogLanguage(
   return enabled[0] ?? 'ru';
 }
 
-export function groupCatalogSections(items: StudentTypingCatalogItem[]): CatalogSection[] {
-  const buckets = new Map<CatalogSectionKey, StudentTypingCatalogItem[]>();
-  for (const key of SECTION_ORDER) {
-    buckets.set(key, []);
+export function hasCatalogItems(catalog: StudentTypingCatalogDocument): boolean {
+  return catalog.sections.some((section) => section.items.length > 0);
+}
+
+export function sectionsForLanguage(
+  catalog: StudentTypingCatalogDocument,
+  language: TypingLanguage,
+): StudentTypingCatalogSection[] {
+  return catalog.sections.filter(
+    (section) => section.language === language && section.items.length > 0,
+  );
+}
+
+export function sectionZoneClass(
+  section: Pick<StudentTypingCatalogSection, 'key'>,
+  builtInIndex: number,
+): string {
+  if (section.key === CUSTOM_SECTION_KEY) {
+    return CUSTOM_SECTION_ZONE;
   }
-  for (const item of items) {
-    buckets.get(sectionKeyFor(item))!.push(item);
-  }
-  return SECTION_ORDER.flatMap((key) => {
-    const sectionItems = buckets.get(key) ?? [];
-    if (sectionItems.length === 0) {
-      return [];
-    }
-    return [{ key, title: SECTION_TITLES[key], items: sectionItems }];
-  });
+  return BUILTIN_SECTION_ZONES[builtInIndex % BUILTIN_SECTION_ZONES.length]!;
 }
 
 export function completedCount(
@@ -84,11 +57,4 @@ export function completedCount(
 
 export function charCountLabel(charCount: number): string {
   return `~${charCount} зн.`;
-}
-
-function sectionKeyFor(item: StudentTypingCatalogItem): CatalogSectionKey {
-  if (!item.isBuiltIn) {
-    return 'custom';
-  }
-  return item.category ?? 'other';
 }

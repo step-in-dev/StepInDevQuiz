@@ -33,6 +33,7 @@ public sealed record TypingNotReadyErrorResponse(string Error, IReadOnlyList<str
 [JsonSerializable(typeof(TypingNotReadyErrorResponse))]
 [JsonSerializable(typeof(StudentTypingTextDocument))]
 [JsonSerializable(typeof(StudentTypingCatalogDocument))]
+[JsonSerializable(typeof(StudentTypingCatalogSection))]
 [JsonSerializable(typeof(StudentTypingCatalogItem))]
 [JsonSerializable(typeof(QuestionShuffle))]
 [JsonSerializable(typeof(QuizAnalyticsReport))]

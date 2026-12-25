@@ -45,19 +45,21 @@ public sealed record StudentTypingTextDocument(
     string Id,
     string Title,
     string Language,
-    string? Category,
     string Body,
     bool IsBuiltIn);
 
 public sealed record StudentTypingCatalogItem(
     string Id,
     string Title,
+    int CharCount);
+
+public sealed record StudentTypingCatalogSection(
+    string Key,
+    string Title,
     string Language,
-    string? Category,
-    int CharCount,
-    bool IsBuiltIn);
+    IReadOnlyList<StudentTypingCatalogItem> Items);
 
 public sealed record StudentTypingCatalogDocument(
     string Code,
     IReadOnlyList<string> EnabledLanguages,
-    IReadOnlyList<StudentTypingCatalogItem> Items);
+    IReadOnlyList<StudentTypingCatalogSection> Sections);

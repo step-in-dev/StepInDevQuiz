@@ -2,8 +2,29 @@ using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Application.Typing;
 
-internal static class TypingCopy
+public static class TypingCopy
 {
+    public const string CustomSectionKey = "custom";
+    public const string CustomSectionTitle = "От учителя";
+
+    public static IReadOnlyList<TypingCategory> CategoryOrder { get; } =
+    [
+        TypingCategory.TouchTyping,
+        TypingCategory.Warmup,
+        TypingCategory.General,
+        TypingCategory.Informatics,
+        TypingCategory.Hard
+    ];
+
+    public static string CategoryLabel(TypingCategory category) => category switch
+    {
+        TypingCategory.TouchTyping => "Десять пальцев",
+        TypingCategory.General => "Тексты",
+        TypingCategory.Informatics => "Информатика",
+        TypingCategory.Hard => "Сложные",
+        _ => "Разминка"
+    };
+
     public static string LanguageCode(TypingLanguage language) => language switch
     {
         TypingLanguage.En => "en",

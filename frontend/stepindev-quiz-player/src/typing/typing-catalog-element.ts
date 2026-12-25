@@ -3,12 +3,12 @@ import themeStyles from '../theme.css';
 import keyZoneStyles from './key-zones.css';
 import catalogStyles from './typing-catalog.css';
 import {
-  type CatalogSection,
   charCountLabel,
   completedCount,
-  groupCatalogSections,
+  hasCatalogItems,
   resolveCatalogLanguage,
-  SECTION_ZONES,
+  sectionsForLanguage,
+  sectionZoneClass,
 } from './typing-catalog-model';
 import {
   languageLabel,
@@ -16,6 +16,7 @@ import {
   parseTypingTextDocument,
   type StudentTypingCatalogDocument,
   type StudentTypingCatalogItem,
+  type StudentTypingCatalogSection,
   type TypingLanguage,
 } from './typing-document';
 import { defineTypingElement, type StepindevTypingElement } from './typing-element';
@@ -99,10 +100,6 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     }
   }
 
-  #languageItems(): StudentTypingCatalogItem[] {
-    return this.#catalog?.items.filter((item) => item.language === this.#language) ?? [];
-  }
-
   #renderCatalog(): void {
     const catalog = this.#catalog;
     if (!catalog) {
@@ -114,11 +111,11 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     style.textContent = sheet;
     const wrap = this.#shadow.ownerDocument.createElement('div');
     wrap.className = 'catalog';
-    const sections = groupCatalogSections(this.#languageItems());
+    const sections = sectionsForLanguage(catalog, this.#language);
     const progress = readTypingProgress();
     wrap.append(this.#buildHeader(catalog, progress));
 
-    if (catalog.items.length === 0) {
+    if (!hasCatalogItems(catalog)) {
       wrap.append(emptyMessage(this.#shadow, 'Учитель пока не открыл тексты в каталоге.'));
       this.#shadow.append(style, wrap);
       return;
@@ -130,8 +127,10 @@ export class StepindevTypingCatalogElement extends HTMLElement {
       return;
     }
 
+    let builtInIndex = 0;
     for (const section of sections) {
-      wrap.append(this.#buildSection(section, progress));
+      const zoneClass = sectionZoneClass(section, section.key === 'custom' ? 0 : builtInIndex++);
+      wrap.append(this.#buildSection(section, zoneClass, progress));
     }
     this.#shadow.append(style, wrap);
   }
@@ -155,7 +154,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     const title = this.#shadow.ownerDocument.createElement('h1');
     title.textContent = 'Каталог текстов';
     header.append(title);
-    const showReset = catalog.items.length > 0 && hasTypingResettableState(progress);
+    const showReset = hasCatalogItems(catalog) && hasTypingResettableState(progress);
     const showLanguages = catalog.enabledLanguages.length > 1;
     if (showReset || showLanguages) {
       header.append(this.#buildHeaderActions(catalog, showReset, showLanguages));
@@ -267,13 +266,14 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     return tabs;
   }
 
-  #buildSection(section: CatalogSection, progress: TypingProgressMap): HTMLElement {
+  #buildSection(
+    section: StudentTypingCatalogSection,
+    zoneClass: string,
+    progress: TypingProgressMap,
+  ): HTMLElement {
     const root = this.#shadow.ownerDocument.createElement('section');
     root.className = 'catalog-section';
-    const zone = SECTION_ZONES[section.key];
-    if (zone) {
-      root.classList.add(zone);
-    }
+    root.classList.add(zoneClass);
     root.dataset.section = section.key;
     const done = completedCount(section.items, progress);
     const total = section.items.length;

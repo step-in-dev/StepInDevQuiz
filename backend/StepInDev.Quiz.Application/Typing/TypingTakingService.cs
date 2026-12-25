@@ -44,11 +44,11 @@ public sealed class TypingTakingService : ITypingTakingService
         CancellationToken cancellationToken = default)
     {
         var config = await RequireCatalog(code, cancellationToken);
-        var items = await BuildVisibleItems(config, cancellationToken);
+        var sections = await BuildVisibleSections(config, cancellationToken);
         return new StudentTypingCatalogDocument(
             config.Code,
             EnabledLanguages(config),
-            items);
+            sections);
     }
 
     public async Task<StudentTypingTextDocument> GetStudentCatalogText(
@@ -96,29 +96,75 @@ public sealed class TypingTakingService : ITypingTakingService
         return config;
     }
 
-    private async Task<IReadOnlyList<StudentTypingCatalogItem>> BuildVisibleItems(
+    private async Task<IReadOnlyList<StudentTypingCatalogSection>> BuildVisibleSections(
         TypingCatalogConfig config,
         CancellationToken cancellationToken)
     {
-        var items = new List<StudentTypingCatalogItem>();
-        if (config.ShowBuiltIn)
-        {
-            items.AddRange(_builtIn.All.Where(text => IsLanguageEnabled(config, text.Language)).Select(ToBuiltInItem));
-        }
+        var customByLanguage = config.ShowCustom
+            ? await LoadCustomByLanguage(config, cancellationToken)
+            : new Dictionary<TypingLanguage, List<StudentTypingCatalogItem>>();
+        var builtInTexts = config.ShowBuiltIn ? _builtIn.All : [];
 
-        if (config.ShowCustom)
+        var sections = new List<StudentTypingCatalogSection>();
+        foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
         {
-            var customItems = (await _repository.ListAllCustom(cancellationToken))
-                .Where(text => IsLanguageEnabled(config, text.Language) && TypingReadiness.Check(text).IsReady)
-                .OrderBy(text => TypingText.DisplayTitle(text.Title), StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(text => text.Id);
-            foreach (var text in customItems)
+            if (!IsLanguageEnabled(config, language))
             {
-                items.Add(ToCustomItem(text));
+                continue;
             }
+
+            AddLanguageSections(sections, language, customByLanguage, builtInTexts);
         }
 
-        return items;
+        return sections;
+    }
+
+    private async Task<Dictionary<TypingLanguage, List<StudentTypingCatalogItem>>> LoadCustomByLanguage(
+        TypingCatalogConfig config,
+        CancellationToken cancellationToken)
+    {
+        var allCustom = await _repository.ListAllCustom(cancellationToken);
+        return allCustom
+            .Where(text => IsLanguageEnabled(config, text.Language) && TypingReadiness.Check(text).IsReady)
+            .OrderBy(text => TypingText.DisplayTitle(text.Title), StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(text => text.Id)
+            .GroupBy(text => text.Language)
+            .ToDictionary(group => group.Key, group => group.Select(ToCustomItem).ToList());
+    }
+
+    private static void AddLanguageSections(
+        List<StudentTypingCatalogSection> sections,
+        TypingLanguage language,
+        Dictionary<TypingLanguage, List<StudentTypingCatalogItem>> customByLanguage,
+        IReadOnlyList<BuiltInTypingText> builtInTexts)
+    {
+        var languageCode = TypingCopy.LanguageCode(language);
+        if (customByLanguage.TryGetValue(language, out var customItems) && customItems.Count > 0)
+        {
+            sections.Add(new StudentTypingCatalogSection(
+                TypingCopy.CustomSectionKey,
+                TypingCopy.CustomSectionTitle,
+                languageCode,
+                customItems));
+        }
+
+        foreach (var category in TypingCopy.CategoryOrder)
+        {
+            var categoryItems = builtInTexts
+                .Where(text => text.Language == language && text.Category == category)
+                .Select(ToBuiltInItem)
+                .ToList();
+            if (categoryItems.Count == 0)
+            {
+                continue;
+            }
+
+            sections.Add(new StudentTypingCatalogSection(
+                TypingCopy.CategoryCode(category),
+                TypingCopy.CategoryLabel(category),
+                languageCode,
+                categoryItems));
+        }
     }
 
     private static void EnsureReady(TypingText text)
@@ -137,7 +183,6 @@ public sealed class TypingTakingService : ITypingTakingService
             text.Id.ToString(),
             TypingText.DisplayTitle(text.Title),
             TypingCopy.LanguageCode(text.Language),
-            Category: null,
             TypingTextNormalizer.NormalizeSpaces(text.Body),
             IsBuiltIn: false);
 
@@ -146,7 +191,6 @@ public sealed class TypingTakingService : ITypingTakingService
             text.Id,
             text.Title,
             TypingCopy.LanguageCode(text.Language),
-            TypingCopy.CategoryCode(text.Category),
             text.Body,
             IsBuiltIn: true);
 
@@ -154,19 +198,13 @@ public sealed class TypingTakingService : ITypingTakingService
         new(
             text.Id,
             text.Title,
-            TypingCopy.LanguageCode(text.Language),
-            TypingCopy.CategoryCode(text.Category),
-            text.Body.Length,
-            IsBuiltIn: true);
+            text.Body.Length);
 
     private static StudentTypingCatalogItem ToCustomItem(TypingText text) =>
         new(
             text.Id.ToString(),
             TypingText.DisplayTitle(text.Title),
-            TypingCopy.LanguageCode(text.Language),
-            Category: null,
-            TypingTextNormalizer.NormalizeSpaces(text.Body).Length,
-            IsBuiltIn: false);
+            TypingTextNormalizer.NormalizeSpaces(text.Body).Length);
 
     private static List<string> EnabledLanguages(TypingCatalogConfig config)
     {

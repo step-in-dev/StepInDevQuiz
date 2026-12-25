@@ -10,7 +10,6 @@ const sample: StudentTypingTextDocument = {
   id: 'text-1',
   title: 'Кот',
   language: 'ru',
-  category: null,
   body: 'кот',
   isBuiltIn: false,
 };

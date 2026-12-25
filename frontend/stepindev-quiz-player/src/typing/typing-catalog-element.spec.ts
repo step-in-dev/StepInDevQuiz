@@ -11,62 +11,45 @@ defineTypingCatalogElement();
 const catalog: StudentTypingCatalogDocument = {
   code: 'ABCDEF',
   enabledLanguages: ['ru', 'en', 'be'],
-  items: [
+  sections: [
     {
-      id: 'custom-1',
-      title: 'Контрольный текст',
+      key: 'custom',
+      title: 'От учителя',
       language: 'ru',
-      category: null,
-      charCount: 180,
-      isBuiltIn: false,
+      items: [{ id: 'custom-1', title: 'Контрольный текст', charCount: 180 }],
     },
     {
-      id: 'ru-warmup-01',
-      title: 'Дом и двор',
+      key: 'warmup',
+      title: 'Разминка',
       language: 'ru',
-      category: 'warmup',
-      charCount: 110,
-      isBuiltIn: true,
+      items: [
+        { id: 'ru-warmup-01', title: 'Дом и двор', charCount: 110 },
+        { id: 'ru-warmup-02', title: 'Утро в школе', charCount: 102 },
+      ],
     },
     {
-      id: 'ru-warmup-02',
-      title: 'Утро в школе',
+      key: 'general',
+      title: 'Тексты',
       language: 'ru',
-      category: 'warmup',
-      charCount: 102,
-      isBuiltIn: true,
+      items: [{ id: 'ru-general-01', title: 'Тихий вечер', charCount: 240 }],
     },
     {
-      id: 'ru-general-01',
-      title: 'Тихий вечер',
+      key: 'informatics',
+      title: 'Информатика',
       language: 'ru',
-      category: 'general',
-      charCount: 240,
-      isBuiltIn: true,
+      items: [{ id: 'ru-info-01', title: 'Алгоритм', charCount: 160 }],
     },
     {
-      id: 'ru-info-01',
-      title: 'Алгоритм',
+      key: 'hard',
+      title: 'Сложные',
       language: 'ru',
-      category: 'informatics',
-      charCount: 160,
-      isBuiltIn: true,
+      items: [{ id: 'ru-hard-01', title: 'Скороговорка', charCount: 90 }],
     },
     {
-      id: 'ru-hard-01',
-      title: 'Скороговорка',
-      language: 'ru',
-      category: 'hard',
-      charCount: 90,
-      isBuiltIn: true,
-    },
-    {
-      id: 'be-warmup-01',
-      title: 'Дом і двор',
+      key: 'warmup',
+      title: 'Разминка',
       language: 'be',
-      category: 'warmup',
-      charCount: 108,
-      isBuiltIn: true,
+      items: [{ id: 'be-warmup-01', title: 'Дом і двор', charCount: 108 }],
     },
   ],
 };
@@ -76,7 +59,6 @@ const texts: Record<string, StudentTypingTextDocument> = {
     id: 'custom-1',
     title: 'Контрольный текст',
     language: 'ru',
-    category: null,
     body: 'дом',
     isBuiltIn: false,
   },
@@ -84,7 +66,6 @@ const texts: Record<string, StudentTypingTextDocument> = {
     id: 'ru-warmup-01',
     title: 'Дом и двор',
     language: 'ru',
-    category: 'warmup',
     body: 'кот',
     isBuiltIn: true,
   },
@@ -92,7 +73,6 @@ const texts: Record<string, StudentTypingTextDocument> = {
     id: 'ru-warmup-02',
     title: 'Утро в школе',
     language: 'ru',
-    category: 'warmup',
     body: 'пёс',
     isBuiltIn: true,
   },
@@ -100,7 +80,6 @@ const texts: Record<string, StudentTypingTextDocument> = {
     id: 'be-warmup-01',
     title: 'Дом і двор',
     language: 'be',
-    category: 'warmup',
     body: 'мама мыла раму ля акна',
     isBuiltIn: true,
   },
@@ -161,30 +140,30 @@ describe('stepindev-typing-catalog', () => {
     );
     expect(sections).toEqual([
       { key: 'custom', title: 'От учителя', progress: '0 из 1', zones: ['zone-lr'] },
-      { key: 'warmup', title: 'Разминка', progress: '0 из 2', zones: ['zone-lp'] },
-      { key: 'general', title: 'Тексты', progress: '0 из 1', zones: ['zone-li'] },
-      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zones: ['zone-ri'] },
-      { key: 'hard', title: 'Сложные', progress: '0 из 1', zones: ['zone-rr'] },
+      { key: 'warmup', title: 'Разминка', progress: '0 из 2', zones: ['zone-lm'] },
+      { key: 'general', title: 'Тексты', progress: '0 из 1', zones: ['zone-lp'] },
+      { key: 'informatics', title: 'Информатика', progress: '0 из 1', zones: ['zone-li'] },
+      { key: 'hard', title: 'Сложные', progress: '0 из 1', zones: ['zone-ri'] },
     ]);
     expect(element.shadowRoot?.querySelector('.catalog-progress-track')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-section-desc')).toBeNull();
     expect(element.shadowRoot?.querySelector('.catalog-cta')).toBeNull();
   });
 
-  it('keeps the neutral keycap for the other section', async () => {
-    const otherItem = {
-      id: 'ru-other-01',
-      title: 'Прочее',
+  it('renders an unknown backend-defined section with its title and a palette zone', async () => {
+    const poetrySection = {
+      key: 'poetry',
+      title: 'Стихи',
       language: 'ru' as const,
-      category: null,
-      charCount: 120,
-      isBuiltIn: true,
+      items: [{ id: 'ru-poetry-01', title: 'Осень', charCount: 120 }],
     };
-    stubFetch(async () => jsonResponse({ ...catalog, items: [otherItem] }));
+    stubFetch(async () => jsonResponse({ ...catalog, sections: [poetrySection] }));
     const element = await mountCatalog();
-    const section = element.shadowRoot?.querySelector("[data-section='other']");
-    expect(section?.querySelector('h2')?.textContent).toBe('Другие тексты');
-    expect([...(section?.classList ?? [])].filter((name) => name.startsWith('zone-'))).toEqual([]);
+    const section = element.shadowRoot?.querySelector("[data-section='poetry']");
+    expect(section?.querySelector('h2')?.textContent).toBe('Стихи');
+    expect([...(section?.classList ?? [])].filter((name) => name.startsWith('zone-'))).toEqual([
+      'zone-lm',
+    ]);
   });
 
   it('numbers pending rows uniformly across custom and built-in sections', async () => {
@@ -473,7 +452,7 @@ describe('stepindev-typing-catalog', () => {
       'stepindev-typing-progress',
       JSON.stringify({ 'ru-warmup-01': { bestCpm: 59, bestAccuracy: 94 } }),
     );
-    stubFetch(async () => jsonResponse({ ...catalog, items: [] }));
+    stubFetch(async () => jsonResponse({ ...catalog, sections: [] }));
     const element = await mountCatalog();
     expect(element.shadowRoot?.querySelector('.catalog-reset')).toBeNull();
     expect(element.shadowRoot?.textContent).toContain('Учитель пока не открыл тексты в каталоге.');

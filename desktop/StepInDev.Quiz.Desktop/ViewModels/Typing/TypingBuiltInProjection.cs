@@ -58,14 +58,7 @@ internal static class TypingBuiltInProjection
         IReadOnlyDictionary<string, bool> groupExpanded,
         bool isSearching)
     {
-        foreach (var category in new[]
-                 {
-                     TypingCategory.TouchTyping,
-                     TypingCategory.Warmup,
-                     TypingCategory.General,
-                     TypingCategory.Informatics,
-                     TypingCategory.Hard
-                 })
+        foreach (var category in TypingCopy.CategoryOrder)
         {
             var group = texts.Where(item => item.Category == category).ToList();
             if (group.Count == 0)
@@ -77,7 +70,7 @@ internal static class TypingBuiltInProjection
             var defaultExpanded = category == TypingCategory.TouchTyping && language == TypingLanguage.Ru;
             var categoryNode = new LibraryBuiltInGroupNodeViewModel(
                 key,
-                TypingUiCopy.CategoryLabel(category),
+                TypingCopy.CategoryLabel(category),
                 isPrimaryGroup: false,
                 GroupExpanded(groupExpanded, key, defaultExpanded, isSearching))
             {
