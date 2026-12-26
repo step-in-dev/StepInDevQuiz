@@ -80,7 +80,8 @@
                                             <ColumnDefinition Width="*"
                                                               MinWidth="720" />
                                         </Grid.ColumnDefinitions>
-                                        <Grid ColumnDefinitions="26,*">
+                                        <Grid ColumnDefinitions="26,*"
+                                              ColumnSpacing="6">
                                             <CheckBox Classes="attempt-select-header"
                                                       IsThreeState="True"
                                                       IsChecked="{Binding Selection.SelectAllState, Mode=OneWay}"

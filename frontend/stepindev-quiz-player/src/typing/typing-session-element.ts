@@ -52,6 +52,11 @@ export class StepindevTypingSessionElement extends HTMLElement {
     this.#syncFromAttributes();
   }
 
+  disconnectedCallback(): void {
+    this.#bootId += 1;
+    this.#syncedSrc = undefined;
+  }
+
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (name === 'src' && oldValue !== newValue && this.isConnected) {
       this.#syncFromAttributes();
@@ -129,6 +134,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
           fullNameKey,
           submittedKey,
           existingAttempt,
+          storageGet(fullNameKey),
           true,
         );
         return;
@@ -206,6 +212,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
       fullNameKey,
       submittedKey,
       outcome.attemptId,
+      fullName,
       false,
     );
   }
@@ -217,6 +224,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
     fullNameKey: string,
     submittedKey: string,
     attemptId: string,
+    knownFullName: string | null,
     allowRecover: boolean,
   ): Promise<void> {
     const outcome = await probeAttemptDocument(baseSrc, attemptId, TYPING_PROBE_COPY);
@@ -240,7 +248,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
         this.#mountControl(doc, {
           baseSrc,
           attemptId,
-          fullName: storageGet(fullNameKey),
+          fullName: knownFullName ?? storageGet(fullNameKey),
           submittedStorageKey: submittedKey,
         });
       } catch {

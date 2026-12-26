@@ -31,7 +31,7 @@ public interface ITypingRunRepository
         Guid targetRunId,
         CancellationToken cancellationToken = default);
 
-    Task<(TypingRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+    Task<(TypingRun NewRun, int MovedCount, DateTimeOffset? LatestActivityAt)>
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,

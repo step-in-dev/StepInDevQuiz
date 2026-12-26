@@ -52,7 +52,6 @@ public sealed record TypingRunSummary(
     DateTimeOffset CreatedAt,
     bool IsActive,
     int AttemptCount,
-    int SubmittedCount,
     DateTimeOffset? LatestActivityAt) : IAttemptRunSummary;
 
 public sealed record TypingRunsOverview(

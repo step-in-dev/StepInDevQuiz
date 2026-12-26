@@ -182,17 +182,16 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
                 group => group.Key,
                 group => (
                     Count: group.Count(),
-                    Submitted: group.Count(item => item.Status == QuizAttemptStatus.Submitted),
                     Latest: group.Max(item => item.SubmittedAt ?? item.OpenedAt)));
 
         return runs
             .Select(run => byRun.TryGetValue(run.Id, out var stats)
                 ? new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
-                    stats.Count, stats.Submitted, stats.Latest)
+                    stats.Count, stats.Latest)
                 : new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
-                    0, 0, null))
+                    0, null))
             .ToList();
     }
 

@@ -53,7 +53,7 @@ public sealed class TypingRunService : ITypingRunService
         _ = await _texts.GetById(typingTextId, cancellationToken)
             ?? throw new TypingTextNotFoundException(typingTextId);
         var run = await _runs.StartNewRun(typingTextId, name, _timeProvider.GetUtcNow(), cancellationToken);
-        return ToSummary(run, attemptCount: 0, submittedCount: 0, latestActivityAt: null);
+        return ToSummary(run, attemptCount: 0, latestActivityAt: null);
     }
 
     public async Task RenameRun(
@@ -118,9 +118,9 @@ public sealed class TypingRunService : ITypingRunService
         CancellationToken cancellationToken = default)
     {
         var distinctIds = AttemptIdList.NormalizeOrThrow(attemptIds);
-        var (newRun, movedCount, submittedCount, latestActivityAt) =
+        var (newRun, movedCount, latestActivityAt) =
             await _runs.MoveAttemptsToNewRun(distinctIds, name, cancellationToken);
-        var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
+        var summary = ToSummary(newRun, movedCount, latestActivityAt);
         return new TypingRunMoveResult(summary, movedCount);
     }
 
@@ -138,10 +138,9 @@ public sealed class TypingRunService : ITypingRunService
     private static TypingRunSummary ToSummary(
         TypingRun run,
         int attemptCount,
-        int submittedCount,
         DateTimeOffset? latestActivityAt) =>
         new(run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
-            attemptCount, submittedCount, latestActivityAt);
+            attemptCount, latestActivityAt);
 
     private static void EnsureTextId(Guid typingTextId)
     {

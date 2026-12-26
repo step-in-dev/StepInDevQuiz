@@ -88,8 +88,10 @@ public sealed record UiPreferences(
                 ? LibrarySortOrder.UpdatedNewest
                 : LibrarySortOrder.Title,
             NormalizeFolderIds(TypingCollapsedFolderIds),
-            TypingSortOrder is LibrarySortOrder.UpdatedNewest
-                ? LibrarySortOrder.UpdatedNewest
+            TypingSortOrder is LibrarySortOrder.Title
+                or LibrarySortOrder.UpdatedNewest
+                or LibrarySortOrder.LastAttemptNewest
+                ? TypingSortOrder
                 : LibrarySortOrder.Title);
     }
 

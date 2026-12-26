@@ -73,7 +73,7 @@ public sealed class TypingAttemptServiceTests
 
         var overview = await runs.ListByTextId(id);
         Assert.That(overview.Runs, Has.Count.EqualTo(1));
-        Assert.That(overview.Runs[0].SubmittedCount, Is.EqualTo(1));
+        Assert.That(overview.Runs[0].AttemptCount, Is.EqualTo(1));
     }
 
     [Test]
@@ -230,17 +230,7 @@ public sealed class TypingAttemptServiceTests
     [Test]
     public async Task Submit_ConcurrentSubmitConflict_ThrowsQuizAttemptConflict()
     {
-        var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));
-        var textRepo = new FakeTypingTextRepository();
-        var attemptRepo = new FakeTypingAttemptRepository();
-        var runRepo = new FakeTypingRunRepository(attemptRepo);
-        var builtIn = new BuiltInTypingTexts();
-        var joinCodes = new JoinCodeService(
-            new FakeJoinCodeRepository(new FakeQuizRepository(), new FakeCrosswordRepository(), textRepo),
-            builtIn);
-        var texts = new TypingTextService(textRepo, builtIn, time, joinCodes);
-        var attempts = new TypingAttemptService(textRepo, attemptRepo, runRepo, builtIn, time);
-
+        var (texts, _, attempts, _, _, _, attemptRepo) = CreateWithRepo();
         var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
         await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
         var text = await texts.GetById(id);
@@ -252,6 +242,87 @@ public sealed class TypingAttemptServiceTests
         Assert.That(ex!.Message, Is.EqualTo("Попытка уже отправлена."));
     }
 
+    [Test]
+    public async Task Submit_ConcurrentDeleteDuringSubmit_RecreatesInsteadOfConflict()
+    {
+        var (texts, _, attempts, _, _, _, attemptRepo) = CreateWithRepo();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        attemptRepo.DeleteOnNextTrySubmit = true;
+        var result = await attempts.Submit(
+            text.Code,
+            new TypingSubmitRequest(created.AttemptId, 10_000, 12, 12, 0, FullName: "Иванов Иван"));
+
+        Assert.That(result.Cpm, Is.EqualTo(72));
+        var stored = await attempts.ListByTextId(id);
+        Assert.That(stored, Has.Count.EqualTo(1));
+        Assert.That(stored[0].Id, Is.EqualTo(created.AttemptId));
+        Assert.That(stored[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+    }
+
+    [Test]
+    public async Task Submit_AfterModeSwitchedToPractice_StillCompletesOpenedAttempt()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Practice);
+        var result = await attempts.Submit(
+            text.Code,
+            new TypingSubmitRequest(created.AttemptId, 10_000, 12, 12, 0, FullName: "Иванов Иван"));
+
+        Assert.That(result.Cpm, Is.EqualTo(72));
+        var stored = await attempts.ListByTextId(id);
+        Assert.That(stored[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(
+                text.Code,
+                new TypingSubmitRequest(Guid.NewGuid(), 10_000, 12, 12, 0, FullName: "Иванов Иван")));
+        Assert.That(ex!.Message, Is.EqualTo("В режиме «Практика» результаты не собираются."));
+    }
+
+    [Test]
+    public async Task SaveProgress_OutOfOrderAndInvalidTotalChars_BehaveSafely()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.SaveProgress(
+                text.Code,
+                new TypingProgressRequest(created.AttemptId, 1, TypingLimits.MaxBodyLength + 1)));
+
+        await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 8, 12));
+        await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 3, 12));
+        var stored = await attempts.ListByTextId(id);
+        Assert.That(stored[0].TypedChars, Is.EqualTo(8));
+    }
+
+    [Test]
+    public async Task Submit_ZeroOrExcessKeystrokes_ThrowsInvalidMetrics()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 0, 0, 0)));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 15, 10, 2)));
+    }
+
     private static (
         TypingTextService Texts,
         TypingTakingService Taking,
@@ -259,6 +330,19 @@ public sealed class TypingAttemptServiceTests
         TypingRunService Runs,
         TypingCatalogService Catalog,
         BuiltInTypingTexts BuiltIn) Create()
+    {
+        var (texts, taking, attempts, runs, catalog, builtIn, _) = CreateWithRepo();
+        return (texts, taking, attempts, runs, catalog, builtIn);
+    }
+
+    private static (
+        TypingTextService Texts,
+        TypingTakingService Taking,
+        TypingAttemptService Attempts,
+        TypingRunService Runs,
+        TypingCatalogService Catalog,
+        BuiltInTypingTexts BuiltIn,
+        FakeTypingAttemptRepository AttemptRepo) CreateWithRepo()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));
         var textRepo = new FakeTypingTextRepository();
@@ -273,6 +357,6 @@ public sealed class TypingAttemptServiceTests
         var attempts = new TypingAttemptService(textRepo, attemptRepo, runRepo, builtIn, time);
         var runs = new TypingRunService(textRepo, runRepo, time);
         var catalog = new TypingCatalogService(textRepo, joinCodes, time);
-        return (texts, taking, attempts, runs, catalog, builtIn);
+        return (texts, taking, attempts, runs, catalog, builtIn, attemptRepo);
     }
 }

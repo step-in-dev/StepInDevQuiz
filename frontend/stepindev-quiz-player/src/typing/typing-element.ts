@@ -48,7 +48,7 @@ export class StepindevTypingElement extends HTMLElement {
 
   loadControlSession(doc: StudentTypingTextDocument, session: TypingControlSession): void {
     this.#bootId += 1;
-    this.#syncedSrc = session.baseSrc;
+    this.#syncedSrc = this.getAttribute('src');
     this.#disposeRender();
     this.#renderHandle = renderTyping(this.#shadow, doc, {}, session);
     this.#renderHandle.focus();

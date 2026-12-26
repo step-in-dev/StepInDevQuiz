@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TYPING_SESSION_TAG, TYPING_TAG } from '../constants';
+import { sessionSubmittedStorageKey } from '../session-source';
 import { defineTypingElement } from './typing-element';
 import { defineTypingSessionElement } from './typing-session-element';
 
@@ -46,9 +47,9 @@ describe('stepindev-typing-session', () => {
     expect(host.shadowRoot?.querySelector('form')).toBeNull();
   });
 
-  it('completes control attempt, hides hints without mutating localStorage, and locks reload', async () => {
-    localStorage.setItem('stepindev.typing.keyboard', '1');
-    localStorage.setItem('stepindev.typing.hands', '1');
+  it('completes control attempt, hides hints without mutating sessionStorage, and locks reload', async () => {
+    sessionStorage.setItem('stepindev-typing-keyboard', '1');
+    sessionStorage.setItem('stepindev-typing-hands', '1');
     const calls: string[] = [];
     let submitCount = 0;
     let submittedFullName: string | undefined;
@@ -126,8 +127,8 @@ describe('stepindev-typing-session', () => {
 
     const toggles = typing!.shadowRoot!.querySelector('.hud-toggles') as HTMLElement;
     expect(toggles.hidden).toBe(true);
-    expect(localStorage.getItem('stepindev.typing.keyboard')).toBe('1');
-    expect(localStorage.getItem('stepindev.typing.hands')).toBe('1');
+    expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBe('1');
+    expect(sessionStorage.getItem('stepindev-typing-hands')).toBe('1');
 
     const typingInput = typing!.shadowRoot!.querySelector('.typing-input') as HTMLInputElement;
     typingInput.dispatchEvent(keyEvent('o', 'KeyO'));
@@ -320,6 +321,109 @@ describe('stepindev-typing-session', () => {
       controller.dispose();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('clears stale control sessionStorage keys when text is switched to practice', async () => {
+    const submittedKey = sessionSubmittedStorageKey('typing:SWI123');
+    sessionStorage.setItem('stepindev.typing.attempt:SWI123', 'old-att');
+    sessionStorage.setItem('stepindev.typing.fullName:SWI123', 'Иванов Иван');
+    sessionStorage.setItem(submittedKey, '1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: true }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({ id: 't-sw', title: 'Практика', language: 'en', body: 'hi' }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/SWI123');
+    document.body.append(host);
+    await vi.waitFor(() => {
+      expect(host.querySelector(TYPING_TAG)).not.toBeNull();
+    });
+    expect(sessionStorage.getItem('stepindev.typing.attempt:SWI123')).toBeNull();
+    expect(sessionStorage.getItem('stepindev.typing.fullName:SWI123')).toBeNull();
+    expect(sessionStorage.getItem(submittedKey)).toBeNull();
+  });
+
+  it('handles 409 on submit and preserves fullName when sessionStorage fails', async () => {
+    const origSetItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    let submittedFullName: string | undefined;
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string, init?: RequestInit) => {
+          if (input.endsWith('/taking')) {
+            return new Response(JSON.stringify({ practice: false }), { status: 200 });
+          }
+          if (input.endsWith('/attempts')) {
+            return new Response(JSON.stringify({ attemptId: 'att-409' }), { status: 200 });
+          }
+          if (input.includes('?attemptId=att-409')) {
+            return new Response(
+              JSON.stringify({
+                id: 't-409',
+                title: 'Контроль',
+                language: 'en',
+                body: 'ok',
+                allowHints: true,
+              }),
+              { status: 200 },
+            );
+          }
+          if (input.endsWith('/progress')) {
+            return new Response(null, { status: 204 });
+          }
+          if (input.endsWith('/submit')) {
+            submittedFullName = (JSON.parse(String(init?.body ?? '{}')) as { fullName?: string })
+              .fullName;
+            return new Response(JSON.stringify({ error: 'already submitted' }), { status: 409 });
+          }
+          return new Response(null, { status: 404 });
+        }),
+      );
+
+      const host = document.createElement(TYPING_SESSION_TAG);
+      host.setAttribute('src', '/api/typing/texts/CNF409');
+      document.body.append(host);
+
+      await vi.waitFor(() => {
+        expect(host.shadowRoot?.querySelector('form')).not.toBeNull();
+      });
+      const input = host.shadowRoot!.querySelector('input[name="fullName"]') as HTMLInputElement;
+      input.value = 'Смирнова Ольга';
+      host.shadowRoot!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true }));
+
+      let typing: HTMLElement | null = null;
+      await vi.waitFor(() => {
+        typing = host.querySelector(TYPING_TAG);
+        expect(typing?.shadowRoot?.querySelector('.typing-input')).toBeTruthy();
+      });
+      expect((typing!.shadowRoot!.querySelector('.hud-toggles') as HTMLElement).hidden).toBe(false);
+      expect(typing!.shadowRoot!.querySelector('.control-badge')?.textContent).toBe(
+        'Контроль · Смирнова Ольга',
+      );
+
+      const typingInput = typing!.shadowRoot!.querySelector('.typing-input') as HTMLInputElement;
+      typingInput.dispatchEvent(keyEvent('o', 'KeyO'));
+      typingInput.dispatchEvent(keyEvent('k', 'KeyK'));
+
+      await vi.waitFor(() => {
+        expect(typing!.shadowRoot?.textContent).toContain('Результат уже отправлен');
+      });
+      expect(submittedFullName).toBe('Смирнова Ольга');
+    } finally {
+      Storage.prototype.setItem = origSetItem;
     }
   });
 });

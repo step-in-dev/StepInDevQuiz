@@ -15,8 +15,51 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
         return Task.CompletedTask;
     }
 
-    public Task<TypingAttempt?> GetById(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Items.FirstOrDefault(item => item.Id == id));
+    public Task<TypingAttempt?> GetById(Guid id, CancellationToken cancellationToken = default)
+    {
+        var item = Items.FirstOrDefault(row => row.Id == id);
+        return Task.FromResult(item is null ? null : CloneDetached(item));
+    }
+
+    private static TypingAttempt CloneDetached(TypingAttempt source)
+    {
+        var clone = TypingAttempt.Open(
+            source.TypingTextId,
+            source.FullName,
+            source.OpenedAt,
+            totalChars: source.TotalChars,
+            id: source.Id,
+            clientIpAddress: source.ClientIpAddress);
+        if (source.RunId != Guid.Empty)
+        {
+            clone.AssignRun(source.RunId);
+        }
+
+        if (source.Status == QuizAttemptStatus.Opened
+            && source.TypedChars is int typed
+            && source.TotalChars is int total
+            && source.ProgressUpdatedAt is DateTimeOffset updatedAt)
+        {
+            clone.SaveProgress(typed, total, updatedAt, source.ClientIpAddress);
+        }
+        else if (source.Status == QuizAttemptStatus.Submitted)
+        {
+            var weakChars = source.WeakChars?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(token => token == "␣" ? " " : token)
+                .ToList();
+            clone.Submit(new TypingAttemptSubmissionData(
+                source.ElapsedMs ?? 0,
+                source.TotalKeystrokes ?? 0,
+                source.CorrectKeystrokes ?? 0,
+                source.ErrorCount ?? 0,
+                weakChars,
+                source.SubmittedAt ?? source.OpenedAt,
+                source.ClientIpAddress));
+        }
+
+        clone.SetClientHostName(source.ClientHostName);
+        return clone;
+    }
 
     public Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
         Guid typingTextId,
@@ -70,29 +113,48 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
         string? clientIpAddress,
         CancellationToken cancellationToken = default)
     {
-        var attempt = Items.FirstOrDefault(item => item.Id == id && item.Status == QuizAttemptStatus.Opened);
+        var attempt = Items.FirstOrDefault(item =>
+            item.Id == id
+            && item.Status == QuizAttemptStatus.Opened
+            && (item.TypedChars == null || item.TypedChars <= typedChars));
         if (attempt is null)
         {
             return Task.FromResult(false);
         }
 
-        attempt.SaveProgress(typedChars, totalChars, timestamp, clientIpAddress);
+        attempt.SaveProgress(typedChars, attempt.TotalChars ?? totalChars, timestamp, clientIpAddress);
         return Task.FromResult(true);
     }
 
     public bool FailNextTrySubmit { get; set; }
 
+    public bool DeleteOnNextTrySubmit { get; set; }
+
     public Task<bool> TrySubmitIfOpened(
         TypingAttempt attempt,
         CancellationToken cancellationToken = default)
     {
+        if (DeleteOnNextTrySubmit)
+        {
+            DeleteOnNextTrySubmit = false;
+            Items.RemoveAll(item => item.Id == attempt.Id);
+            return Task.FromResult(false);
+        }
+
         if (FailNextTrySubmit)
         {
             FailNextTrySubmit = false;
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(Items.Any(item => item.Id == attempt.Id && item.Status == QuizAttemptStatus.Submitted));
+        var index = Items.FindIndex(item => item.Id == attempt.Id);
+        if (index < 0 || Items[index].Status != QuizAttemptStatus.Opened)
+        {
+            return Task.FromResult(false);
+        }
+
+        Items[index] = attempt;
+        return Task.FromResult(true);
     }
 
     public Task<bool> TryUpdateFullName(

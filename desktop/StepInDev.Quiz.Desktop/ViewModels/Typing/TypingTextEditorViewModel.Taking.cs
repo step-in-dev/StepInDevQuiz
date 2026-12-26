@@ -1,13 +1,16 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class TypingTextEditorViewModel
 {
-    public TypingAttemptsPanelViewModel AttemptsPanel => _workspace.AttemptsPanel;
+    public TypingAttemptsPanelViewModel? AttemptsPanel => IsCustom ? _workspace.AttemptsPanel : null;
+
+    public string ResultsTabHeader => _workspace.AttemptsPanel.TabHeader;
 
     public bool IsTextTabSelected => !IsResultsTabSelected;
 
@@ -42,16 +45,48 @@ public partial class TypingTextEditorViewModel
         }
     }
 
+    private void OnAttemptsPanelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TypingAttemptsPanelViewModel.TabHeader))
+        {
+            OnPropertyChanged(nameof(ResultsTabHeader));
+        }
+    }
+
     [RelayCommand]
     private void SelectTextTab() => _workspace.IsResultsTabSelected = false;
 
     [RelayCommand]
     private void SelectResultsTab()
     {
-        if (IsCustom)
+        if (!IsCustom)
         {
-            _workspace.IsResultsTabSelected = true;
-            _workspace.AttemptsPanel.RefreshNow();
+            return;
+        }
+
+        _workspace.IsResultsTabSelected = true;
+        if (_dirty && _integrityIssue is null)
+        {
+            _ = SaveAndRefreshAttemptsAsync();
+            return;
+        }
+
+        _workspace.AttemptsPanel.RefreshNow();
+    }
+
+    private async Task SaveAndRefreshAttemptsAsync()
+    {
+        try
+        {
+            await SaveQuietAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // superseded or detached
+        }
+        catch (QuizSaveException)
+        {
+            // Already reported by the editor save indicator/toast.
         }
     }
 

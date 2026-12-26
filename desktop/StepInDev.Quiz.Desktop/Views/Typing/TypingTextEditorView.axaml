@@ -109,7 +109,7 @@
             <Button Grid.Column="1"
                     Classes="tab"
                     Classes.active="{Binding IsResultsTabSelected}"
-                    Content="{Binding AttemptsPanel.TabHeader}"
+                    Content="{Binding ResultsTabHeader}"
                     Command="{Binding SelectResultsTabCommand}" />
             <StackPanel Grid.Column="2"
                         Orientation="Horizontal"
@@ -125,7 +125,7 @@
                                 <Bold>Режим «Контроль»</Bold>: сбор скорости и точности по попыткам учеников. Текст скрывается из «Каталога для учеников» и доступен только по своему коду
                             </TextBlock>
                             <TextBlock TextWrapping="Wrap">
-                                <Bold>Режим «Практика»</Bold>: свободная тренировка без сбора результатов; готовый текст может попадать в «Каталог для учеников»
+                                <Bold>Режим «Практика»</Bold>: свободное прохождение без сбора результатов; готовый текст может попадать в «Каталог для учеников»
                             </TextBlock>
                         </StackPanel>
                     </ToolTip.Tip>

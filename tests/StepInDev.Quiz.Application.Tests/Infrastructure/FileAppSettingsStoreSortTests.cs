@@ -87,7 +87,7 @@ public sealed class FileAppSettingsStoreSortTests
     }
 
     [Test]
-    public async Task Load_TypingLastAttemptSort_NormalizesToTitle()
+    public async Task Load_TypingLastAttemptSort_PreservesLastAttemptNewest()
     {
         using var temp = new TempDirectory();
         var path = temp.File("settings.json");
@@ -95,7 +95,7 @@ public sealed class FileAppSettingsStoreSortTests
 
         var loaded = await LoadUi(path);
 
-        Assert.That(loaded.TypingSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+        Assert.That(loaded.TypingSortOrder, Is.EqualTo(LibrarySortOrder.LastAttemptNewest));
     }
 
     private static Task<UiPreferences> LoadUi(string path) =>

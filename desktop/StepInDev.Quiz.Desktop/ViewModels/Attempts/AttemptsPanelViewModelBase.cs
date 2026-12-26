@@ -132,13 +132,35 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         }
 
         OnAfterEditorChanged();
-        _ = SyncFromEditorAsync(Lifetime.Token);
+        TriggerSync();
     }
 
     /// <summary>
     /// Re-read taking settings and attempts for the current owner without waiting for the poll tick.
     /// </summary>
-    public void RefreshNow() => _ = SyncFromEditorAsync(Lifetime.Token);
+    public void RefreshNow() => TriggerSync();
+
+    private void TriggerSync()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _ = SyncSafelyAsync(Lifetime.Token);
+    }
+
+    private async Task SyncSafelyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SyncFromEditorAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+    }
 
     [RelayCommand]
     private async Task RenameAttemptAsync(IAttemptRowItem? row)
@@ -274,15 +296,25 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         }
     }
 
+    private bool _clearingAttempts;
+
     protected void ClearAttemptsUnlocked(string emptyMessage)
     {
-        Selection.Clear(Attempts);
-        RunsController.Reset();
-        Attempts.Clear();
-        HasAttempts = false;
-        OnAttemptsClearedUnlocked();
-        NotifyTabHeaderChanged();
-        EmptyMessage = emptyMessage;
+        _clearingAttempts = true;
+        try
+        {
+            Selection.Clear(Attempts);
+            RunsController.Reset();
+            Attempts.Clear();
+            HasAttempts = false;
+            OnAttemptsClearedUnlocked();
+            NotifyTabHeaderChanged();
+            EmptyMessage = emptyMessage;
+        }
+        finally
+        {
+            _clearingAttempts = false;
+        }
     }
 
     protected void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));

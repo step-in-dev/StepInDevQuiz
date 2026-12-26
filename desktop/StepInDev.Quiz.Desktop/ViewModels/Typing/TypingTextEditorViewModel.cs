@@ -42,6 +42,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         AllowHints = details.AllowHints;
         _suppress = false;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
+        _workspace.AttemptsPanel.PropertyChanged += OnAttemptsPanelPropertyChanged;
         RefreshReadiness();
     }
 
@@ -212,6 +213,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public void Detach()
     {
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        _workspace.AttemptsPanel.PropertyChanged -= OnAttemptsPanelPropertyChanged;
         _save.CancelPending();
     }
 
@@ -409,12 +411,11 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
             service.Update(Id, title, language, body, mode, allowHints, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
-        if (editVersion != _editVersion)
+        if (editVersion == _editVersion)
         {
-            return;
+            _dirty = false;
         }
 
-        _dirty = false;
         _workspace.MarkTextSaved(Id);
         _workspace.AttemptsPanel.RefreshNow();
     }

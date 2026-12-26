@@ -84,7 +84,9 @@ function buildHeader(
   if (control) {
     const modePill = ownerDocument.createElement('span');
     modePill.className = 'control-badge';
-    modePill.textContent = control.fullName ? `Контроль · ${control.fullName}` : 'Контроль';
+    const badgeText = control.fullName ? `Контроль · ${control.fullName}` : 'Контроль';
+    modePill.textContent = badgeText;
+    modePill.title = badgeText;
     heading.append(modePill);
   }
 

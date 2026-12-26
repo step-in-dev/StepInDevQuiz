@@ -83,13 +83,10 @@ public sealed partial class QuizAttemptsPanelViewModel
     public partial bool HasSubmittedAttempts { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStudentsView))]
     [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
     [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
     [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
     public partial bool ShowErrorAnalysis { get; set; }
-
-    public bool ShowStudentsView => !ShowErrorAnalysis;
 
     public bool ShowStudentsList => !ShowErrorAnalysis && HasAttempts;
 
@@ -170,6 +167,11 @@ public sealed partial class QuizAttemptsPanelViewModel
 
     private async Task OpenReviewAsync(Guid quizId, Guid? questionId)
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         try
         {
             var url = await BuildReviewUrlAsync(quizId, questionId, ErrorAnalysis.SortHardestFirst);
@@ -182,8 +184,11 @@ public sealed partial class QuizAttemptsPanelViewModel
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            var message = $"Не удалось открыть разбор: {FormatExceptionDetail(ex)}";
-            Shell.Notifier.Show(message, NotificationType.Error);
+            if (!IsDisposed)
+            {
+                var message = $"Не удалось открыть разбор: {FormatExceptionDetail(ex)}";
+                Shell.Notifier.Show(message, NotificationType.Error);
+            }
         }
     }
 
@@ -218,11 +223,8 @@ public sealed partial class QuizAttemptsPanelViewModel
         Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
             service.GetDetail(attemptId, cancellationToken));
 
-    private void ResetErrorAnalysisUnlocked(bool pendingLoad = false)
-    {
-        ShowResultsChrome = OwnerId is not null && TrackingEnabled;
+    private void ResetErrorAnalysisUnlocked(bool pendingLoad = false) =>
         ErrorAnalysis.Reset(pendingLoad);
-    }
 
     partial void OnShowErrorAnalysisChanged(bool value)
     {

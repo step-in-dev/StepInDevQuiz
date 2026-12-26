@@ -50,7 +50,7 @@ public sealed partial class EfTypingRunRepository
         return updated;
     }
 
-    public async Task<(TypingRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+    public async Task<(TypingRun NewRun, int MovedCount, DateTimeOffset? LatestActivityAt)>
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,
@@ -87,7 +87,7 @@ public sealed partial class EfTypingRunRepository
         return result;
     }
 
-    private async Task<(TypingRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+    private async Task<(TypingRun NewRun, int MovedCount, DateTimeOffset? LatestActivityAt)>
         CreateRunAndAssignAttemptsAsync(
             Guid typingTextId,
             string? name,
@@ -107,9 +107,8 @@ public sealed partial class EfTypingRunRepository
                 setters => setters.SetProperty(item => item.RunId, newRun.Id),
                 cancellationToken);
         DetachTrackedAttempts(ids);
-        var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
         var latest = candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
-        return (newRun, moved, submitted, latest);
+        return (newRun, moved, latest);
     }
 
     private async Task<List<AttemptRefRow>> LoadAttemptRefsAsync(

@@ -195,7 +195,7 @@ public sealed class TypingTakingService : ITypingTakingService
             cancellationToken);
         if (attempt.Status == QuizAttemptStatus.Submitted)
         {
-            throw new QuizAttemptConflictException("Попытка уже отправлена.");
+            throw new QuizAttemptConflictException();
         }
     }
 

@@ -433,8 +433,8 @@ public sealed class TypingScreenshots
         var run1Id = Guid.NewGuid();
         var run2Id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-15), IsActive: true, 0, 0, null));
-        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddDays(-1), IsActive: false, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-15), IsActive: true, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddDays(-1), IsActive: false, 0, null));
         host.TypingAttempts.Items.AddRange(
         [
             new TypingAttemptSummary(

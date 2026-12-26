@@ -17,12 +17,7 @@ export function showTypingSummary(
   const stats = summary.ownerDocument.createElement('p');
   stats.textContent = `Скорость: ${metrics.cpm} зн/мин · Точность: ${metrics.accuracy}% · Ошибки: ${state.errorCount} · Время: ${formatElapsed(metrics.elapsedMs)}`;
   summary.append(title, stats);
-  if (metrics.weakChars.length > 0) {
-    const weak = summary.ownerDocument.createElement('p');
-    weak.className = 'weak-chars';
-    weak.textContent = `Чаще ошибались: ${metrics.weakChars.join(' ')}`;
-    summary.append(weak);
-  }
+  appendWeakChars(summary.ownerDocument, summary, metrics.weakChars);
   const actions = summary.ownerDocument.createElement('div');
   actions.className = 'summary-actions';
   actions.append(actionButton(summary.ownerDocument, 'Повторить', restart, true));
@@ -42,12 +37,7 @@ export function showControlSendingSummary(
   const title = doc.createElement('h2');
   title.textContent = 'Отправка результата…';
   summary.append(title);
-  if (session.fullName) {
-    const student = doc.createElement('p');
-    student.className = 'summary-student';
-    student.textContent = session.fullName;
-    summary.append(student);
-  }
+  appendStudentName(doc, summary, session.fullName);
 }
 
 export function showControlSubmitOutcome(
@@ -78,8 +68,10 @@ export function showControlSubmitOutcome(
     message.textContent = outcome.message;
     const actions = doc.createElement('div');
     actions.className = 'summary-actions';
-    actions.append(actionButton(doc, 'Отправить ещё раз', onRetry, true));
+    const retryButton = actionButton(doc, 'Отправить ещё раз', onRetry, true);
+    actions.append(retryButton);
     summary.append(title, message, actions);
+    retryButton.focus();
     return;
   }
 
@@ -87,12 +79,7 @@ export function showControlSubmitOutcome(
   const title = doc.createElement('h2');
   title.textContent = 'Результат отправлен';
   summary.append(title);
-  if (session.fullName) {
-    const student = doc.createElement('p');
-    student.className = 'summary-student';
-    student.textContent = session.fullName;
-    summary.append(student);
-  }
+  appendStudentName(doc, summary, session.fullName);
 
   const cards = doc.createElement('div');
   cards.className = 'summary-metrics';
@@ -104,12 +91,27 @@ export function showControlSubmitOutcome(
   secondary.className = 'summary-secondary';
   secondary.textContent = `Ошибки: ${result.errorCount} · Время: ${formatElapsed(result.elapsedMs)}`;
   summary.append(cards, secondary);
-  if (result.weakChars.length > 0) {
-    const weak = doc.createElement('p');
-    weak.className = 'weak-chars';
-    weak.textContent = `Чаще ошибались: ${result.weakChars.join(' ')}`;
-    summary.append(weak);
+  appendWeakChars(doc, summary, result.weakChars);
+}
+
+function appendStudentName(doc: Document, summary: HTMLElement, fullName: string | null): void {
+  if (!fullName) {
+    return;
   }
+  const student = doc.createElement('p');
+  student.className = 'summary-student';
+  student.textContent = fullName;
+  summary.append(student);
+}
+
+function appendWeakChars(doc: Document, summary: HTMLElement, weakChars: string[]): void {
+  if (weakChars.length === 0) {
+    return;
+  }
+  const weak = doc.createElement('p');
+  weak.className = 'weak-chars';
+  weak.textContent = `Чаще ошибались: ${weakChars.join(' ')}`;
+  summary.append(weak);
 }
 
 function metricCard(doc: Document, label: string, value: string): HTMLElement {

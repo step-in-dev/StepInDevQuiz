@@ -1,5 +1,4 @@
 using StepInDev.Quiz.Application.Typing;
-using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Desktop.TestSupport;
 
@@ -43,7 +42,7 @@ public sealed class FakeTypingRunService : ITypingRunService
 
         var created = new TypingRunSummary(
             Guid.NewGuid(), typingTextId, name?.Trim() ?? string.Empty,
-            DateTimeOffset.UtcNow, IsActive: true, 0, 0, null);
+            DateTimeOffset.UtcNow, IsActive: true, 0, null);
         Runs.Add(created);
         return Task.FromResult(created);
     }
@@ -61,8 +60,23 @@ public sealed class FakeTypingRunService : ITypingRunService
 
     public Task DeleteRun(Guid runId, CancellationToken cancellationToken = default)
     {
+        var target = Runs.FirstOrDefault(run => run.Id == runId);
         _attempts.Items.RemoveAll(attempt => attempt.RunId == runId);
         Runs.RemoveAll(run => run.Id == runId);
+        if (target is { IsActive: true })
+        {
+            var latestIndex = Runs
+                .Select((run, index) => (run, index))
+                .Where(pair => pair.run.TypingTextId == target.TypingTextId)
+                .OrderByDescending(pair => pair.run.CreatedAt)
+                .Select(pair => (int?)pair.index)
+                .FirstOrDefault();
+            if (latestIndex is int idx)
+            {
+                Runs[idx] = Runs[idx] with { IsActive = true };
+            }
+        }
+
         return Task.CompletedTask;
     }
 
@@ -114,7 +128,7 @@ public sealed class FakeTypingRunService : ITypingRunService
             ?? Guid.Empty;
         var created = new TypingRunSummary(
             Guid.NewGuid(), textId, name?.Trim() ?? string.Empty,
-            DateTimeOffset.UtcNow, IsActive: Runs.All(r => r.TypingTextId != textId || !r.IsActive), 0, 0, null);
+            DateTimeOffset.UtcNow, IsActive: Runs.All(r => r.TypingTextId != textId || !r.IsActive), 0, null);
         Runs.Add(created);
         var moved = 0;
         for (var i = 0; i < _attempts.Items.Count; i++)
@@ -133,8 +147,7 @@ public sealed class FakeTypingRunService : ITypingRunService
     private TypingRunSummary WithCounts(TypingRunSummary run)
     {
         var rows = _attempts.Items.Where(a => a.RunId == run.Id).ToList();
-        var submitted = rows.Count(a => a.Status == QuizAttemptStatus.Submitted);
         var latest = rows.Count == 0 ? (DateTimeOffset?)null : rows.Max(a => a.SubmittedAt ?? a.OpenedAt);
-        return run with { AttemptCount = rows.Count, SubmittedCount = submitted, LatestActivityAt = latest };
+        return run with { AttemptCount = rows.Count, LatestActivityAt = latest };
     }
 }

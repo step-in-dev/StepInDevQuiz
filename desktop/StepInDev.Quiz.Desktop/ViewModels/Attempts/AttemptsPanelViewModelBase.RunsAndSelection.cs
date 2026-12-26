@@ -27,6 +27,11 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         };
         RunsController.SelectionChanged += (_, _) =>
         {
+            if (_clearingAttempts)
+            {
+                return;
+            }
+
             Selection.Clear(Attempts);
             NotifyTabHeaderChanged();
             if (Attempts.Count == 0)

@@ -46,13 +46,21 @@ public sealed class EfTypingAttemptRepositoryTests
         var hostSet = await ctx.Attempts.TryUpdateClientHostName(attempt.Id, "10.0.0.5", "pc-05.local");
         Assert.That(hostSet, Is.True);
 
+        var loaded = await ctx.Attempts.GetById(attempt.Id);
+        Assert.That(loaded, Is.Not.Null);
+        Assert.That(ctx.Db.Entry(loaded!).State, Is.EqualTo(EntityState.Detached));
+
         var sameIpProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
             attempt.Id, 8, 20, BaseTime.AddSeconds(10), "10.0.0.5");
         Assert.That(sameIpProgress, Is.True);
+        var backwardProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
+            attempt.Id, 3, 25, BaseTime.AddSeconds(15), "10.0.0.5");
+        Assert.That(backwardProgress, Is.False);
         var afterSameIp = await ctx.Attempts.ListByTextId(text.Id);
         Assert.Multiple(() =>
         {
             Assert.That(afterSameIp[0].TypedChars, Is.EqualTo(8));
+            Assert.That(afterSameIp[0].TotalChars, Is.EqualTo(20));
             Assert.That(afterSameIp[0].ClientHostName, Is.EqualTo("pc-05.local"));
         });
 
@@ -108,12 +116,11 @@ public sealed class EfTypingAttemptRepositoryTests
         var moved = await ctx.Runs.MoveAttemptsToRun([a1.Id], run2.Id);
         Assert.That(moved, Is.EqualTo(1));
 
-        var (run3, movedToNew, submittedCount, latestActivityAt) =
+        var (run3, movedToNew, latestActivityAt) =
             await ctx.Runs.MoveAttemptsToNewRun([a2.Id], "8В");
         Assert.Multiple(() =>
         {
             Assert.That(movedToNew, Is.EqualTo(1));
-            Assert.That(submittedCount, Is.EqualTo(1));
             Assert.That(latestActivityAt, Is.EqualTo(BaseTime.AddMinutes(7)));
             Assert.That(run3.IsActive, Is.False);
         });
@@ -122,7 +129,7 @@ public sealed class EfTypingAttemptRepositoryTests
         var summaries = await ctx.Runs.ListRunSummaries(text.Id);
         Assert.That(summaries.Single(r => r.Id == run1.Id).IsActive, Is.True);
         Assert.That(summaries.Single(r => r.Id == run2.Id).AttemptCount, Is.EqualTo(1));
-        Assert.That(summaries.Single(r => r.Id == run3.Id).SubmittedCount, Is.EqualTo(1));
+        Assert.That(summaries.Single(r => r.Id == run3.Id).AttemptCount, Is.EqualTo(1));
 
         // Deleting active run promotes the latest remaining run (run3 > run2).
         Assert.That(await ctx.Runs.DeleteRun(run1.Id), Is.True);

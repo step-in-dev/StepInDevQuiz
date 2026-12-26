@@ -17,10 +17,6 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
 
     public int RenameCallCount { get; private set; }
 
-    public int DeleteCallCount { get; private set; }
-
-    public int DeleteManyCallCount { get; private set; }
-
     public int DeleteByTextCallCount { get; private set; }
 
     public Exception? NextTakingSettingsError { get; set; }
@@ -98,14 +94,12 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
             return Task.FromException(DeleteAttemptException);
         }
 
-        DeleteCallCount++;
         Items.RemoveAll(item => item.Id == attemptId);
         return Task.CompletedTask;
     }
 
     public Task<int> DeleteAttempts(IReadOnlyList<Guid> attemptIds, CancellationToken cancellationToken = default)
     {
-        DeleteManyCallCount++;
         var idSet = attemptIds.ToHashSet();
         return Task.FromResult(Items.RemoveAll(item => idSet.Contains(item.Id)));
     }

@@ -99,13 +99,12 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
             .Select(run =>
             {
                 var attempts = _attempts.Items.Where(a => a.RunId == run.Id).ToList();
-                var submitted = attempts.Count(a => a.Status == QuizAttemptStatus.Submitted);
                 var latest = attempts.Count == 0
                     ? (DateTimeOffset?)null
                     : attempts.Max(a => a.SubmittedAt ?? a.OpenedAt);
                 return new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
-                    attempts.Count, submitted, latest);
+                    attempts.Count, latest);
             })
             .ToList();
         return Task.FromResult(rows);
@@ -138,7 +137,7 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
         return Task.FromResult(moved);
     }
 
-    public Task<(TypingRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+    public Task<(TypingRun NewRun, int MovedCount, DateTimeOffset? LatestActivityAt)>
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,
@@ -159,9 +158,8 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
             attempt.AssignRun(created.Id);
         }
 
-        var submitted = found.Count(a => a.Status == QuizAttemptStatus.Submitted);
         var latest = (DateTimeOffset?)found.Max(a => a.SubmittedAt ?? a.OpenedAt);
-        return Task.FromResult((created, found.Count, submitted, latest));
+        return Task.FromResult((created, found.Count, latest));
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default) => Task.CompletedTask;

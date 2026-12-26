@@ -14,6 +14,7 @@ public sealed record TypingAttemptSubmissionData(
 public sealed class TypingAttempt
 {
     public const int MaxElapsedMs = 3_600_000;
+    public const int MaxKeystrokes = 100_000;
     public const int MaxWeakCharsCount = 5;
     public const int WeakCharsMaxLength = 32;
 
@@ -104,9 +105,11 @@ public sealed class TypingAttempt
             throw new InvalidOperationException("Попытка уже отправлена.");
         }
 
-        if (totalChars <= 0)
+        if (totalChars is <= 0 or > TypingLimits.MaxBodyLength)
         {
-            throw new ArgumentOutOfRangeException(nameof(totalChars), "TotalChars must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(totalChars),
+                $"TotalChars must be between 1 and {TypingLimits.MaxBodyLength}.");
         }
 
         if (typedChars < 0 || typedChars > totalChars)
@@ -133,21 +136,26 @@ public sealed class TypingAttempt
             throw new ArgumentOutOfRangeException(nameof(data), "ElapsedMs is out of range.");
         }
 
-        if (data.CorrectKeystrokes < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(data), "CorrectKeystrokes cannot be negative.");
-        }
-
-        if (data.ErrorCount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(data), "ErrorCount cannot be negative.");
-        }
-
-        if (data.TotalKeystrokes < (long)data.CorrectKeystrokes + data.ErrorCount)
+        if (data.CorrectKeystrokes is < 0 or > TypingLimits.MaxBodyLength)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(data),
-                "TotalKeystrokes must be >= CorrectKeystrokes + ErrorCount.");
+                $"CorrectKeystrokes must be between 0 and {TypingLimits.MaxBodyLength}.");
+        }
+
+        if (data.ErrorCount is < 0 or > MaxKeystrokes)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(data),
+                $"ErrorCount must be between 0 and {MaxKeystrokes}.");
+        }
+
+        if (data.TotalKeystrokes is <= 0 or > MaxKeystrokes
+            || data.TotalKeystrokes != (long)data.CorrectKeystrokes + data.ErrorCount)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(data),
+                "TotalKeystrokes must be positive and equal to CorrectKeystrokes + ErrorCount.");
         }
 
         ElapsedMs = data.ElapsedMs;
@@ -215,13 +223,18 @@ public sealed class TypingAttempt
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in raw)
         {
-            if (result.Count >= MaxWeakCharsCount || string.IsNullOrEmpty(item))
+            if (result.Count >= MaxWeakCharsCount)
+            {
+                break;
+            }
+
+            if (string.IsNullOrEmpty(item))
             {
                 continue;
             }
 
             var display = item == " " ? "␣" : item.Trim();
-            if (display.Length == 0 || display.Length > 2 || !seen.Add(display))
+            if (!IsValidWeakChar(display) || !seen.Add(display))
             {
                 continue;
             }
@@ -230,6 +243,16 @@ public sealed class TypingAttempt
         }
 
         return result;
+    }
+
+    private static bool IsValidWeakChar(string display)
+    {
+        if (display.Length == 1)
+        {
+            return !char.IsControl(display[0]);
+        }
+
+        return display.Length == 2 && char.IsSurrogatePair(display, 0);
     }
 
     private static string? FormatWeakChars(List<string> weakChars) =>

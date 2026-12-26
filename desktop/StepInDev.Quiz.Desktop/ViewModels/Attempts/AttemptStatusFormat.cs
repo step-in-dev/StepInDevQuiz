@@ -179,7 +179,7 @@ internal static class AttemptStatusFormat
             return "—";
         }
 
-        var totalSeconds = Math.Max(0, (int)Math.Round(ms / 1000d, MidpointRounding.AwayFromZero));
+        var totalSeconds = (int)Math.Round(ms / 1000d, MidpointRounding.AwayFromZero);
         return $"{totalSeconds / 60}:{totalSeconds % 60:00}";
     }
 

@@ -111,6 +111,7 @@ export function renderTyping(
 
   const summary = ownerDocument.createElement('div');
   summary.className = 'summary';
+  summary.setAttribute('aria-live', 'polite');
   summary.hidden = true;
   wrap.append(hud.root, banner, box, stage, summary);
 
@@ -219,6 +220,9 @@ export function renderTyping(
   };
 
   const onKeyDown = (event: KeyboardEvent): boolean => {
+    if (state.finishedAtMs !== null) {
+      return false;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return false;
     }
@@ -329,6 +333,8 @@ export function renderTyping(
         focusRafId = null;
       }
       input.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('paste', blockPaste);
+      input.removeEventListener('drop', blockPaste);
       ownerDocument.removeEventListener('keydown', onDocumentKeyDown, true);
       ownerDocument.removeEventListener('paste', blockPaste, true);
       ownerDocument.removeEventListener('drop', blockPaste, true);

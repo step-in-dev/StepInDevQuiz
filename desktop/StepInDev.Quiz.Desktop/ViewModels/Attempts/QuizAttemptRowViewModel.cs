@@ -189,9 +189,6 @@ public partial class QuizAttemptRowViewModel : ViewModelBase, IAttemptRowItem
     public GridLength QuestionProgressRemainder =>
         AttemptStatusFormat.ProgressRemainder(Status, CurrentQuestion, QuestionCount);
 
-    public string OpenedAtText =>
-        OpenedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
-
     public string SubmittedAtText =>
         SubmittedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)
         ?? "—";

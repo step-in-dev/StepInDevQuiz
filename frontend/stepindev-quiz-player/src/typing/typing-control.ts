@@ -48,6 +48,8 @@ export function createTypingControlController(
   let trailingTimer: number | null = null;
   let pendingProgress: { typedChars: number; totalChars: number } | null = null;
   let pendingPayload: PendingSubmitPayload | null = null;
+  let progressAbort: AbortController | null = null;
+  let stopped = false;
 
   const clearTrailingTimer = (): void => {
     if (trailingTimer !== null) {
@@ -56,7 +58,20 @@ export function createTypingControlController(
     }
   };
 
+  const abortProgress = (): void => {
+    if (progressAbort !== null) {
+      progressAbort.abort();
+      progressAbort = null;
+    }
+  };
+
   const sendProgress = (typedChars: number, totalChars: number): void => {
+    if (stopped) {
+      return;
+    }
+    abortProgress();
+    const controller = new AbortController();
+    progressAbort = controller;
     lastProgressSentAt = Date.now();
     lastProgressIndex = typedChars;
     pendingProgress = null;
@@ -64,14 +79,28 @@ export function createTypingControlController(
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         attemptId: session.attemptId,
         typedChars: Math.min(typedChars, totalChars),
         totalChars,
       }),
-    }).catch(() => {
-      // Transient progress ping failures are safe to ignore.
-    });
+    })
+      .then((response) => {
+        if (response.status === 409) {
+          stopped = true;
+          clearTrailingTimer();
+          pendingProgress = null;
+        }
+      })
+      .catch(() => {
+        // Transient progress ping failures and aborts are safe to ignore.
+      })
+      .finally(() => {
+        if (progressAbort === controller) {
+          progressAbort = null;
+        }
+      });
   };
 
   const sendSubmit = async (payload: PendingSubmitPayload): Promise<SubmitOutcome> => {
@@ -86,6 +115,7 @@ export function createTypingControlController(
         body: JSON.stringify(payload),
       });
       if (response.status === 409) {
+        stopped = true;
         storageSet(session.submittedStorageKey, '1');
         return { kind: 'already-submitted' };
       }
@@ -98,6 +128,7 @@ export function createTypingControlController(
         return { kind: 'error', message };
       }
 
+      stopped = true;
       const data = (await response.json()) as Partial<TypingSubmitResult>;
       storageSet(session.submittedStorageKey, '1');
       return {
@@ -122,7 +153,7 @@ export function createTypingControlController(
 
   return {
     notifyProgress(typedChars: number, totalChars: number): void {
-      if (typedChars <= 0 || typedChars <= lastProgressIndex || totalChars <= 0) {
+      if (stopped || typedChars <= 0 || typedChars <= lastProgressIndex || totalChars <= 0) {
         return;
       }
 
@@ -139,7 +170,7 @@ export function createTypingControlController(
       if (trailingTimer === null) {
         trailingTimer = window.setTimeout(() => {
           trailingTimer = null;
-          if (pendingProgress && pendingProgress.typedChars > lastProgressIndex) {
+          if (!stopped && pendingProgress && pendingProgress.typedChars > lastProgressIndex) {
             sendProgress(pendingProgress.typedChars, pendingProgress.totalChars);
           }
         }, PROGRESS_INTERVAL_MS - elapsed);
@@ -148,7 +179,9 @@ export function createTypingControlController(
 
     async submit(metrics, totalKeystrokes, correctKeystrokes, errorCount) {
       clearTrailingTimer();
+      abortProgress();
       pendingProgress = null;
+      stopped = true;
       pendingPayload = {
         attemptId: session.attemptId,
         elapsedMs: Math.round(metrics.elapsedMs),
@@ -170,7 +203,9 @@ export function createTypingControlController(
     },
 
     dispose(): void {
+      stopped = true;
       clearTrailingTimer();
+      abortProgress();
       pendingProgress = null;
     },
   };

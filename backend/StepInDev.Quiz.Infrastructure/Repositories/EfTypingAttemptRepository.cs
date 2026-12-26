@@ -46,7 +46,7 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
     }
 
     public Task<TypingAttempt?> GetById(Guid id, CancellationToken cancellationToken = default) =>
-        _db.TypingAttempts.FirstOrDefaultAsync(attempt => attempt.Id == id, cancellationToken);
+        _db.TypingAttempts.AsNoTracking().FirstOrDefaultAsync(attempt => attempt.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
         Guid typingTextId,
@@ -136,11 +136,16 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         CancellationToken cancellationToken = default)
     {
         var updated = await _db.TypingAttempts
-            .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
+            .Where(attempt =>
+                attempt.Id == id
+                && attempt.Status == QuizAttemptStatus.Opened
+                && (attempt.TypedChars == null || attempt.TypedChars <= typedChars))
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(attempt => attempt.TypedChars, typedChars)
-                    .SetProperty(attempt => attempt.TotalChars, totalChars)
+                    .SetProperty(
+                        attempt => attempt.TotalChars,
+                        attempt => attempt.TotalChars ?? totalChars)
                     .SetProperty(attempt => attempt.ProgressUpdatedAt, timestamp)
                     .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress)
                     .SetProperty(

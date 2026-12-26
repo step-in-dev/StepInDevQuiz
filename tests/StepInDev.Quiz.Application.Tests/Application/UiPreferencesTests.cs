@@ -282,12 +282,12 @@ public sealed class UiPreferencesTests
     }
 
     [Test]
-    public void Normalized_TypingSortOrder_RejectsLastAttemptAndUnknown()
+    public void Normalized_TypingSortOrder_AllowsLastAttemptAndRejectsUnknown()
     {
         Assert.That(
             new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingSortOrder: LibrarySortOrder.LastAttemptNewest)
                 .Normalized().TypingSortOrder,
-            Is.EqualTo(LibrarySortOrder.Title));
+            Is.EqualTo(LibrarySortOrder.LastAttemptNewest));
         Assert.That(
             new UiPreferences(UiPreferences.DefaultTreePaneWidth, TypingSortOrder: LibrarySortOrder.UpdatedNewest)
                 .Normalized().TypingSortOrder,

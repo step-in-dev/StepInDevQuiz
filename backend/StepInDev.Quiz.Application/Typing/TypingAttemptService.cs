@@ -8,7 +8,7 @@ namespace StepInDev.Quiz.Application.Typing;
 
 public sealed class TypingAttemptService : ITypingAttemptService
 {
-    private const string AlreadySubmittedMessage = "Попытка уже отправлена.";
+    private const string PracticeDisallowedMessage = "В режиме «Практика» результаты не собираются.";
 
     private readonly ITypingTextRepository _texts;
     private readonly ITypingAttemptRepository _attempts;
@@ -90,10 +90,12 @@ public sealed class TypingAttemptService : ITypingAttemptService
             cancellationToken);
         if (attempt.Status == QuizAttemptStatus.Submitted)
         {
-            throw new QuizAttemptConflictException(AlreadySubmittedMessage);
+            throw new QuizAttemptConflictException();
         }
 
-        if (request.TotalChars <= 0 || request.TypedChars < 0 || request.TypedChars > request.TotalChars)
+        if (request.TotalChars is <= 0 or > TypingLimits.MaxBodyLength
+            || request.TypedChars < 0
+            || request.TypedChars > request.TotalChars)
         {
             throw new QuizAttemptInvalidException("Некорректный прогресс печати.");
         }
@@ -110,7 +112,12 @@ public sealed class TypingAttemptService : ITypingAttemptService
             cancellationToken);
         if (!saved)
         {
-            throw new QuizAttemptConflictException(AlreadySubmittedMessage);
+            var current = await _attempts.GetById(attempt.Id, cancellationToken)
+                ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+            if (current.Status == QuizAttemptStatus.Submitted)
+            {
+                throw new QuizAttemptConflictException();
+            }
         }
     }
 
@@ -126,7 +133,9 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
 
-        var text = await RequireControlText(code, cancellationToken);
+        // Allow completing an already-opened attempt even if the teacher switched
+        // the text from Control to Practice mid-attempt.
+        var text = await RequireCustomText(code, cancellationToken);
         ValidateSubmitRequest(request);
         var submittedAt = _timeProvider.GetUtcNow();
         var normalizedIp = QuizAttemptService.NormalizeClientIpAddress(clientIpAddress);
@@ -140,27 +149,62 @@ public sealed class TypingAttemptService : ITypingAttemptService
             submittedAt,
             normalizedIp);
 
-        var attempt = await _attempts.GetById(request.AttemptId, cancellationToken);
-        if (attempt is not null)
+        var existingResponse = await TrySubmitExistingAsync(text, request.AttemptId, submissionData, cancellationToken);
+        if (existingResponse is not null)
         {
-            if (attempt.TypingTextId != text.Id)
+            return existingResponse;
+        }
+
+        return await RecreateAndSubmitAsync(text, request, submissionData, cancellationToken);
+    }
+
+    private async Task<TypingSubmitResponse?> TrySubmitExistingAsync(
+        TypingText text,
+        Guid attemptId,
+        TypingAttemptSubmissionData submissionData,
+        CancellationToken cancellationToken)
+    {
+        var attempt = await _attempts.GetById(attemptId, cancellationToken);
+        if (attempt is null)
+        {
+            return null;
+        }
+
+        if (attempt.TypingTextId != text.Id)
+        {
+            throw new QuizAttemptInvalidException("Попытка относится к другому тексту.");
+        }
+
+        if (attempt.Status == QuizAttemptStatus.Submitted)
+        {
+            throw new QuizAttemptConflictException();
+        }
+
+        var weakChars = attempt.Submit(submissionData);
+        var saved = await _attempts.TrySubmitIfOpened(attempt, cancellationToken);
+        if (!saved)
+        {
+            var current = await _attempts.GetById(attemptId, cancellationToken);
+            if (current is null)
             {
-                throw new QuizAttemptInvalidException("Попытка относится к другому тексту.");
+                return null;
             }
 
-            if (attempt.Status == QuizAttemptStatus.Submitted)
-            {
-                throw new QuizAttemptConflictException(AlreadySubmittedMessage);
-            }
+            throw new QuizAttemptConflictException();
+        }
 
-            var weakChars = attempt.Submit(submissionData);
-            var saved = await _attempts.TrySubmitIfOpened(attempt, cancellationToken);
-            if (!saved)
-            {
-                throw new QuizAttemptConflictException(AlreadySubmittedMessage);
-            }
+        return ToSubmitResponse(attempt, weakChars);
+    }
 
-            return ToSubmitResponse(attempt, weakChars);
+    private async Task<TypingSubmitResponse> RecreateAndSubmitAsync(
+        TypingText text,
+        TypingSubmitRequest request,
+        TypingAttemptSubmissionData submissionData,
+        CancellationToken cancellationToken)
+    {
+        if (text.Mode != TypingMode.Control)
+        {
+            throw new QuizAttemptInvalidException(PracticeDisallowedMessage);
         }
 
         // Attempt was deleted while the student was typing: recreate and submit
@@ -171,11 +215,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
         var recreated = TypingAttempt.Open(
             text.Id,
             fullName,
-            submittedAt,
+            submissionData.Timestamp,
             totalChars: bodyLength > 0 ? bodyLength : null,
             id: request.AttemptId,
-            clientIpAddress: normalizedIp);
-        recreated.AssignRun((await _runs.EnsureActiveRun(text.Id, submittedAt, cancellationToken)).Id);
+            clientIpAddress: submissionData.ClientIpAddress);
+        recreated.AssignRun((await _runs.EnsureActiveRun(text.Id, submissionData.Timestamp, cancellationToken)).Id);
         var recreatedWeakChars = recreated.Submit(submissionData);
         await _attempts.Add(recreated, cancellationToken);
         return ToSubmitResponse(recreated, recreatedWeakChars);
@@ -212,7 +256,7 @@ public sealed class TypingAttemptService : ITypingAttemptService
     public async Task DeleteByTextId(Guid typingTextId, CancellationToken cancellationToken = default) =>
         await _attempts.DeleteByTextId(typingTextId, cancellationToken);
 
-    private async Task<TypingText> RequireControlText(string code, CancellationToken cancellationToken)
+    private async Task<TypingText> RequireCustomText(string code, CancellationToken cancellationToken)
     {
         var normalized = JoinCode.TryNormalizeUserCode(code);
         if (normalized is null)
@@ -226,11 +270,16 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw TypingTextNotFoundException.ForCode(code);
         }
 
-        var text = await _texts.GetByCode(normalized, cancellationToken)
+        return await _texts.GetByCode(normalized, cancellationToken)
             ?? throw TypingTextNotFoundException.ForCode(normalized);
+    }
+
+    private async Task<TypingText> RequireControlText(string code, CancellationToken cancellationToken)
+    {
+        var text = await RequireCustomText(code, cancellationToken);
         if (text.Mode != TypingMode.Control)
         {
-            throw new QuizAttemptInvalidException("В режиме «Практика» результаты не собираются.");
+            throw new QuizAttemptInvalidException(PracticeDisallowedMessage);
         }
 
         return text;
@@ -253,9 +302,10 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptInvalidException("Некорректное время прохождения.");
         }
 
-        if (request.CorrectKeystrokes < 0
-            || request.ErrorCount < 0
-            || request.TotalKeystrokes < (long)request.CorrectKeystrokes + request.ErrorCount)
+        if (request.CorrectKeystrokes is < 0 or > TypingLimits.MaxBodyLength
+            || request.ErrorCount is < 0 or > TypingAttempt.MaxKeystrokes
+            || request.TotalKeystrokes is <= 0 or > TypingAttempt.MaxKeystrokes
+            || request.TotalKeystrokes != (long)request.CorrectKeystrokes + request.ErrorCount)
         {
             throw new QuizAttemptInvalidException("Некорректные показатели печати.");
         }

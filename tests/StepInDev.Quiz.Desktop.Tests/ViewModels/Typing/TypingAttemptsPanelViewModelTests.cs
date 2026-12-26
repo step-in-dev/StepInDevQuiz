@@ -40,8 +40,8 @@ public sealed class TypingAttemptsPanelViewModelTests
         var run1Id = Guid.NewGuid();
         var run2Id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, 0, null));
-        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddMinutes(-10), IsActive: false, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddMinutes(-10), IsActive: false, 0, null));
 
         var att1 = new TypingAttemptSummary(
             Guid.NewGuid(), "Иванов Иван", QuizAttemptStatus.Submitted,
@@ -125,7 +125,7 @@ public sealed class TypingAttemptsPanelViewModelTests
         var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
         var runId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, null));
         host.TypingAttempts.Items.Add(new TypingAttemptSummary(
             Guid.NewGuid(), "Без оценки", QuizAttemptStatus.Submitted,
             now.AddMinutes(-3), now.AddMinutes(-2), now.AddMinutes(-2),
@@ -281,7 +281,7 @@ public sealed class TypingAttemptsPanelViewModelTests
         var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
         var runId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, null));
         var attempt = new TypingAttemptSummary(
             Guid.NewGuid(), "Иванов", QuizAttemptStatus.Submitted,
             now.AddMinutes(-2), now.AddMinutes(-1), now.AddMinutes(-1),
@@ -319,7 +319,7 @@ public sealed class TypingAttemptsPanelViewModelTests
         var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
         var runId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, null));
         host.TypingAttempts.Items.Add(new TypingAttemptSummary(
             Guid.NewGuid(), "Иванов", QuizAttemptStatus.Submitted,
             now.AddMinutes(-2), now.AddMinutes(-1), now.AddMinutes(-1),
