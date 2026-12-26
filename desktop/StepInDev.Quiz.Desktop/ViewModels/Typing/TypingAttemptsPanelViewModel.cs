@@ -197,22 +197,8 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
         GC.SuppressFinalize(this);
     }
 
-    private async Task PollLoopAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        try
-        {
-            await SyncFromEditorAsync(cancellationToken);
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-            {
-                await SyncFromEditorAsync(cancellationToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-    }
+    private Task PollLoopAsync(CancellationToken cancellationToken) =>
+        AttemptPanelRunStateHelper.RunPollLoopAsync(SyncFromEditorAsync, cancellationToken);
 
     private void SyncAttempts(
         IReadOnlyList<TypingAttemptSummary> summaries,
@@ -227,24 +213,13 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
             }
 
             var ordered = OrderSummariesForDisplay(summaries);
-            var existingById = new Dictionary<Guid, TypingAttemptRowViewModel>();
-            foreach (var row in Attempts)
-            {
-                existingById[row.Id] = row;
-            }
-
-            var next = new List<TypingAttemptRowViewModel>(ordered.Count);
-            foreach (var summary in ordered)
-            {
-                if (existingById.TryGetValue(summary.Id, out var existing)
-                    && (existing.Matches(summary) || existing.TryApplyOpenedProgress(summary)))
-                {
-                    next.Add(existing);
-                    continue;
-                }
-
-                next.Add(new TypingAttemptRowViewModel(summary));
-            }
+            var next = AttemptRowListReconciler.BuildNextRows(
+                Attempts,
+                ordered,
+                row => row.Id,
+                summary => summary.Id,
+                (existing, summary) => existing.Matches(summary) || existing.TryApplyOpenedProgress(summary),
+                summary => new TypingAttemptRowViewModel(summary));
 
             if (AttemptRowListReconciler.ApplyDiff(Attempts, next))
             {
@@ -275,11 +250,19 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
             return $"Завершили: 0 из {Attempts.Count}";
         }
 
+        var scored = submitted
+            .Where(row => row.Cpm.HasValue && row.Accuracy.HasValue)
+            .ToList();
+        if (scored.Count == 0)
+        {
+            return $"Завершили: {submitted.Count} из {Attempts.Count}";
+        }
+
         var avgCpm = (int)Math.Round(
-            submitted.Where(row => row.Cpm.HasValue).Average(row => row.Cpm!.Value),
+            scored.Average(row => row.Cpm!.Value),
             MidpointRounding.AwayFromZero);
         var avgAcc = Math.Round(
-            submitted.Where(row => row.Accuracy.HasValue).Average(row => row.Accuracy!.Value),
+            scored.Average(row => row.Accuracy!.Value),
             1,
             MidpointRounding.AwayFromZero);
         return string.Create(
@@ -330,11 +313,9 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
         }
     }
 
-    private static string FormatLoadError(Exception ex) =>
-        $"Не удалось загрузить попытки: {FormatExceptionDetail(ex)}";
+    private static string FormatLoadError(Exception ex) => AttemptPanelRunStateHelper.FormatLoadError(ex);
 
-    private static string FormatExceptionDetail(Exception ex) =>
-        string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
+    private static string FormatExceptionDetail(Exception ex) => AttemptPanelRunStateHelper.FormatExceptionDetail(ex);
 
     partial void OnNameColumnWidthChanged(double value)
     {

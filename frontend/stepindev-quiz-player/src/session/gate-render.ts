@@ -111,3 +111,40 @@ export function renderNameForm(
     onSubmit(fullName);
   });
 }
+
+export type CreateAttemptOutcome = { ok: true; attemptId: string } | { ok: false; message: string };
+
+export async function postCreateAttempt(
+  baseSrc: string,
+  fullName: string,
+): Promise<CreateAttemptOutcome> {
+  try {
+    const response = await fetch(`${baseSrc}/attempts`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fullName }),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      attemptId?: string;
+    };
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: body.error || `Не удалось начать попытку (${response.status}).`,
+      };
+    }
+
+    if (!body.attemptId) {
+      return { ok: false, message: 'Не удалось начать попытку.' };
+    }
+
+    return { ok: true, attemptId: body.attemptId };
+  } catch {
+    return { ok: false, message: 'Не удалось начать попытку.' };
+  }
+}

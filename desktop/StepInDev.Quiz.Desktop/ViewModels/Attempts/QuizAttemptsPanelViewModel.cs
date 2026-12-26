@@ -382,22 +382,8 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         GC.SuppressFinalize(this);
     }
 
-    private async Task PollLoopAsync(CancellationToken cancellationToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        try
-        {
-            await SyncFromEditorAsync(cancellationToken);
-            while (await timer.WaitForNextTickAsync(cancellationToken))
-            {
-                await SyncFromEditorAsync(cancellationToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-    }
+    private Task PollLoopAsync(CancellationToken cancellationToken) =>
+        AttemptPanelRunStateHelper.RunPollLoopAsync(SyncFromEditorAsync, cancellationToken);
 
     private bool IsStale(int generation) =>
         generation != _syncGeneration || _lifetime.IsCancellationRequested;
@@ -454,7 +440,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             }
 
             var ordered = OrderSummariesForDisplay(summaries);
-            var next = AttemptRowListReconciler.BuildNextRows(Attempts, ordered, ResolveSelectedMarkScale);
+            var next = AttemptRowListReconciler.BuildNextRows(
+                Attempts,
+                ordered,
+                row => row.Id,
+                summary => summary.Id,
+                (existing, summary) => existing.Matches(summary) || existing.TryApplyOpenedProgress(summary),
+                summary => new QuizAttemptRowViewModel(summary, ResolveSelectedMarkScale));
             AttemptSyncCount++;
             NotifyOpenAnswersUnlocked(ordered);
 
@@ -486,21 +478,14 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));
 
-    private static string FormatLoadError(Exception ex) =>
-        $"Не удалось загрузить попытки: {FormatExceptionDetail(ex)}";
-
-    private static string FormatExceptionDetail(Exception ex)
-    {
-        return string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
-    }
+    private static string FormatLoadError(Exception ex) => AttemptPanelRunStateHelper.FormatLoadError(ex);
+    private static string FormatExceptionDetail(Exception ex) => AttemptPanelRunStateHelper.FormatExceptionDetail(ex);
 
     partial void OnNameColumnWidthChanged(double value)
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            _shell.HandleAttemptsNameColumnWidthChanged(value, normalized => NameColumnWidth = normalized);
         }
-
-        _shell.HandleAttemptsNameColumnWidthChanged(value, normalized => NameColumnWidth = normalized);
     }
 }

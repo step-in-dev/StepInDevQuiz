@@ -154,6 +154,36 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         return updated > 0;
     }
 
+    public async Task<bool> TrySubmitIfOpened(
+        TypingAttempt attempt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        var updated = await _db.TypingAttempts
+            .Where(row => row.Id == attempt.Id && row.Status == QuizAttemptStatus.Opened)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(row => row.Status, QuizAttemptStatus.Submitted)
+                    .SetProperty(row => row.SubmittedAt, attempt.SubmittedAt)
+                    .SetProperty(row => row.ElapsedMs, attempt.ElapsedMs)
+                    .SetProperty(row => row.TotalKeystrokes, attempt.TotalKeystrokes)
+                    .SetProperty(row => row.CorrectKeystrokes, attempt.CorrectKeystrokes)
+                    .SetProperty(row => row.ErrorCount, attempt.ErrorCount)
+                    .SetProperty(row => row.Cpm, attempt.Cpm)
+                    .SetProperty(row => row.Accuracy, attempt.Accuracy)
+                    .SetProperty(row => row.WeakChars, attempt.WeakChars)
+                    .SetProperty(row => row.TypedChars, attempt.TypedChars)
+                    .SetProperty(row => row.ClientIpAddress, attempt.ClientIpAddress)
+                    .SetProperty(
+                        row => row.ClientHostName,
+                        row => row.ClientIpAddress == attempt.ClientIpAddress
+                            ? row.ClientHostName
+                            : null),
+                cancellationToken);
+        DetachSingle(attempt.Id);
+        return updated > 0;
+    }
+
     public async Task<bool> TryUpdateFullName(
         Guid id,
         string fullName,

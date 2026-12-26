@@ -43,7 +43,7 @@ public sealed class TypingTakingService : ITypingTakingService
             throw TypingTextNotFoundException.ForCode(normalized);
         }
 
-        EnsureReady(custom);
+        TypingTextChecks.EnsureReady(custom);
         if (custom.Mode == TypingMode.Control)
         {
             await EnsureOpenAttempt(custom, attemptId, cancellationToken);
@@ -188,32 +188,14 @@ public sealed class TypingTakingService : ITypingTakingService
         Guid? attemptId,
         CancellationToken cancellationToken)
     {
-        if (attemptId is not Guid id || id == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
-        }
-
-        var attempt = await _attempts.GetById(id, cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
-        if (attempt.TypingTextId != text.Id)
-        {
-            throw new QuizAttemptInvalidException("Попытка относится к другому тексту.");
-        }
-
+        var attempt = await TypingTextChecks.RequireAttemptForText(
+            _attempts,
+            text.Id,
+            attemptId,
+            cancellationToken);
         if (attempt.Status == QuizAttemptStatus.Submitted)
         {
             throw new QuizAttemptConflictException("Попытка уже отправлена.");
-        }
-    }
-
-    private static void EnsureReady(TypingText text)
-    {
-        var readiness = TypingReadiness.Check(text);
-        if (!readiness.IsReady)
-        {
-            throw new TypingTextNotReadyException(
-                "Текст ещё не готов к прохождению.",
-                readiness.Issues);
         }
     }
 

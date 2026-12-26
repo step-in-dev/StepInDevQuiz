@@ -34,7 +34,11 @@ internal sealed class LayoutWidthsController
 
     public void HandleAttemptsNameColumnWidthChanged(double value, Action<double> applyNormalized)
     {
-        _attemptsNameColumnWidth.HandleChanged(value, applyNormalized);
+        if (!_attemptsNameColumnWidth.HandleChanged(value, applyNormalized))
+        {
+            return;
+        }
+
         var normalized = NormalizeAttemptsNameColumnWidth(value);
         if (Math.Abs(_shell.QuizWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
         {
@@ -153,11 +157,11 @@ internal sealed class LayoutWidthsController
             }
         }
 
-        public void HandleChanged(double value, Action<double> applyNormalized)
+        public bool HandleChanged(double value, Action<double> applyNormalized)
         {
             if (_suppressChange)
             {
-                return;
+                return false;
             }
 
             _hasLoadedOrEdited = true;
@@ -165,11 +169,12 @@ internal sealed class LayoutWidthsController
             if (double.IsNaN(value) || Math.Abs(normalized - value) > WidthTolerance)
             {
                 applyNormalized(normalized);
-                return;
+                return false;
             }
 
             _pendingWidth = normalized;
             _hasPendingEdit = _persistedWidth is null || Math.Abs(_persistedWidth.Value - normalized) > WidthTolerance;
+            return true;
         }
 
         public double? CapturePendingWidth() => _hasPendingEdit ? _pendingWidth : null;

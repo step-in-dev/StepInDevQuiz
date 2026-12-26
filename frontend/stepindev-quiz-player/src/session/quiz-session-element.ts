@@ -1,7 +1,13 @@
 import { PLAYER_TAG, SESSION_TAG } from '../constants';
 import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
 import { storageGet, storageRemove, storageSet } from '../storage';
-import { clearGate, ensureHostBaseStyles, renderGateMessage, renderNameForm } from './gate-render';
+import {
+  clearGate,
+  ensureHostBaseStyles,
+  postCreateAttempt,
+  renderGateMessage,
+  renderNameForm,
+} from './gate-render';
 
 /** Session gate only — attempt state is per-tab (sessionStorage). */
 const ALREADY_SUBMITTED_GATE_MESSAGE =
@@ -10,7 +16,6 @@ const ALREADY_SUBMITTED_GATE_MESSAGE =
 type JsonBody = {
   error?: string;
   issues?: unknown;
-  attemptId?: string;
   collectStudentInfo?: boolean;
   practice?: boolean;
 };
@@ -161,63 +166,25 @@ export class StepindevQuizSessionElement extends HTMLElement {
     fullNameKey: string,
     fullName: string,
   ): Promise<void> {
-    try {
-      const response = await fetch(`${baseSrc}/attempts`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ fullName }),
-      });
-      const body = (await response.json().catch(() => ({}))) as JsonBody;
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      if (!response.ok) {
-        const message = body.error || `Не удалось начать попытку (${response.status}).`;
-        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, message, fullName);
-        return;
-      }
-
-      const attemptId = body.attemptId;
-      if (!attemptId) {
-        this.#showNameForm(
-          bootId,
-          baseSrc,
-          attemptKey,
-          fullNameKey,
-          'Не удалось начать попытку.',
-          fullName,
-        );
-        return;
-      }
-
-      storageSet(attemptKey, attemptId);
-      storageSet(fullNameKey, fullName);
-      // Drop any prior untracked submission flag so the new attempt can submit.
-      const code = quizCodeFromSrc(baseSrc);
-      if (code) {
-        storageRemove(sessionSubmittedStorageKey(code));
-      }
-
-      this.#mountPlayer(baseSrc, attemptId, fullName);
-    } catch {
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      this.#showNameForm(
-        bootId,
-        baseSrc,
-        attemptKey,
-        fullNameKey,
-        'Не удалось начать попытку.',
-        fullName,
-      );
+    const outcome = await postCreateAttempt(baseSrc, fullName);
+    if (bootId !== this.#bootId) {
+      return;
     }
+
+    if (!outcome.ok) {
+      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, outcome.message, fullName);
+      return;
+    }
+
+    storageSet(attemptKey, outcome.attemptId);
+    storageSet(fullNameKey, fullName);
+    // Drop any prior untracked submission flag so the new attempt can submit.
+    const code = quizCodeFromSrc(baseSrc);
+    if (code) {
+      storageRemove(sessionSubmittedStorageKey(code));
+    }
+
+    this.#mountPlayer(baseSrc, outcome.attemptId, fullName);
   }
 
   async #startWithAttempt(

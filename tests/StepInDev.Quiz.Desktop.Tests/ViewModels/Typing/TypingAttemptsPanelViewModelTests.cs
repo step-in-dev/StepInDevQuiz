@@ -116,6 +116,71 @@ public sealed class TypingAttemptsPanelViewModelTests
         });
     }
 
+    [Test]
+    public async Task ControlText_SubmittedRowWithoutScores_DoesNotThrowInSummary()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+        var runId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, 0, null));
+        host.TypingAttempts.Items.Add(new TypingAttemptSummary(
+            Guid.NewGuid(), "Без оценки", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-3), now.AddMinutes(-2), now.AddMinutes(-2),
+            10, 10, 5_000, 0, Cpm: null, Accuracy: null, null, "10.0.0.1", null, runId));
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.HasAttempts && panel.Attempts.Count == 1);
+        Assert.That(panel.SummaryText, Is.EqualTo("Завершили: 1 из 1"));
+    }
+
+    [Test]
+    public void TypingTextNode_NotReadyWithAttempts_KeepsLastAttemptInToolTip()
+    {
+        var now = new DateTimeOffset(2026, 12, 26, 10, 30, 0, TimeSpan.Zero);
+        var entry = new TypingTextLibraryEntry(
+            Guid.NewGuid(),
+            "Текст",
+            TypingLanguage.Ru,
+            "ABC123",
+            null,
+            0,
+            0,
+            IsReady: false,
+            now.AddHours(-1),
+            now,
+            TypingMode.Control,
+            LastAttemptAt: now);
+        var node = new TypingTextNodeViewModel(entry);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
+            Assert.That(node.ToolTipText, Does.Contain("Проведён:"));
+        });
+    }
+
+    [Test]
+    public async Task SwitchingBetweenCustomTexts_PreservesResultsTabSelection()
+    {
+        using var host = new EditorTestHost();
+        var first = SeedText(host, "Первый", TypingMode.Control, allowHints: false);
+        var second = SeedText(host, "Второй", TypingMode.Control, allowHints: false);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(first.Id));
+        var firstEditor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        firstEditor.SelectResultsTabCommand.Execute(null);
+        Assert.That(firstEditor.IsResultsTabSelected, Is.True);
+
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(second.Id));
+        var secondEditor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(secondEditor.IsResultsTabSelected, Is.True);
+    }
+
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
     {
         var details = new TypingTextDetails(

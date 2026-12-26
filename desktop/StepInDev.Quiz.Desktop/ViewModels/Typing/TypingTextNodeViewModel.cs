@@ -25,8 +25,6 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     public TypingMode Mode { get; private set; } = TypingMode.Practice;
 
-    public bool AllowHints { get; private set; }
-
     public DateTimeOffset? LastAttemptAt { get; private set; }
 
     public override bool IsPracticeMode => Mode == TypingMode.Practice;
@@ -48,7 +46,6 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         WordCount = entry.WordCount;
         IsReady = entry.IsReady;
         Mode = entry.Mode;
-        AllowHints = entry.AllowHints;
         LastAttemptAt = entry.LastAttemptAt;
         SearchCode = entry.Code;
         CreatedAt = entry.CreatedAt;
@@ -82,7 +79,7 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
             editor.Id, editor.Title, editor.Language, editor.Code, FolderId,
             stats.CharCount, stats.WordCount, editor.IsReady,
             CreatedAt ?? DateTimeOffset.UtcNow, UpdatedAt,
-            editor.Mode, editor.AllowHints, LastAttemptAt));
+            editor.Mode, LastAttemptAt));
     }
 
     public void UpdateCode(string code) => SearchCode = code;
@@ -91,23 +88,15 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     protected override void RefreshToolTip()
     {
-        ToolTipText = IsReady
-            ? LibraryItemFormatting.FormatTypingToolTip(
-                DisplayTitle,
-                TypingUiCopy.FormatTextStats(CharCount, WordCount),
-                CreatedAt,
-                UpdatedAt,
-                LastAttemptAt,
-                ToolTipFolderName,
-                ToolTipDisplayOffset)
-            : LibraryItemFormatting.FormatTypingToolTip(
-                DisplayTitle,
-                TypingUiCopy.FormatTextStats(CharCount, WordCount),
-                CreatedAt,
-                UpdatedAt,
-                ToolTipFolderName,
-                ToolTipDisplayOffset,
-                isReady: false);
+        ToolTipText = LibraryItemFormatting.FormatTypingToolTip(new TypingToolTipInfo(
+            DisplayTitle,
+            TypingUiCopy.FormatTextStats(CharCount, WordCount),
+            CreatedAt,
+            UpdatedAt,
+            LastAttemptAt,
+            ToolTipFolderName,
+            ToolTipDisplayOffset,
+            IsReady));
     }
 }
 

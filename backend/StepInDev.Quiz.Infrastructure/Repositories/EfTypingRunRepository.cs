@@ -19,11 +19,6 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
     public Task<TypingRun?> GetById(Guid runId, CancellationToken cancellationToken = default) =>
         _db.TypingRuns.FirstOrDefaultAsync(run => run.Id == runId, cancellationToken);
 
-    public Task<TypingRun?> GetActiveRun(Guid typingTextId, CancellationToken cancellationToken = default) =>
-        _db.TypingRuns.FirstOrDefaultAsync(
-            run => run.TypingTextId == typingTextId && run.IsActive,
-            cancellationToken);
-
     public async Task<TypingRun> EnsureActiveRun(
         Guid typingTextId,
         DateTimeOffset now,

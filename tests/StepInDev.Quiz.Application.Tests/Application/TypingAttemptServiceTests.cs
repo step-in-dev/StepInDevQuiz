@@ -42,11 +42,7 @@ public sealed class TypingAttemptServiceTests
         var text = await texts.GetById(id);
 
         var settings = await attempts.GetTakingSettings(text.Code);
-        Assert.Multiple(() =>
-        {
-            Assert.That(settings.Practice, Is.False);
-            Assert.That(settings.AllowHints, Is.False);
-        });
+        Assert.That(settings.Practice, Is.False);
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() => taking.GetStudentText(text.Code));
 
@@ -118,6 +114,85 @@ public sealed class TypingAttemptServiceTests
         await runs.DeleteRun(run2.Id);
         var remaining = await attempts.ListByTextId(id);
         Assert.That(remaining.Select(a => a.Id), Is.EqualTo([second.AttemptId]));
+    }
+
+    [Test]
+    public async Task SaveProgress_WithNullIp_PreservesStoredIpAndHostName()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"), "10.0.0.10");
+        var stored = await attempts.ListByTextId(id);
+        Assert.That(stored[0].ClientIpAddress, Is.EqualTo("10.0.0.10"));
+
+        await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 5, 12), clientIpAddress: null);
+        var updated = await attempts.ListByTextId(id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(updated[0].TypedChars, Is.EqualTo(5));
+            Assert.That(updated[0].ClientIpAddress, Is.EqualTo("10.0.0.10"));
+        });
+    }
+
+    [Test]
+    public async Task Submit_DeletedAttemptWithFullName_RecreatesAndClampsElapsedMs()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"), "10.0.0.10");
+        await attempts.DeleteAttempt(created.AttemptId);
+
+        var submit = await attempts.Submit(
+            text.Code,
+            new TypingSubmitRequest(
+                created.AttemptId,
+                ElapsedMs: TypingAttempt.MaxElapsedMs + 60_000,
+                TotalKeystrokes: 12,
+                CorrectKeystrokes: 12,
+                ErrorCount: 0,
+                FullName: "Иванов Иван"),
+            "10.0.0.10");
+
+        Assert.That(submit.ElapsedMs, Is.EqualTo(TypingAttempt.MaxElapsedMs));
+        var list = await attempts.ListByTextId(id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(list, Has.Count.EqualTo(1));
+            Assert.That(list[0].Id, Is.EqualTo(created.AttemptId));
+            Assert.That(list[0].FullName, Is.EqualTo("Иванов Иван"));
+            Assert.That(list[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        });
+    }
+
+    [Test]
+    public async Task Submit_ConcurrentSubmitConflict_ThrowsQuizAttemptConflict()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));
+        var textRepo = new FakeTypingTextRepository();
+        var attemptRepo = new FakeTypingAttemptRepository();
+        var runRepo = new FakeTypingRunRepository(attemptRepo);
+        var builtIn = new BuiltInTypingTexts();
+        var joinCodes = new JoinCodeService(
+            new FakeJoinCodeRepository(new FakeQuizRepository(), new FakeCrosswordRepository(), textRepo),
+            builtIn);
+        var texts = new TypingTextService(textRepo, builtIn, time, joinCodes);
+        var attempts = new TypingAttemptService(textRepo, attemptRepo, runRepo, builtIn, time);
+
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        attemptRepo.FailNextTrySubmit = true;
+        var ex = Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 12, 12, 0)));
+        Assert.That(ex!.Message, Is.EqualTo("Попытка уже отправлена."));
     }
 
     private static (

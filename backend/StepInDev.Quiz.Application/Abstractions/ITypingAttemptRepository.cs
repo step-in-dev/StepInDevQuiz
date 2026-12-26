@@ -58,6 +58,10 @@ public interface ITypingAttemptRepository
         string? clientIpAddress,
         CancellationToken cancellationToken = default);
 
+    Task<bool> TrySubmitIfOpened(
+        TypingAttempt attempt,
+        CancellationToken cancellationToken = default);
+
     Task<bool> TryUpdateFullName(
         Guid id,
         string fullName,

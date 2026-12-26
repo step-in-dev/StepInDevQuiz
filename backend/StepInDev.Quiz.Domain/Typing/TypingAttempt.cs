@@ -120,7 +120,7 @@ public sealed class TypingAttempt
         ApplyClientIp(clientIpAddress);
     }
 
-    public void Submit(TypingAttemptSubmissionData data)
+    public IReadOnlyList<string> Submit(TypingAttemptSubmissionData data)
     {
         ArgumentNullException.ThrowIfNull(data);
         if (Status != QuizAttemptStatus.Opened)
@@ -154,11 +154,13 @@ public sealed class TypingAttempt
         ErrorCount = data.ErrorCount;
         Cpm = ComputeCpm(data.CorrectKeystrokes, data.ElapsedMs);
         Accuracy = ComputeAccuracy(data.CorrectKeystrokes, data.TotalKeystrokes);
-        WeakChars = FormatWeakChars(NormalizeWeakChars(data.WeakChars));
+        var normalizedWeakChars = NormalizeWeakChars(data.WeakChars);
+        WeakChars = FormatWeakChars(normalizedWeakChars);
         TypedChars = TotalChars ?? data.CorrectKeystrokes;
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = data.Timestamp;
         ApplyClientIp(data.ClientIpAddress);
+        return normalizedWeakChars;
     }
 
     public void SetClientHostName(string? hostName)
@@ -234,11 +236,6 @@ public sealed class TypingAttempt
             ? joined[..WeakCharsMaxLength].TrimEnd()
             : joined;
     }
-
-    public static IReadOnlyList<string> ParseWeakChars(string? stored) =>
-        string.IsNullOrWhiteSpace(stored)
-            ? []
-            : stored.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     private void ApplyClientIp(string? clientIpAddress)
     {

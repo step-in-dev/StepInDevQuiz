@@ -81,6 +81,21 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
         return Task.FromResult(true);
     }
 
+    public bool FailNextTrySubmit { get; set; }
+
+    public Task<bool> TrySubmitIfOpened(
+        TypingAttempt attempt,
+        CancellationToken cancellationToken = default)
+    {
+        if (FailNextTrySubmit)
+        {
+            FailNextTrySubmit = false;
+            return Task.FromResult(false);
+        }
+
+        return Task.FromResult(Items.Any(item => item.Id == attempt.Id && item.Status == QuizAttemptStatus.Submitted));
+    }
+
     public Task<bool> TryUpdateFullName(
         Guid id,
         string fullName,

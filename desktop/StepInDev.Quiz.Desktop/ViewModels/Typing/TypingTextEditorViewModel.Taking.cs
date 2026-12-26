@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Domain.Typing;
@@ -8,11 +9,9 @@ public partial class TypingTextEditorViewModel
 {
     public TypingAttemptsPanelViewModel AttemptsPanel => _workspace.AttemptsPanel;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsResultsTabSelected))]
-    public partial bool IsTextTabSelected { get; set; } = true;
+    public bool IsTextTabSelected => !_workspace.IsResultsTabSelected;
 
-    public bool IsResultsTabSelected => IsCustom && !IsTextTabSelected;
+    public bool IsResultsTabSelected => IsCustom && _workspace.IsResultsTabSelected;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPracticeMode), nameof(IsControlMode), nameof(ModeText))]
@@ -34,15 +33,24 @@ public partial class TypingTextEditorViewModel
 
     partial void OnAllowHintsChanged(bool value) => QueueSave();
 
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TypingWorkspaceViewModel.IsResultsTabSelected))
+        {
+            OnPropertyChanged(nameof(IsTextTabSelected));
+            OnPropertyChanged(nameof(IsResultsTabSelected));
+        }
+    }
+
     [RelayCommand]
-    private void SelectTextTab() => IsTextTabSelected = true;
+    private void SelectTextTab() => _workspace.IsResultsTabSelected = false;
 
     [RelayCommand]
     private void SelectResultsTab()
     {
         if (IsCustom)
         {
-            IsTextTabSelected = false;
+            _workspace.IsResultsTabSelected = true;
             _workspace.AttemptsPanel.RefreshNow();
         }
     }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -41,6 +42,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Mode = details.Mode;
         AllowHints = details.AllowHints;
         _suppress = false;
+        _workspace.PropertyChanged += OnWorkspacePropertyChanged;
         RefreshReadiness();
     }
 
@@ -67,6 +69,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Mode = TypingMode.Practice;
         AllowHints = true;
         _suppress = false;
+        _workspace.PropertyChanged += OnWorkspacePropertyChanged;
         RefreshReadiness();
     }
 
@@ -206,7 +209,11 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         await _save.SaveNowAsync(PersistNowAsync);
     }
 
-    public void Detach() => _save.CancelPending();
+    public void Detach()
+    {
+        _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        _save.CancelPending();
+    }
 
     internal void ResumeAutosave()
     {

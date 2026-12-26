@@ -5,29 +5,33 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 internal static class AttemptRowListReconciler
 {
-    public static List<QuizAttemptRowViewModel> BuildNextRows(
-        ObservableCollection<QuizAttemptRowViewModel> attempts,
-        IReadOnlyList<QuizAttemptSummary> ordered,
-        Func<MarkScaleContent?> markScale)
+    public static List<TRow> BuildNextRows<TRow, TSummary>(
+        ObservableCollection<TRow> attempts,
+        IReadOnlyList<TSummary> ordered,
+        Func<TRow, Guid> rowId,
+        Func<TSummary, Guid> summaryId,
+        Func<TRow, TSummary, bool> tryReuse,
+        Func<TSummary, TRow> create)
+        where TRow : class
     {
         // Last-wins if a bad payload somehow repeats an attempt id — avoid throwing inside the poll lock.
-        var existingById = new Dictionary<Guid, QuizAttemptRowViewModel>();
+        var existingById = new Dictionary<Guid, TRow>();
         foreach (var row in attempts)
         {
-            existingById[row.Id] = row;
+            existingById[rowId(row)] = row;
         }
 
-        var next = new List<QuizAttemptRowViewModel>(ordered.Count);
+        var next = new List<TRow>(ordered.Count);
         foreach (var summary in ordered)
         {
-            if (existingById.TryGetValue(summary.Id, out var existing)
-                && (existing.Matches(summary) || existing.TryApplyOpenedProgress(summary)))
+            if (existingById.TryGetValue(summaryId(summary), out var existing)
+                && tryReuse(existing, summary))
             {
                 next.Add(existing);
                 continue;
             }
 
-            next.Add(new QuizAttemptRowViewModel(summary, markScale));
+            next.Add(create(summary));
         }
 
         return next;

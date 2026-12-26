@@ -4,8 +4,7 @@ using StepInDev.Quiz.Domain.Attempts;
 namespace StepInDev.Quiz.Application.Typing;
 
 public sealed record TypingTakingSettingsResponse(
-    bool Practice,
-    bool AllowHints);
+    bool Practice);
 
 public sealed record TypingProgressRequest(
     Guid AttemptId,
@@ -18,7 +17,8 @@ public sealed record TypingSubmitRequest(
     int TotalKeystrokes,
     int CorrectKeystrokes,
     int ErrorCount,
-    IReadOnlyList<string>? WeakChars = null);
+    IReadOnlyList<string>? WeakChars = null,
+    string? FullName = null);
 
 public sealed record TypingSubmitResponse(
     int Cpm,

@@ -163,8 +163,7 @@ public sealed class FakeTypingTextService : ITypingTextService
                     TypingReadiness.Check(item.Body, item.Language).IsReady,
                     item.CreatedAt,
                     item.UpdatedAt,
-                    item.Mode,
-                    item.AllowHints);
+                    item.Mode);
             })
             .ToList();
         return Task.FromResult(entries);

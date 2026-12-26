@@ -30,13 +30,10 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
         var text = _texts.Items.Values.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase));
         if (text is null)
         {
-            return Task.FromResult(new TypingTakingSettingsResponse(Practice: true, AllowHints: true));
+            return Task.FromResult(new TypingTakingSettingsResponse(Practice: true));
         }
 
-        var isPractice = text.Mode == TypingMode.Practice;
-        return Task.FromResult(new TypingTakingSettingsResponse(
-            Practice: isPractice,
-            AllowHints: isPractice || text.AllowHints));
+        return Task.FromResult(new TypingTakingSettingsResponse(Practice: text.Mode == TypingMode.Practice));
     }
 
     public Task<CreateAttemptResponse> CreateAttempt(

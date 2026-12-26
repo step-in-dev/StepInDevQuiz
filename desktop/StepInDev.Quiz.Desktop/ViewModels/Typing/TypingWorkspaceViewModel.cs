@@ -33,6 +33,9 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     [ObservableProperty]
     public partial ViewModelBase? SelectedRightPane { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsResultsTabSelected { get; set; }
+
     protected override string ItemKindSingular => "текст";
 
     protected override string ItemKindPlural => "тексты";

@@ -6,8 +6,6 @@ public interface ITypingRunRepository
 {
     Task<TypingRun?> GetById(Guid runId, CancellationToken cancellationToken = default);
 
-    Task<TypingRun?> GetActiveRun(Guid typingTextId, CancellationToken cancellationToken = default);
-
     Task<TypingRun> EnsureActiveRun(
         Guid typingTextId,
         DateTimeOffset now,

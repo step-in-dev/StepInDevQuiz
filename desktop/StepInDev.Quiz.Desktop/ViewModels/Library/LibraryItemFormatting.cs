@@ -3,6 +3,16 @@ using System.Text;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
+public readonly record struct TypingToolTipInfo(
+    string DisplayTitle,
+    string Stats,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? LastAttemptAt = null,
+    string? FolderName = null,
+    TimeSpan? DisplayOffset = null,
+    bool IsReady = true);
+
 public static class LibraryItemFormatting
 {
     /// <summary>
@@ -33,45 +43,22 @@ public static class LibraryItemFormatting
         return text.ToString();
     }
 
-    public static string FormatTypingToolTip(
-        string displayTitle,
-        string stats,
-        DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt,
-        string? folderName = null,
-        TimeSpan? displayOffset = null,
-        bool isReady = true)
+    public static string FormatTypingToolTip(TypingToolTipInfo info)
     {
-        var text = new StringBuilder(displayTitle);
-        AppendFolder(text, folderName);
-        text.Append('\n').Append(stats);
-        if (!isReady)
+        var text = new StringBuilder(info.DisplayTitle);
+        AppendFolder(text, info.FolderName);
+        text.Append('\n').Append(info.Stats);
+        if (!info.IsReady)
         {
             text.Append('\n').Append("Не готов к прохождению");
         }
 
-        AppendDates(text, createdAt, updatedAt, displayOffset);
-        return text.ToString();
-    }
-
-    public static string FormatTypingToolTip(
-        string displayTitle,
-        string stats,
-        DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt,
-        DateTimeOffset? lastAttemptAt,
-        string? folderName,
-        TimeSpan? displayOffset)
-    {
-        var text = new StringBuilder(displayTitle);
-        AppendFolder(text, folderName);
-        text.Append('\n').Append(stats);
-        if (lastAttemptAt is DateTimeOffset lastAt)
+        if (info.LastAttemptAt is DateTimeOffset lastAt)
         {
-            text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt, displayOffset));
+            text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt, info.DisplayOffset));
         }
 
-        AppendDates(text, createdAt, updatedAt, displayOffset);
+        AppendDates(text, info.CreatedAt, info.UpdatedAt, info.DisplayOffset);
         return text.ToString();
     }
 

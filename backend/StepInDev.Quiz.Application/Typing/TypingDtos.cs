@@ -14,7 +14,6 @@ public sealed record TypingTextLibraryEntry(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     TypingMode Mode = TypingMode.Practice,
-    bool AllowHints = false,
     DateTimeOffset? LastAttemptAt = null);
 
 public sealed record TypingTextDetails(

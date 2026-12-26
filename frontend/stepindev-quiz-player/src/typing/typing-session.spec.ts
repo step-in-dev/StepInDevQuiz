@@ -26,7 +26,7 @@ describe('stepindev-typing-session', () => {
       'fetch',
       vi.fn(async (input: string) => {
         if (input.endsWith('/taking')) {
-          return new Response(JSON.stringify({ practice: true, allowHints: true }), {
+          return new Response(JSON.stringify({ practice: true }), {
             status: 200,
           });
         }
@@ -51,13 +51,14 @@ describe('stepindev-typing-session', () => {
     localStorage.setItem('stepindev.typing.hands', '1');
     const calls: string[] = [];
     let submitCount = 0;
+    let submittedFullName: string | undefined;
 
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
         calls.push(`${init?.method ?? 'GET'} ${input}`);
         if (input.endsWith('/taking')) {
-          return new Response(JSON.stringify({ practice: false, allowHints: false }), {
+          return new Response(JSON.stringify({ practice: false }), {
             status: 200,
           });
         }
@@ -86,6 +87,8 @@ describe('stepindev-typing-session', () => {
         }
         if (input.endsWith('/submit')) {
           submitCount += 1;
+          const body = JSON.parse(String(init?.body ?? '{}')) as { fullName?: string };
+          submittedFullName = body.fullName;
           if (submitCount === 1) {
             return new Response(JSON.stringify({ error: 'Сеть недоступна' }), { status: 500 });
           }
@@ -142,6 +145,7 @@ describe('stepindev-typing-session', () => {
     });
     expect(typing!.shadowRoot?.textContent).toContain('180 зн/мин');
     expect(typing!.shadowRoot?.textContent).not.toContain('Повторить');
+    expect(submittedFullName).toBe('Иванов Иван');
     expect(calls.some((call) => call.endsWith('/progress'))).toBe(true);
 
     // Reloading the same tab shows the plain lock screen.
@@ -162,7 +166,7 @@ describe('stepindev-typing-session', () => {
       'fetch',
       vi.fn(async (input: string) => {
         if (input.endsWith('/taking')) {
-          return new Response(JSON.stringify({ practice: false, allowHints: false }), {
+          return new Response(JSON.stringify({ practice: false }), {
             status: 200,
           });
         }
@@ -185,7 +189,7 @@ describe('stepindev-typing-session', () => {
       'fetch',
       vi.fn(async (input: string) => {
         if (input.endsWith('/taking')) {
-          return new Response(JSON.stringify({ practice: false, allowHints: true }), {
+          return new Response(JSON.stringify({ practice: false }), {
             status: 200,
           });
         }
@@ -215,5 +219,33 @@ describe('stepindev-typing-session', () => {
       expect(sessionStorage.getItem('stepindev.typing.attempt:REC123')).toBe('fresh-att');
       expect(host.querySelector(TYPING_TAG)).not.toBeNull();
     });
+  });
+
+  it('does not loop creating attempts when GET fails right after POST /attempts', async () => {
+    sessionStorage.setItem('stepindev.typing.attempt:LOOP12', 'old-att');
+    sessionStorage.setItem('stepindev.typing.fullName:LOOP12', 'Тестов Тест');
+    let createCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: false }), { status: 200 });
+        }
+        if (input.endsWith('/attempts')) {
+          createCalls += 1;
+          return new Response(JSON.stringify({ attemptId: `att-${createCalls}` }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'Сбой сервера' }), { status: 500 });
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/LOOP12');
+    document.body.append(host);
+
+    await vi.waitFor(() => {
+      expect(host.shadowRoot?.textContent).toContain('Сбой сервера');
+    });
+    expect(createCalls).toBe(1);
   });
 });

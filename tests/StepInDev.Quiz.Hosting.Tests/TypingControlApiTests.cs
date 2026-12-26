@@ -54,11 +54,7 @@ public sealed class TypingControlApiTests
         var taking = await _client.GetFromJsonAsync<TypingTakingSettingsResponse>(
             $"/api/typing/texts/{text.Code}/taking",
             JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(taking!.Practice, Is.False);
-            Assert.That(taking.AllowHints, Is.False);
-        });
+        Assert.That(taking!.Practice, Is.False);
 
         var missingAttempt = await _client.GetAsync($"/api/typing/texts/{text.Code}");
         Assert.That(missingAttempt.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));

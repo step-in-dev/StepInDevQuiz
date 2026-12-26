@@ -76,16 +76,8 @@ public sealed partial class QuizAttemptsPanelViewModel
 
     partial void OnHasAttemptsChanged(bool value) => OnPropertyChanged(nameof(ShowOverflow));
 
-    internal string EmptyMessageForCurrentSelection()
-    {
-        if (RunsController.SelectedRun is { IsActive: true } run
-            && !string.IsNullOrWhiteSpace(run.Name))
-        {
-            return $"В группе «{run.Name.Trim()}» пока нет попыток. Новые попытки учеников появятся здесь.";
-        }
-
-        return "Пока нет попыток.";
-    }
+    internal string EmptyMessageForCurrentSelection() =>
+        AttemptPanelRunStateHelper.EmptyMessageForCurrentSelection(RunsController);
 
     [RelayCommand]
     private void SelectRunById(Guid? runId)
@@ -202,65 +194,12 @@ public sealed partial class QuizAttemptsPanelViewModel
     }
 
     internal List<QuizAttemptSummary> OrderSummariesForDisplay(
-        IReadOnlyList<QuizAttemptSummary> summaries)
-    {
-        if (!RunsController.IsAllRunsSelected)
-        {
-            return summaries.OrderByDescending(item => item.OpenedAt).ToList();
-        }
+        IReadOnlyList<QuizAttemptSummary> summaries) =>
+        AttemptPanelRunStateHelper.OrderByRunDisplayOrder(
+            summaries, RunsController, item => item.RunId, item => item.OpenedAt);
 
-        return summaries
-            .OrderBy(item => RunsController.GetRunDisplayOrder(item.RunId))
-            .ThenByDescending(item => item.OpenedAt)
-            .ToList();
-    }
-
-    internal void ApplyRowRunState()
-    {
-        var allRuns = RunsController.IsAllRunsSelected;
-        Guid? previousRunId = null;
-        var indexInGroup = 0;
-        var index = 0;
-        foreach (var row in Attempts)
-        {
-            if (!allRuns)
-            {
-                ClearRowGroup(row);
-                row.IsAlternateRow = (index++ & 1) == 1;
-                continue;
-            }
-
-            row.RunLabel = RunsController.LabelFor(row.RunId);
-            var isNewGroup = previousRunId != row.RunId;
-            row.ShowRunGroupHeader = isNewGroup;
-            row.IsRunGroupActive = isNewGroup && RunsController.IsRunActive(row.RunId);
-            if (isNewGroup)
-            {
-                indexInGroup = 0;
-                row.RunGroupHeaderText = FormatGroupHeaderText(row.RunId);
-            }
-
-            row.IsAlternateRow = (indexInGroup++ & 1) == 1;
-            previousRunId = row.RunId;
-        }
-
-        Selection.Reconcile(Attempts);
-    }
-
-    private string FormatGroupHeaderText(Guid runId)
-    {
-        var count = RunsController.GetRun(runId)?.AttemptCount
-            ?? Attempts.Count(item => item.RunId == runId);
-        return $"{RunsController.LabelFor(runId)} · {count}";
-    }
-
-    private static void ClearRowGroup(QuizAttemptRowViewModel row)
-    {
-        row.RunLabel = null;
-        row.ShowRunGroupHeader = false;
-        row.RunGroupHeaderText = null;
-        row.IsRunGroupActive = false;
-    }
+    internal void ApplyRowRunState() =>
+        AttemptPanelRunStateHelper.ApplyRowRunState(Attempts, RunsController, Selection);
 
     private Guid? CurrentQuizId
     {

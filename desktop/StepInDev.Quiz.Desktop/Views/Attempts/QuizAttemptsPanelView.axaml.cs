@@ -10,54 +10,16 @@ namespace StepInDev.Quiz.Desktop.Views;
 public partial class QuizAttemptsPanelView : UserControl
 {
     private readonly AttemptDragDropHandler _dragDrop;
-    private bool _shiftHeldOnPress;
+    private readonly AttemptPanelInteractionHelper _interaction;
 
     public QuizAttemptsPanelView()
     {
         InitializeComponent();
         _dragDrop = new AttemptDragDropHandler(this);
-        AttemptsList.AddHandler(
-            InputElement.PointerPressedEvent, OnAttemptsPointerPressed, handledEventsToo: true);
-        // handledEventsToo: Button marks Space handled, but a Space toggle must still
-        // re-sync the Shift flag (see OnPanelKeyDown).
-        AddHandler(KeyDownEvent, OnPanelKeyDown, handledEventsToo: true);
+        _interaction = new AttemptPanelInteractionHelper(this, AttemptsList);
     }
 
     internal AttemptDragDropHandler DragDropHandler => _dragDrop;
-
-    private void OnPanelKeyDown(object? sender, KeyEventArgs e)
-    {
-        // Modifier-only presses must not set the flag by themselves: a lone Shift
-        // tap would leave it stale until the next unhandled key. Non-modifier keys
-        // (including Space, which Button marks handled — hence handledEventsToo)
-        // re-sync it from the actual modifiers.
-        if (!IsModifierOnlyKey(e.Key))
-        {
-            _shiftHeldOnPress = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        }
-
-        if (e.Key == Key.Escape
-            && !e.Handled
-            && DataContext is QuizAttemptsPanelViewModel { Selection.HasSelection: true } panel)
-        {
-            panel.ClearSelectionCommand.Execute(null);
-            e.Handled = true;
-        }
-    }
-
-    private static readonly HashSet<Key> ModifierOnlyKeys =
-    [
-        Key.LeftShift, Key.RightShift,
-        Key.LeftCtrl, Key.RightCtrl,
-        Key.LeftAlt, Key.RightAlt,
-        Key.LWin, Key.RWin,
-        Key.System,
-    ];
-
-    private static bool IsModifierOnlyKey(Key key) => ModifierOnlyKeys.Contains(key);
-
-    private void OnAttemptsPointerPressed(object? sender, PointerPressedEventArgs e) =>
-        _shiftHeldOnPress = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Performance",
@@ -86,9 +48,7 @@ public partial class QuizAttemptsPanelView : UserControl
         if (sender is CheckBox { DataContext: QuizAttemptRowViewModel row }
             && DataContext is QuizAttemptsPanelViewModel panel)
         {
-            var isShiftHeld = _shiftHeldOnPress;
-            _shiftHeldOnPress = false;
-            panel.ToggleRowSelection(row, isShiftHeld);
+            panel.ToggleRowSelection(row, _interaction.ConsumeShiftHeld());
         }
     }
 

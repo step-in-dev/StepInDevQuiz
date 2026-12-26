@@ -19,9 +19,6 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
     public Task<TypingRun?> GetById(Guid runId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.FirstOrDefault(run => run.Id == runId));
 
-    public Task<TypingRun?> GetActiveRun(Guid typingTextId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Items.FirstOrDefault(run => run.TypingTextId == typingTextId && run.IsActive));
-
     public Task<TypingRun> EnsureActiveRun(
         Guid typingTextId,
         DateTimeOffset now,

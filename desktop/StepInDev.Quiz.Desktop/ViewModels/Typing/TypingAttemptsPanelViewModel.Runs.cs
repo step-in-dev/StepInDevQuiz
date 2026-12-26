@@ -34,16 +34,8 @@ public sealed partial class TypingAttemptsPanelViewModel
         };
     }
 
-    private string EmptyMessageForCurrentSelection()
-    {
-        if (RunsController.SelectedRun is { IsActive: true } run
-            && !string.IsNullOrWhiteSpace(run.Name))
-        {
-            return $"В группе «{run.Name.Trim()}» пока нет попыток. Новые попытки учеников появятся здесь.";
-        }
-
-        return "Пока нет попыток.";
-    }
+    private string EmptyMessageForCurrentSelection() =>
+        AttemptPanelRunStateHelper.EmptyMessageForCurrentSelection(RunsController);
 
     [RelayCommand]
     private void SelectRunById(Guid? runId)
@@ -160,55 +152,12 @@ public sealed partial class TypingAttemptsPanelViewModel
     }
 
     private List<TypingAttemptSummary> OrderSummariesForDisplay(
-        IReadOnlyList<TypingAttemptSummary> summaries)
-    {
-        if (!RunsController.IsAllRunsSelected)
-        {
-            return summaries.OrderByDescending(item => item.OpenedAt).ToList();
-        }
+        IReadOnlyList<TypingAttemptSummary> summaries) =>
+        AttemptPanelRunStateHelper.OrderByRunDisplayOrder(
+            summaries, RunsController, item => item.RunId, item => item.OpenedAt);
 
-        return summaries
-            .OrderBy(item => RunsController.GetRunDisplayOrder(item.RunId))
-            .ThenByDescending(item => item.OpenedAt)
-            .ToList();
-    }
-
-    private void ApplyRowRunState()
-    {
-        var allRuns = RunsController.IsAllRunsSelected;
-        Guid? previousRunId = null;
-        var indexInGroup = 0;
-        var index = 0;
-        foreach (var row in Attempts)
-        {
-            if (!allRuns)
-            {
-                row.RunLabel = null;
-                row.ShowRunGroupHeader = false;
-                row.RunGroupHeaderText = null;
-                row.IsRunGroupActive = false;
-                row.IsAlternateRow = (index++ & 1) == 1;
-                continue;
-            }
-
-            row.RunLabel = RunsController.LabelFor(row.RunId);
-            var isNewGroup = previousRunId != row.RunId;
-            row.ShowRunGroupHeader = isNewGroup;
-            row.IsRunGroupActive = isNewGroup && RunsController.IsRunActive(row.RunId);
-            if (isNewGroup)
-            {
-                indexInGroup = 0;
-                var count = RunsController.GetRun(row.RunId)?.AttemptCount
-                    ?? Attempts.Count(item => item.RunId == row.RunId);
-                row.RunGroupHeaderText = $"{RunsController.LabelFor(row.RunId)} · {count}";
-            }
-
-            row.IsAlternateRow = (indexInGroup++ & 1) == 1;
-            previousRunId = row.RunId;
-        }
-
-        Selection.Reconcile(Attempts);
-    }
+    private void ApplyRowRunState() =>
+        AttemptPanelRunStateHelper.ApplyRowRunState(Attempts, RunsController, Selection);
 
     private Guid? CurrentTextId
     {

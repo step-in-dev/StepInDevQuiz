@@ -2,6 +2,7 @@ import { TYPING_SESSION_TAG, TYPING_TAG } from '../constants';
 import {
   clearGate,
   ensureHostBaseStyles,
+  postCreateAttempt,
   renderGateMessage,
   renderNameForm,
 } from '../session/gate-render';
@@ -17,13 +18,11 @@ const NAME_FORM_HINT = 'Укажите фамилию и имя. Отсчёт в
 
 type TypingTakingJson = {
   practice?: boolean;
-  allowHints?: boolean;
 };
 
 type ApiErrorJson = {
   error?: string;
   issues?: unknown;
-  attemptId?: string;
 };
 
 export interface TypingControlSession {
@@ -127,6 +126,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
           fullNameKey,
           submittedKey,
           existingAttempt,
+          true,
         );
         return;
       }
@@ -174,76 +174,37 @@ export class StepindevTypingSessionElement extends HTMLElement {
     submittedKey: string,
     fullName: string,
   ): Promise<void> {
-    try {
-      const response = await fetch(`${baseSrc}/attempts`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ fullName }),
-      });
-      const body = (await response.json().catch(() => ({}))) as ApiErrorJson;
-      if (bootId !== this.#bootId) {
-        return;
-      }
+    const outcome = await postCreateAttempt(baseSrc, fullName);
+    if (bootId !== this.#bootId) {
+      return;
+    }
 
-      if (!response.ok) {
-        const message = body.error || `Не удалось начать попытку (${response.status}).`;
-        this.#showNameForm(
-          bootId,
-          baseSrc,
-          attemptKey,
-          fullNameKey,
-          submittedKey,
-          message,
-          fullName,
-        );
-        return;
-      }
-
-      const attemptId = body.attemptId;
-      if (!attemptId) {
-        this.#showNameForm(
-          bootId,
-          baseSrc,
-          attemptKey,
-          fullNameKey,
-          submittedKey,
-          'Не удалось начать попытку.',
-          fullName,
-        );
-        return;
-      }
-
-      storageSet(attemptKey, attemptId);
-      storageSet(fullNameKey, fullName);
-      storageRemove(submittedKey);
-
-      await this.#startWithAttempt(
-        bootId,
-        baseSrc,
-        attemptKey,
-        fullNameKey,
-        submittedKey,
-        attemptId,
-      );
-    } catch {
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
+    if (!outcome.ok) {
       this.#showNameForm(
         bootId,
         baseSrc,
         attemptKey,
         fullNameKey,
         submittedKey,
-        'Не удалось начать попытку.',
+        outcome.message,
         fullName,
       );
+      return;
     }
+
+    storageSet(attemptKey, outcome.attemptId);
+    storageSet(fullNameKey, fullName);
+    storageRemove(submittedKey);
+
+    await this.#startWithAttempt(
+      bootId,
+      baseSrc,
+      attemptKey,
+      fullNameKey,
+      submittedKey,
+      outcome.attemptId,
+      false,
+    );
   }
 
   async #startWithAttempt(
@@ -253,6 +214,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
     fullNameKey: string,
     submittedKey: string,
     attemptId: string,
+    allowRecover: boolean,
   ): Promise<void> {
     try {
       const response = await fetch(withAttemptId(baseSrc, attemptId), {
@@ -299,13 +261,13 @@ export class StepindevTypingSessionElement extends HTMLElement {
         return;
       }
 
-      // Attempt deleted by teacher: lock finished tabs; recover open ones.
-      storageRemove(attemptKey);
-      if (storageGet(submittedKey) === '1') {
-        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_MESSAGE, false);
+      if (!allowRecover) {
+        renderGateMessage(this.#shadow, body.error || 'Не удалось открыть текст.', true);
         return;
       }
 
+      // Attempt deleted by teacher: recover open tabs once using stored fullName.
+      storageRemove(attemptKey);
       const fullName = storageGet(fullNameKey);
       if (fullName) {
         await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, submittedKey, fullName);

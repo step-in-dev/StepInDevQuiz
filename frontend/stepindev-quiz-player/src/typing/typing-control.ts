@@ -1,4 +1,5 @@
 import { storageSet } from '../storage';
+import { readTypingResponseError } from './typing-document';
 import type { TypingMetrics } from './typing-engine';
 import type { TypingControlSession } from './typing-session-element';
 
@@ -35,6 +36,7 @@ interface PendingSubmitPayload {
   correctKeystrokes: number;
   errorCount: number;
   weakChars: string[];
+  fullName?: string;
 }
 
 export function createTypingControlController(
@@ -61,11 +63,11 @@ export function createTypingControlController(
       }
 
       if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        return {
-          kind: 'error',
-          message: body.error || `Не удалось отправить результат (${response.status}).`,
-        };
+        const message = await readTypingResponseError(
+          response,
+          `Не удалось отправить результат (${response.status}).`,
+        );
+        return { kind: 'error', message };
       }
 
       const data = (await response.json()) as Partial<TypingSubmitResult>;
@@ -126,6 +128,7 @@ export function createTypingControlController(
         correctKeystrokes,
         errorCount,
         weakChars: metrics.weakChars,
+        fullName: session.fullName ?? undefined,
       };
       return sendSubmit(pendingPayload);
     },
