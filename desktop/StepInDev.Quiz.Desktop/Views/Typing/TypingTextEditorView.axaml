@@ -84,8 +84,6 @@
                                 <MenuItem Header="Сменить код"
                                           Command="{Binding RegenerateCodeCommand}"
                                           IsVisible="{Binding IsCustom}" />
-                                <MenuItem Header="Экспорт в .txt…"
-                                          Command="{Binding ExportTxtCommand}" />
                                 <MenuItem Header="Дублировать в мои тексты"
                                           Command="{Binding DuplicateToMyTextsCommand}"
                                           IsVisible="{Binding IsBuiltIn}" />
