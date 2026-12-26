@@ -20,6 +20,7 @@ public sealed partial class TypingAttemptsPanelViewModel
 
                 _textId = null;
                 _trackingEnabled = false;
+                _hasLoadedTracking = false;
                 ShowResultsChrome = false;
                 ClearAttemptsUnlocked("Выберите текст.");
             }
@@ -72,10 +73,11 @@ public sealed partial class TypingAttemptsPanelViewModel
                     return null;
                 }
 
-                if (_textId != textId)
+                if (_textId != textId || !_hasLoadedTracking)
                 {
                     _textId = textId;
                     _trackingEnabled = false;
+                    _hasLoadedTracking = false;
                     ClearAttemptsUnlocked(FormatLoadError(ex));
                     ShowResultsChrome = false;
                     return null;
@@ -97,13 +99,17 @@ public sealed partial class TypingAttemptsPanelViewModel
         var trackingChanged = trackingEnabled != _trackingEnabled;
         _textId = textId;
         _trackingEnabled = trackingEnabled;
+        _hasLoadedTracking = true;
         ShowResultsChrome = trackingEnabled;
 
         if (!trackingEnabled)
         {
-            if (textChanged || trackingChanged || HasAttempts || EmptyMessage != CollectionDisabledEmptyMessage)
+            if (textChanged
+                || trackingChanged
+                || HasAttempts
+                || EmptyMessage != AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage)
             {
-                ClearAttemptsUnlocked(CollectionDisabledEmptyMessage);
+                ClearAttemptsUnlocked(AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage);
             }
 
             return null;

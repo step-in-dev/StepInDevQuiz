@@ -4,6 +4,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 internal static class AttemptPanelRunStateHelper
 {
+    public const string CollectionDisabledEmptyMessage =
+        "В режиме «Практика» результаты не собираются.";
+
     public static string EmptyMessageForCurrentSelection(QuizRunsController runsController)
     {
         if (runsController.SelectedRun is { IsActive: true } run

@@ -56,28 +56,14 @@ internal static class AttemptStatusFormat
     public static GridLength ProgressFill(
         QuizAttemptStatus status,
         int? currentQuestion,
-        int? questionCount)
-    {
-        if (!TryResolveClampedProgress(status, currentQuestion, questionCount, out var clamped, out _))
-        {
-            return new GridLength(0, GridUnitType.Star);
-        }
-
-        return new GridLength(clamped, GridUnitType.Star);
-    }
+        int? questionCount) =>
+        ProgressLength(HasQuestionProgress(status, currentQuestion, questionCount), currentQuestion, questionCount, isFill: true);
 
     public static GridLength ProgressRemainder(
         QuizAttemptStatus status,
         int? currentQuestion,
-        int? questionCount)
-    {
-        if (!TryResolveClampedProgress(status, currentQuestion, questionCount, out var clamped, out var count))
-        {
-            return new GridLength(1, GridUnitType.Star);
-        }
-
-        return new GridLength(Math.Max(count - clamped, 0.001), GridUnitType.Star);
-    }
+        int? questionCount) =>
+        ProgressLength(HasQuestionProgress(status, currentQuestion, questionCount), currentQuestion, questionCount, isFill: false);
 
     public static string FormatTypingStatusText(
         QuizAttemptStatus status,
@@ -129,17 +115,13 @@ internal static class AttemptStatusFormat
         QuizAttemptStatus status,
         int? typedChars,
         int? totalChars) =>
-        HasTypingProgress(status, typedChars, totalChars) && typedChars is int typed && totalChars is int total
-            ? new GridLength(Math.Min(typed, total), GridUnitType.Star)
-            : new GridLength(0, GridUnitType.Star);
+        ProgressLength(HasTypingProgress(status, typedChars, totalChars), typedChars, totalChars, isFill: true);
 
     public static GridLength TypingProgressRemainder(
         QuizAttemptStatus status,
         int? typedChars,
         int? totalChars) =>
-        HasTypingProgress(status, typedChars, totalChars) && typedChars is int typed && totalChars is int total
-            ? new GridLength(Math.Max(total - Math.Min(typed, total), 0.001), GridUnitType.Star)
-            : new GridLength(1, GridUnitType.Star);
+        ProgressLength(HasTypingProgress(status, typedChars, totalChars), typedChars, totalChars, isFill: false);
 
     public static string FormatClientComputer(string? clientHostName, string? clientIpAddress)
     {
@@ -198,24 +180,14 @@ internal static class AttemptStatusFormat
         return $"{totalSeconds / 60}:{totalSeconds % 60:00}";
     }
 
-    private static bool TryResolveClampedProgress(
-        QuizAttemptStatus status,
-        int? currentQuestion,
-        int? questionCount,
-        out int clamped,
-        out int count)
+    private static GridLength ProgressLength(bool hasProgress, int? current, int? total, bool isFill)
     {
-        clamped = 0;
-        count = 0;
-        if (!HasQuestionProgress(status, currentQuestion, questionCount)
-            || currentQuestion is not int current
-            || questionCount is not int total)
+        if (!hasProgress || current is not int value || total is not int max)
         {
-            return false;
+            return new GridLength(isFill ? 0 : 1, GridUnitType.Star);
         }
 
-        count = total;
-        clamped = Math.Min(current, total);
-        return true;
+        var clamped = Math.Min(value, max);
+        return new GridLength(isFill ? clamped : Math.Max(max - clamped, 0.001), GridUnitType.Star);
     }
 }

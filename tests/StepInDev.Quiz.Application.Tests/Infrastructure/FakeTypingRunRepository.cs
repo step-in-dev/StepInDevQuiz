@@ -1,5 +1,6 @@
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -89,11 +90,11 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
         return Task.FromResult(true);
     }
 
-    public Task<IReadOnlyList<TypingRunListRow>> ListRunSummaries(
+    public Task<IReadOnlyList<TypingRunSummary>> ListRunSummaries(
         Guid typingTextId,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<TypingRunListRow> rows = Items
+        IReadOnlyList<TypingRunSummary> rows = Items
             .Where(run => run.TypingTextId == typingTextId)
             .Select(run =>
             {
@@ -102,7 +103,7 @@ public sealed class FakeTypingRunRepository : ITypingRunRepository
                 var latest = attempts.Count == 0
                     ? (DateTimeOffset?)null
                     : attempts.Max(a => a.SubmittedAt ?? a.OpenedAt);
-                return new TypingRunListRow(
+                return new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
                     attempts.Count, submitted, latest);
             })

@@ -181,32 +181,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
         return ToSubmitResponse(recreated, recreatedWeakChars);
     }
 
-    public async Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
+    public Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
         Guid typingTextId,
         Guid? runId = null,
-        CancellationToken cancellationToken = default)
-    {
-        var rows = await _attempts.ListByTextId(typingTextId, runId, cancellationToken);
-        return rows
-            .Select(row => new TypingAttemptSummary(
-                row.Id,
-                row.FullName,
-                row.Status,
-                row.OpenedAt,
-                row.SubmittedAt,
-                row.ProgressUpdatedAt,
-                row.TypedChars,
-                row.TotalChars,
-                row.ElapsedMs,
-                row.ErrorCount,
-                row.Cpm,
-                row.Accuracy,
-                row.WeakChars,
-                row.ClientIpAddress,
-                row.ClientHostName,
-                row.RunId))
-            .ToList();
-    }
+        CancellationToken cancellationToken = default) =>
+        _attempts.ListByTextId(typingTextId, runId, cancellationToken);
 
     public async Task RenameAttempt(
         Guid attemptId,

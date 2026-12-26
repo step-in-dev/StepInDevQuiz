@@ -261,7 +261,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
         return;
       }
 
-      if (!allowRecover) {
+      if (response.status !== 400 || !allowRecover) {
         renderGateMessage(this.#shadow, body.error || 'Не удалось открыть текст.', true);
         return;
       }

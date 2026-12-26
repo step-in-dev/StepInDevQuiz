@@ -228,6 +228,38 @@ public sealed class TypingAttemptsPanelViewModelTests
         });
     }
 
+    [Test]
+    public async Task LoadErrorOnSwitch_ShowsErrorInsteadOfPracticeMessage()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+        host.TypingAttempts.NextTakingSettingsError = new IOException("База недоступна");
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.EmptyMessage.Contains("База недоступна", StringComparison.Ordinal));
+        Assert.That(panel.EmptyMessage, Is.Not.EqualTo(QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage));
+    }
+
+    [Test]
+    public void OpenedAttempt_ShowsDashInDisplayTimeAndKeepsOpenedAtInTooltip()
+    {
+        var openedAt = new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero);
+        var summary = new TypingAttemptSummary(
+            Guid.NewGuid(), "Иванов Иван", QuizAttemptStatus.Opened,
+            openedAt, SubmittedAt: null, openedAt.AddSeconds(5),
+            12, 100, null, null, null, null, null, "10.0.0.1", null, Guid.NewGuid());
+        var row = new TypingAttemptRowViewModel(summary);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.DisplayTimeText, Is.EqualTo("—"));
+            Assert.That(row.TimeTooltipText, Does.Contain("Открыт:"));
+        });
+    }
+
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
     {
         var details = new TypingTextDetails(

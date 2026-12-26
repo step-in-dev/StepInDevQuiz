@@ -86,11 +86,12 @@ public sealed partial class QuizAttemptsPanelViewModel
                     return null;
                 }
 
-                if (_quizId != quizId)
+                if (_quizId != quizId || !_hasLoadedTracking)
                 {
                     // Don't keep showing another quiz's rows while settings are unknown.
                     _quizId = quizId;
                     _trackingEnabled = false;
+                    _hasLoadedTracking = false;
                     ClearAttemptsUnlocked(FormatLoadError(ex));
                     ResetErrorAnalysisUnlocked(pendingLoad: true);
                     return null;
@@ -112,6 +113,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         var trackingChanged = trackingEnabled != _trackingEnabled;
         _quizId = quizId;
         _trackingEnabled = trackingEnabled;
+        _hasLoadedTracking = true;
         ShowResultsChrome = trackingEnabled;
 
         if (!trackingEnabled)

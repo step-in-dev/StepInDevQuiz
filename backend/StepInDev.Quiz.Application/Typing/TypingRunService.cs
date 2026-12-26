@@ -28,7 +28,6 @@ public sealed class TypingRunService : ITypingRunService
         EnsureTextId(typingTextId);
         var rows = await _runs.ListRunSummaries(typingTextId, cancellationToken);
         var summaries = rows
-            .Select(ToSummary)
             .OrderByDescending(run => run.IsActive)
             .ThenByDescending(run => run.CreatedAt)
             .ToList();
@@ -135,10 +134,6 @@ public sealed class TypingRunService : ITypingRunService
         return await _runs.GetById(runId, cancellationToken)
             ?? throw new QuizAttemptInvalidException(RunNotFoundMessage);
     }
-
-    private static TypingRunSummary ToSummary(TypingRunListRow row) =>
-        new(row.Id, row.TypingTextId, row.Name, row.CreatedAt, row.IsActive,
-            row.AttemptCount, row.SubmittedCount, row.LatestActivityAt);
 
     private static TypingRunSummary ToSummary(
         TypingRun run,

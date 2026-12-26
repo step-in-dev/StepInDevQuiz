@@ -118,7 +118,9 @@ public sealed partial class TypingAttemptRowViewModel : ViewModelBase, IAttemptR
         AttemptStatusFormat.FormatClientComputerTooltip(ClientHostName, ClientIpAddress);
 
     public string DisplayTimeText =>
-        AttemptStatusFormat.FormatDisplayTime(OpenedAt, SubmittedAt);
+        SubmittedAt is DateTimeOffset finished
+            ? AttemptStatusFormat.FormatDisplayTime(OpenedAt, finished)
+            : "—";
 
     public string TimeTooltipText =>
         AttemptStatusFormat.FormatTimeTooltip(OpenedAt, SubmittedAt, RunLabel, "Завершено");

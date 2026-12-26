@@ -10,7 +10,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposable
 {
     internal const string CollectionDisabledEmptyMessage =
-        "В режиме «Практика» результаты не собираются.";
+        AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage;
 
     private readonly MainViewModel _shell;
     private readonly Func<QuizEditorViewModel?> _selectedEditor;
@@ -18,6 +18,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private readonly object _gate = new();
     private Guid? _quizId;
     private bool _trackingEnabled;
+    private bool _hasLoadedTracking;
     private int _syncGeneration;
     private bool _disposed;
     private readonly AttemptAnswersWindowController _answers;
@@ -182,6 +183,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 Interlocked.Increment(ref _syncGeneration);
                 _quizId = quizId;
                 _trackingEnabled = false;
+                _hasLoadedTracking = false;
                 // Keep the current empty text until sync knows tracking; do not claim "no attempts".
                 ClearAttemptsUnlocked(editor is null ? "Выберите тест." : EmptyMessage);
                 ResetErrorAnalysisUnlocked(pendingLoad: quizId is not null);

@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -17,15 +18,15 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
     public Task<TypingAttempt?> GetById(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.FirstOrDefault(item => item.Id == id));
 
-    public Task<IReadOnlyList<TypingAttemptListRow>> ListByTextId(
+    public Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
         Guid typingTextId,
         Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<TypingAttemptListRow> rows = Items
+        IReadOnlyList<TypingAttemptSummary> rows = Items
             .Where(item => item.TypingTextId == typingTextId && (runId is null || item.RunId == runId))
             .OrderByDescending(item => item.OpenedAt)
-            .Select(item => new TypingAttemptListRow(
+            .Select(item => new TypingAttemptSummary(
                 item.Id,
                 item.FullName,
                 item.Status,
@@ -60,8 +61,6 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
 
     public Task<int> DeleteByTextId(Guid typingTextId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.RemoveAll(item => item.TypingTextId == typingTextId));
-
-    public Task SaveChanges(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task<bool> TryUpdateProgressIfOpened(
         Guid id,

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence;
@@ -160,7 +161,7 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
         return true;
     }
 
-    public async Task<IReadOnlyList<TypingRunListRow>> ListRunSummaries(
+    public async Task<IReadOnlyList<TypingRunSummary>> ListRunSummaries(
         Guid typingTextId,
         CancellationToken cancellationToken = default)
     {
@@ -186,10 +187,10 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
 
         return runs
             .Select(run => byRun.TryGetValue(run.Id, out var stats)
-                ? new TypingRunListRow(
+                ? new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
                     stats.Count, stats.Submitted, stats.Latest)
-                : new TypingRunListRow(
+                : new TypingRunSummary(
                     run.Id, run.TypingTextId, run.Name, run.CreatedAt, run.IsActive,
                     0, 0, null))
             .ToList();

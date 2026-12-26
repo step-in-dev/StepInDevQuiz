@@ -221,7 +221,36 @@ describe('stepindev-typing-session', () => {
     });
   });
 
-  it('does not loop creating attempts when GET fails right after POST /attempts', async () => {
+  it('surfaces 5xx on reload without creating a duplicate attempt', async () => {
+    sessionStorage.setItem('stepindev.typing.attempt:ERR500', 'old-att');
+    sessionStorage.setItem('stepindev.typing.fullName:ERR500', 'Тестов Тест');
+    let createCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: false }), { status: 200 });
+        }
+        if (input.endsWith('/attempts')) {
+          createCalls += 1;
+          return new Response(JSON.stringify({ attemptId: `att-${createCalls}` }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'Сбой сервера' }), { status: 500 });
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/ERR500');
+    document.body.append(host);
+
+    await vi.waitFor(() => {
+      expect(host.shadowRoot?.textContent).toContain('Сбой сервера');
+    });
+    expect(createCalls).toBe(0);
+    expect(sessionStorage.getItem('stepindev.typing.attempt:ERR500')).toBe('old-att');
+  });
+
+  it('does not loop creating attempts when GET fails right after recovery POST /attempts', async () => {
     sessionStorage.setItem('stepindev.typing.attempt:LOOP12', 'old-att');
     sessionStorage.setItem('stepindev.typing.fullName:LOOP12', 'Тестов Тест');
     let createCalls = 0;
@@ -234,6 +263,9 @@ describe('stepindev-typing-session', () => {
         if (input.endsWith('/attempts')) {
           createCalls += 1;
           return new Response(JSON.stringify({ attemptId: `att-${createCalls}` }), { status: 200 });
+        }
+        if (input.includes('attemptId=old-att')) {
+          return new Response(JSON.stringify({ error: 'Попытка не найдена.' }), { status: 400 });
         }
         return new Response(JSON.stringify({ error: 'Сбой сервера' }), { status: 500 });
       }),

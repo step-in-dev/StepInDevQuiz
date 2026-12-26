@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Application.Abstractions;
@@ -21,7 +22,7 @@ public interface ITypingRunRepository
 
     Task<bool> SetActiveRun(Guid runId, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<TypingRunListRow>> ListRunSummaries(
+    Task<IReadOnlyList<TypingRunSummary>> ListRunSummaries(
         Guid typingTextId,
         CancellationToken cancellationToken = default);
 

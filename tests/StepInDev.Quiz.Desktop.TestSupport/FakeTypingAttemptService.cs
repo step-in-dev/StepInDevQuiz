@@ -23,10 +23,18 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
 
     public int DeleteByTextCallCount { get; private set; }
 
+    public Exception? NextTakingSettingsError { get; set; }
+
     public Task<TypingTakingSettingsResponse> GetTakingSettings(
         string code,
         CancellationToken cancellationToken = default)
     {
+        if (NextTakingSettingsError is { } error)
+        {
+            NextTakingSettingsError = null;
+            return Task.FromException<TypingTakingSettingsResponse>(error);
+        }
+
         var text = _texts.Items.Values.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase));
         if (text is null)
         {

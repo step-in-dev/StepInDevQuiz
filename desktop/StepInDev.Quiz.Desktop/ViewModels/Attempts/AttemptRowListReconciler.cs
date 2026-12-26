@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 

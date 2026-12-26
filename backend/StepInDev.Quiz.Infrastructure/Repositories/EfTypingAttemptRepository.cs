@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence;
@@ -31,6 +32,7 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         }
         catch (DbUpdateException ex)
         {
+            _db.Entry(attempt).State = EntityState.Detached;
             var exists = await _db.TypingAttempts
                 .AsNoTracking()
                 .AnyAsync(row => row.Id == attempt.Id, CancellationToken.None);
@@ -46,7 +48,7 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
     public Task<TypingAttempt?> GetById(Guid id, CancellationToken cancellationToken = default) =>
         _db.TypingAttempts.FirstOrDefaultAsync(attempt => attempt.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<TypingAttemptListRow>> ListByTextId(
+    public async Task<IReadOnlyList<TypingAttemptSummary>> ListByTextId(
         Guid typingTextId,
         Guid? runId = null,
         CancellationToken cancellationToken = default)
@@ -60,7 +62,7 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         }
 
         var rows = await query
-            .Select(attempt => new TypingAttemptListRow(
+            .Select(attempt => new TypingAttemptSummary(
                 attempt.Id,
                 attempt.FullName,
                 attempt.Status,
@@ -124,9 +126,6 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         await transaction.CommitAsync(cancellationToken);
         return deletedAttempts;
     }
-
-    public Task SaveChanges(CancellationToken cancellationToken = default) =>
-        _db.SaveChangesAsync(cancellationToken);
 
     public async Task<bool> TryUpdateProgressIfOpened(
         Guid id,

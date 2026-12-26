@@ -6,21 +6,18 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
-using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDisposable
 {
-    internal const string CollectionDisabledEmptyMessage =
-        QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage;
-
     private readonly MainViewModel _shell;
     private readonly Func<TypingTextEditorViewModel?> _selectedEditor;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly object _gate = new();
     private Guid? _textId;
     private bool _trackingEnabled;
+    private bool _hasLoadedTracking;
     private int _syncGeneration;
     private bool _disposed;
 
@@ -82,6 +79,7 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
                 Interlocked.Increment(ref _syncGeneration);
                 _textId = textId;
                 _trackingEnabled = false;
+                _hasLoadedTracking = false;
                 ClearAttemptsUnlocked(textId is null ? "Выберите текст." : EmptyMessage);
                 ShowResultsChrome = false;
             }
