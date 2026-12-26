@@ -138,14 +138,16 @@ public sealed class TypingAttempt
             throw new ArgumentOutOfRangeException(nameof(data), "CorrectKeystrokes cannot be negative.");
         }
 
-        if (data.TotalKeystrokes < data.CorrectKeystrokes)
-        {
-            throw new ArgumentOutOfRangeException(nameof(data), "TotalKeystrokes must be >= CorrectKeystrokes.");
-        }
-
         if (data.ErrorCount < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(data), "ErrorCount cannot be negative.");
+        }
+
+        if (data.TotalKeystrokes < (long)data.CorrectKeystrokes + data.ErrorCount)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(data),
+                "TotalKeystrokes must be >= CorrectKeystrokes + ErrorCount.");
         }
 
         ElapsedMs = data.ElapsedMs;

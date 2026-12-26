@@ -127,7 +127,7 @@ export function createTypingControlController(
       }
 
       const now = Date.now();
-      const elapsed = now - lastProgressSentAt;
+      const elapsed = Math.max(0, now - lastProgressSentAt);
       const isFirst = lastProgressSentAt === 0;
       if (isFirst || elapsed >= PROGRESS_INTERVAL_MS) {
         clearTrailingTimer();
