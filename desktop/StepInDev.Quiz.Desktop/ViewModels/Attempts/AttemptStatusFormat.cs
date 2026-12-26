@@ -151,8 +151,11 @@ internal static class AttemptStatusFormat
         return hasIp ? clientIpAddress : null;
     }
 
+    public static string FormatTimestamp(DateTimeOffset value) =>
+        value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+
     public static string FormatDisplayTime(DateTimeOffset openedAt, DateTimeOffset? submittedAt) =>
-        (submittedAt ?? openedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        FormatTimestamp(submittedAt ?? openedAt);
 
     public static string FormatTimeTooltip(
         DateTimeOffset openedAt,
@@ -160,9 +163,9 @@ internal static class AttemptStatusFormat
         string? runLabel,
         string completedLabel = "Отправлен")
     {
-        var opened = $"Открыт: {openedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}";
+        var opened = $"Открыт: {FormatTimestamp(openedAt)}";
         var text = submittedAt is DateTimeOffset finished
-            ? $"{opened}{Environment.NewLine}{completedLabel}: {finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}"
+            ? $"{opened}{Environment.NewLine}{completedLabel}: {FormatTimestamp(finished)}"
             : opened;
         return string.IsNullOrWhiteSpace(runLabel)
             ? text

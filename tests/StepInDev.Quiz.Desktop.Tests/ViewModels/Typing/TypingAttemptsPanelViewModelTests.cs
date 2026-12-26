@@ -260,6 +260,18 @@ public sealed class TypingAttemptsPanelViewModelTests
         });
     }
 
+    [Test]
+    public async Task TypingCatalogSettings_WhenOnlyControlTextsExist_ShowsZeroInsteadOfEmpty()
+    {
+        using var host = new EditorTestHost();
+        SeedText(host, "Контроль 1", TypingMode.Control, allowHints: false);
+
+        var catalog = new TypingCatalogSettingsViewModel(host.Shell, host.Shell.TypingWorkspace);
+        await catalog.LoadAsync();
+
+        Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (0)"));
+    }
+
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
     {
         var details = new TypingTextDetails(

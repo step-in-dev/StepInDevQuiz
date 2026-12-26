@@ -95,6 +95,7 @@ public sealed class TypingAttemptTests
     public void ComputeCpm_UnderHalfSecond_ReturnsZero()
     {
         Assert.That(TypingAttempt.ComputeCpm(20, 499), Is.EqualTo(0));
+        Assert.That(TypingAttempt.ComputeCpm(int.MaxValue, 500), Is.EqualTo(int.MaxValue));
         Assert.That(TypingAttempt.ComputeAccuracy(0, 0), Is.EqualTo(100.0));
     }
 

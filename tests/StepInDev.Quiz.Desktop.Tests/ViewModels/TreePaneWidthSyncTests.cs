@@ -120,6 +120,7 @@ public sealed class TreePaneWidthSyncTests
         finally
         {
             shell.QuizWorkspace.AttemptsPanel.Dispose();
+            shell.TypingWorkspace.AttemptsPanel.Dispose();
         }
     }
 
@@ -188,7 +189,21 @@ public sealed class TreePaneWidthSyncTests
         await host.Workspace.LoadAsync();
 
         Assert.That(host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth, Is.EqualTo(260));
+        Assert.That(host.Shell.TypingWorkspace.AttemptsPanel.NameColumnWidth, Is.EqualTo(260));
         Assert.That(host.UiPreferences.UpdateCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task EditingAttemptsNameColumnWidth_SyncsBetweenQuizAndTypingPanels()
+    {
+        using var host = new EditorTestHost();
+        await host.Workspace.LoadAsync();
+
+        host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = 285;
+        Assert.That(host.Shell.TypingWorkspace.AttemptsPanel.NameColumnWidth, Is.EqualTo(285));
+
+        host.Shell.TypingWorkspace.AttemptsPanel.NameColumnWidth = 340;
+        Assert.That(host.Shell.QuizWorkspace.AttemptsPanel.NameColumnWidth, Is.EqualTo(340));
     }
 
     [Test]

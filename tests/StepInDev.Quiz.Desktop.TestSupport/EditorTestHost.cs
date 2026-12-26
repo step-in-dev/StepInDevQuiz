@@ -103,6 +103,7 @@ public sealed class EditorTestHost : IDisposable
     public void Dispose()
     {
         Workspace.AttemptsPanel.Dispose();
+        Shell.QuizWorkspace.AttemptsPanel.Dispose();
         Shell.TypingWorkspace.AttemptsPanel.Dispose();
         _provider.Dispose();
     }

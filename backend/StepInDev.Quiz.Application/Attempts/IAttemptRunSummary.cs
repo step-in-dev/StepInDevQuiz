@@ -7,6 +7,4 @@ public interface IAttemptRunSummary
     DateTimeOffset CreatedAt { get; }
     bool IsActive { get; }
     int AttemptCount { get; }
-    int SubmittedCount { get; }
-    DateTimeOffset? LatestActivityAt { get; }
 }

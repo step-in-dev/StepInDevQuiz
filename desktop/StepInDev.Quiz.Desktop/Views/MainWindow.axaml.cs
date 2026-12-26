@@ -162,6 +162,8 @@ public partial class MainWindow : Window
         if (_subscribedShell is not null)
         {
             _subscribedShell.PropertyChanged -= OnShellPropertyChanged;
+            _subscribedShell.QuizWorkspace.AttemptsPanel.Dispose();
+            _subscribedShell.TypingWorkspace.AttemptsPanel.Dispose();
             _subscribedShell = null;
         }
 

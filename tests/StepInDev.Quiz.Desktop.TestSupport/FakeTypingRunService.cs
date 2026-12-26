@@ -108,10 +108,13 @@ public sealed class FakeTypingRunService : ITypingRunService
         string? name,
         CancellationToken cancellationToken = default)
     {
-        var textId = Runs.FirstOrDefault()?.TypingTextId ?? Guid.Empty;
+        var sourceRunId = _attempts.Items.FirstOrDefault(a => attemptIds.Contains(a.Id))?.RunId;
+        var textId = Runs.FirstOrDefault(r => r.Id == sourceRunId)?.TypingTextId
+            ?? Runs.FirstOrDefault()?.TypingTextId
+            ?? Guid.Empty;
         var created = new TypingRunSummary(
             Guid.NewGuid(), textId, name?.Trim() ?? string.Empty,
-            DateTimeOffset.UtcNow, IsActive: Runs.All(r => !r.IsActive), 0, 0, null);
+            DateTimeOffset.UtcNow, IsActive: Runs.All(r => r.TypingTextId != textId || !r.IsActive), 0, 0, null);
         Runs.Add(created);
         var moved = 0;
         for (var i = 0; i < _attempts.Items.Count; i++)

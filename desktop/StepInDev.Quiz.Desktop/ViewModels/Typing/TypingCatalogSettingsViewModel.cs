@@ -18,6 +18,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     private LanguageCounts _customReadyCounts;
     private int _customTotalCount;
     private int _customReadyTotalCount;
+    private int _customControlCount;
 
     public TypingCatalogSettingsViewModel(MainViewModel shell, TypingWorkspaceViewModel workspace)
     {
@@ -92,6 +93,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         _builtInCounts = LanguageCounts.From(builtIn.Select(text => text.Language));
         var practiceCustom = custom.Where(entry => entry.Mode == TypingMode.Practice).ToList();
         _customTotalCount = practiceCustom.Count;
+        _customControlCount = custom.Count - _customTotalCount;
         var readyCustom = practiceCustom.Where(entry => entry.IsReady).ToList();
         _customReadyTotalCount = readyCustom.Count;
         _customReadyCounts = LanguageCounts.From(readyCustom.Select(entry => entry.Language));
@@ -203,7 +205,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
     {
         if (_customTotalCount == 0)
         {
-            return "Мои тексты (пока нет)";
+            return _customControlCount > 0 ? "Мои тексты (0)" : "Мои тексты (пока нет)";
         }
 
         if (_customReadyTotalCount == _customTotalCount)

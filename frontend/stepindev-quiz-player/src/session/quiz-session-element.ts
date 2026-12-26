@@ -231,6 +231,11 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
+      if (response.status !== 400) {
+        renderGateMessage(this.#shadow, body.error || 'Не удалось открыть тест.', true);
+        return;
+      }
+
       // Attempt gone (e.g. teacher deleted): lock finished tabs; recover open ones.
       storageRemove(attemptKey);
       if (storageGet(submittedKey) === '1') {

@@ -9,6 +9,7 @@ internal sealed class LayoutWidthsController
     private readonly MainViewModel _shell;
     private readonly DeferredWidthState _treePaneWidth;
     private readonly DeferredWidthState _attemptsNameColumnWidth;
+    private bool _syncingAttemptsWidth;
 
     public LayoutWidthsController(MainViewModel shell)
     {
@@ -34,20 +35,28 @@ internal sealed class LayoutWidthsController
 
     public void HandleAttemptsNameColumnWidthChanged(double value, Action<double> applyNormalized)
     {
-        if (!_attemptsNameColumnWidth.HandleChanged(value, applyNormalized))
+        if (_syncingAttemptsWidth || !_attemptsNameColumnWidth.HandleChanged(value, applyNormalized))
         {
             return;
         }
 
-        var normalized = NormalizeAttemptsNameColumnWidth(value);
-        if (Math.Abs(_shell.QuizWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+        _syncingAttemptsWidth = true;
+        try
         {
-            _shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = normalized;
-        }
+            var normalized = NormalizeAttemptsNameColumnWidth(value);
+            if (Math.Abs(_shell.QuizWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+            {
+                _shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = normalized;
+            }
 
-        if (Math.Abs(_shell.TypingWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+            if (Math.Abs(_shell.TypingWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+            {
+                _shell.TypingWorkspace.AttemptsPanel.NameColumnWidth = normalized;
+            }
+        }
+        finally
         {
-            _shell.TypingWorkspace.AttemptsPanel.NameColumnWidth = normalized;
+            _syncingAttemptsWidth = false;
         }
     }
 

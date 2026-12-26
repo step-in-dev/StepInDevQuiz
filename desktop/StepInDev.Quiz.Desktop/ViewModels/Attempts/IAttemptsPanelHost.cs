@@ -19,7 +19,6 @@ public interface IAttemptsPanelHost
 {
     QuizRunsController RunsController { get; }
     QuizAttemptSelectionController Selection { get; }
-    double NameColumnWidth { get; set; }
 
     ICommand SelectRunByIdCommand { get; }
     ICommand SelectActiveRunCommand { get; }

@@ -68,7 +68,6 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Mode = TypingMode.Practice;
         AllowHints = true;
         _suppress = false;
-        _workspace.PropertyChanged += OnWorkspacePropertyChanged;
         RefreshReadiness();
     }
 
@@ -366,7 +365,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         }
     }
 
-    private void QueueSave()
+    private void QueueSave(bool syncTreeRow = true)
     {
         if (_suppress || IsBuiltIn)
         {
@@ -375,7 +374,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _dirty = true;
         _editVersion++;
-        _workspace.SyncEditorRow(this);
+        if (syncTreeRow)
+        {
+            _workspace.SyncEditorRow(this);
+        }
         if (_integrityIssue is not null)
         {
             _save.CancelPending();

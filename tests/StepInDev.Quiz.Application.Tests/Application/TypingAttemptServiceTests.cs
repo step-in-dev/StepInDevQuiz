@@ -212,6 +212,22 @@ public sealed class TypingAttemptServiceTests
     }
 
     [Test]
+    public async Task Submit_InconsistentKeystrokeCounts_ThrowsInvalidMetrics()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(
+                text.Code,
+                new TypingSubmitRequest(created.AttemptId, 10_000, TotalKeystrokes: 10, CorrectKeystrokes: 8, ErrorCount: 3)));
+        Assert.That(ex!.Message, Is.EqualTo("Некорректные показатели печати."));
+    }
+
+    [Test]
     public async Task Submit_ConcurrentSubmitConflict_ThrowsQuizAttemptConflict()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));

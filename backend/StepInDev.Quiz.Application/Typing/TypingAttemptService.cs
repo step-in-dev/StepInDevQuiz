@@ -254,8 +254,8 @@ public sealed class TypingAttemptService : ITypingAttemptService
         }
 
         if (request.CorrectKeystrokes < 0
-            || request.TotalKeystrokes < request.CorrectKeystrokes
-            || request.ErrorCount < 0)
+            || request.ErrorCount < 0
+            || request.TotalKeystrokes < (long)request.CorrectKeystrokes + request.ErrorCount)
         {
             throw new QuizAttemptInvalidException("Некорректные показатели печати.");
         }

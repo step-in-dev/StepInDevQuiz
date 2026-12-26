@@ -280,4 +280,46 @@ describe('stepindev-typing-session', () => {
     });
     expect(createCalls).toBe(1);
   });
+
+  it('flushes trailing typing progress after a mid-passage pause', async () => {
+    vi.useFakeTimers();
+    try {
+      const progressBodies: Array<{ typedChars: number; totalChars: number }> = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string, init?: RequestInit) => {
+          if (input.endsWith('/progress')) {
+            progressBodies.push(
+              JSON.parse(String(init?.body ?? '{}')) as { typedChars: number; totalChars: number },
+            );
+            return new Response(null, { status: 204 });
+          }
+          return new Response(null, { status: 404 });
+        }),
+      );
+
+      const { createTypingControlController } = await import('./typing-control');
+      const controller = createTypingControlController({
+        baseSrc: '/api/typing/texts/PRG123',
+        attemptId: 'att-1',
+        fullName: 'Иванов Иван',
+        submittedStorageKey: 'submitted',
+      });
+
+      controller.notifyProgress(1, 20);
+      expect(progressBodies).toEqual([{ attemptId: 'att-1', typedChars: 1, totalChars: 20 }]);
+
+      controller.notifyProgress(10, 20);
+      expect(progressBodies).toHaveLength(1);
+
+      vi.advanceTimersByTime(2500);
+      expect(progressBodies).toEqual([
+        { attemptId: 'att-1', typedChars: 1, totalChars: 20 },
+        { attemptId: 'att-1', typedChars: 10, totalChars: 20 },
+      ]);
+      controller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

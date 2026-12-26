@@ -186,17 +186,23 @@ public sealed class TypingAttempt
         RunId = runId;
     }
 
-    public static int ComputeCpm(int correctKeystrokes, int elapsedMs) =>
-        elapsedMs < 500
-            ? 0
-            : (int)Math.Round(correctKeystrokes / (double)elapsedMs * 60_000d, MidpointRounding.AwayFromZero);
+    public static int ComputeCpm(int correctKeystrokes, int elapsedMs)
+    {
+        if (elapsedMs < 500)
+        {
+            return 0;
+        }
+
+        var cpm = Math.Round(correctKeystrokes / (double)elapsedMs * 60_000d, MidpointRounding.AwayFromZero);
+        return (int)Math.Clamp(cpm, 0d, int.MaxValue);
+    }
 
     public static double ComputeAccuracy(int correctKeystrokes, int totalKeystrokes) =>
         totalKeystrokes == 0
             ? 100.0
             : Math.Round(correctKeystrokes / (double)totalKeystrokes * 1000d, MidpointRounding.AwayFromZero) / 10.0;
 
-    public static IReadOnlyList<string> NormalizeWeakChars(IReadOnlyList<string>? raw)
+    private static List<string> NormalizeWeakChars(IReadOnlyList<string>? raw)
     {
         if (raw is null || raw.Count == 0)
         {
@@ -224,18 +230,8 @@ public sealed class TypingAttempt
         return result;
     }
 
-    public static string? FormatWeakChars(IReadOnlyList<string> weakChars)
-    {
-        if (weakChars.Count == 0)
-        {
-            return null;
-        }
-
-        var joined = string.Join(' ', weakChars);
-        return joined.Length > WeakCharsMaxLength
-            ? joined[..WeakCharsMaxLength].TrimEnd()
-            : joined;
-    }
+    private static string? FormatWeakChars(List<string> weakChars) =>
+        weakChars.Count == 0 ? null : string.Join(' ', weakChars);
 
     private void ApplyClientIp(string? clientIpAddress)
     {

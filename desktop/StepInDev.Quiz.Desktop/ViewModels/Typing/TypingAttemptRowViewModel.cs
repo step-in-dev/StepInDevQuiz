@@ -119,7 +119,7 @@ public sealed partial class TypingAttemptRowViewModel : ViewModelBase, IAttemptR
 
     public string DisplayTimeText =>
         SubmittedAt is DateTimeOffset finished
-            ? AttemptStatusFormat.FormatDisplayTime(OpenedAt, finished)
+            ? AttemptStatusFormat.FormatTimestamp(finished)
             : "—";
 
     public string TimeTooltipText =>

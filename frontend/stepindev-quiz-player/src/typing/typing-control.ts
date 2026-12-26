@@ -22,6 +22,7 @@ export interface TypingControlController {
     errorCount: number,
   ): Promise<SubmitOutcome>;
   retrySubmit(): Promise<SubmitOutcome | null>;
+  dispose(): void;
 }
 
 export type SubmitOutcome =
@@ -44,7 +45,34 @@ export function createTypingControlController(
 ): TypingControlController {
   let lastProgressSentAt = 0;
   let lastProgressIndex = 0;
+  let trailingTimer: number | null = null;
+  let pendingProgress: { typedChars: number; totalChars: number } | null = null;
   let pendingPayload: PendingSubmitPayload | null = null;
+
+  const clearTrailingTimer = (): void => {
+    if (trailingTimer !== null) {
+      window.clearTimeout(trailingTimer);
+      trailingTimer = null;
+    }
+  };
+
+  const sendProgress = (typedChars: number, totalChars: number): void => {
+    lastProgressSentAt = Date.now();
+    lastProgressIndex = typedChars;
+    pendingProgress = null;
+    void fetch(`${session.baseSrc}/progress`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        attemptId: session.attemptId,
+        typedChars: Math.min(typedChars, totalChars),
+        totalChars,
+      }),
+    }).catch(() => {
+      // Transient progress ping failures are safe to ignore.
+    });
+  };
 
   const sendSubmit = async (payload: PendingSubmitPayload): Promise<SubmitOutcome> => {
     try {
@@ -99,28 +127,28 @@ export function createTypingControlController(
       }
 
       const now = Date.now();
+      const elapsed = now - lastProgressSentAt;
       const isFirst = lastProgressSentAt === 0;
-      if (!isFirst && now - lastProgressSentAt < PROGRESS_INTERVAL_MS) {
+      if (isFirst || elapsed >= PROGRESS_INTERVAL_MS) {
+        clearTrailingTimer();
+        sendProgress(typedChars, totalChars);
         return;
       }
 
-      lastProgressSentAt = now;
-      lastProgressIndex = typedChars;
-      void fetch(`${session.baseSrc}/progress`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          attemptId: session.attemptId,
-          typedChars: Math.min(typedChars, totalChars),
-          totalChars,
-        }),
-      }).catch(() => {
-        // Transient progress ping failures are safe to ignore.
-      });
+      pendingProgress = { typedChars, totalChars };
+      if (trailingTimer === null) {
+        trailingTimer = window.setTimeout(() => {
+          trailingTimer = null;
+          if (pendingProgress && pendingProgress.typedChars > lastProgressIndex) {
+            sendProgress(pendingProgress.typedChars, pendingProgress.totalChars);
+          }
+        }, PROGRESS_INTERVAL_MS - elapsed);
+      }
     },
 
     async submit(metrics, totalKeystrokes, correctKeystrokes, errorCount) {
+      clearTrailingTimer();
+      pendingProgress = null;
       pendingPayload = {
         attemptId: session.attemptId,
         elapsedMs: Math.round(metrics.elapsedMs),
@@ -139,6 +167,11 @@ export function createTypingControlController(
       }
 
       return sendSubmit(pendingPayload);
+    },
+
+    dispose(): void {
+      clearTrailingTimer();
+      pendingProgress = null;
     },
   };
 }

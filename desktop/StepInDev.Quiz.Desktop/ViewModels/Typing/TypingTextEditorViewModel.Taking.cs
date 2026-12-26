@@ -31,7 +31,7 @@ public partial class TypingTextEditorViewModel
 
     partial void OnModeChanged(TypingMode value) => QueueSave();
 
-    partial void OnAllowHintsChanged(bool value) => QueueSave();
+    partial void OnAllowHintsChanged(bool value) => QueueSave(syncTreeRow: false);
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

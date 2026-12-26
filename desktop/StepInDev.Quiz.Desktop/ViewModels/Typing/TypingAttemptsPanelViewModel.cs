@@ -100,9 +100,9 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
 
         var name = await PromptRunNameAsync(
             "Переименовать ученика",
-            "Фамилия и имя:",
+            "ФИО",
             row.FullName,
-            "Иванов Иван",
+            "Фамилия Имя",
             QuizAttemptLimits.FullNameMaxLength,
             false);
         if (string.IsNullOrWhiteSpace(name) || _disposed)

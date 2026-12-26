@@ -323,6 +323,7 @@ export function renderTyping(
     dispose: () => {
       disposed = true;
       stopTimer();
+      controlController?.dispose();
       if (focusRafId !== null) {
         ownerDocument.defaultView?.cancelAnimationFrame(focusRafId);
         focusRafId = null;
