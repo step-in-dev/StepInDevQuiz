@@ -93,20 +93,22 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptConflictException();
         }
 
+        var effectiveTotal = attempt.TotalChars ?? request.TotalChars;
         if (request.TotalChars is <= 0 or > TypingLimits.MaxBodyLength
+            || effectiveTotal is <= 0 or > TypingLimits.MaxBodyLength
             || request.TypedChars < 0
-            || request.TypedChars > request.TotalChars)
+            || request.TypedChars > effectiveTotal)
         {
             throw new QuizAttemptInvalidException("Некорректный прогресс печати.");
         }
 
         var now = _timeProvider.GetUtcNow();
         var normalizedIp = QuizAttemptService.NormalizeClientIpAddress(clientIpAddress);
-        attempt.SaveProgress(request.TypedChars, request.TotalChars, now, normalizedIp);
+        attempt.SaveProgress(request.TypedChars, effectiveTotal, now, normalizedIp);
         var saved = await _attempts.TryUpdateProgressIfOpened(
             attempt.Id,
             attempt.TypedChars!.Value,
-            attempt.TotalChars!.Value,
+            effectiveTotal,
             now,
             attempt.ClientIpAddress,
             cancellationToken);

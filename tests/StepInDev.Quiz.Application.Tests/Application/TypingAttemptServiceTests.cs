@@ -301,6 +301,10 @@ public sealed class TypingAttemptServiceTests
             attempts.SaveProgress(
                 text.Code,
                 new TypingProgressRequest(created.AttemptId, 1, TypingLimits.MaxBodyLength + 1)));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.SaveProgress(
+                text.Code,
+                new TypingProgressRequest(created.AttemptId, 15, 20)));
 
         await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 8, 12));
         await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 3, 12));

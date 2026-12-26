@@ -136,10 +136,9 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
         CancellationToken cancellationToken = default)
     {
         var updated = await _db.TypingAttempts
-            .Where(attempt =>
-                attempt.Id == id
-                && attempt.Status == QuizAttemptStatus.Opened
-                && (attempt.TypedChars == null || attempt.TypedChars <= typedChars))
+            .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
+            .Where(attempt => attempt.TotalChars == null || typedChars <= attempt.TotalChars)
+            .Where(attempt => attempt.TypedChars == null || attempt.TypedChars <= typedChars)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(attempt => attempt.TypedChars, typedChars)

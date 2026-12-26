@@ -56,6 +56,9 @@ public sealed class EfTypingAttemptRepositoryTests
         var backwardProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
             attempt.Id, 3, 25, BaseTime.AddSeconds(15), "10.0.0.5");
         Assert.That(backwardProgress, Is.False);
+        var overTotalProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
+            attempt.Id, 25, 25, BaseTime.AddSeconds(16), "10.0.0.5");
+        Assert.That(overTotalProgress, Is.False);
         var afterSameIp = await ctx.Attempts.ListByTextId(text.Id);
         Assert.Multiple(() =>
         {
