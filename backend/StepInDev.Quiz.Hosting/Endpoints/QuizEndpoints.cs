@@ -94,8 +94,11 @@ public static class QuizEndpoints
         CancellationToken cancellationToken)
     {
         var ip = ClientIp.From(httpContext);
-        await attempts.SaveProgress(code, request, ip, cancellationToken);
-        hostNames.EnqueueTyping(request.AttemptId, ip);
+        if (await attempts.SaveProgress(code, request, ip, cancellationToken))
+        {
+            hostNames.EnqueueTyping(request.AttemptId, ip);
+        }
+
         return Results.NoContent();
     }
 

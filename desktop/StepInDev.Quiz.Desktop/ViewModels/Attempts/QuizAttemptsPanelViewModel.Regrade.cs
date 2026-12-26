@@ -8,7 +8,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     {
         var controller = new AttemptAnswersWindowController(
             () => IsDisposed,
-            () => Lifetime.Token,
+            () => LifetimeToken,
             LoadAttemptDetailAsync);
         controller.ActionsFactory = CreateAttemptActions;
         controller.LoadImage = LoadAttemptImageAsync;

@@ -8,7 +8,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         AttemptPanelRunStateHelper.RunPollLoopAsync(SyncFromEditorAsync, cancellationToken);
 
     protected bool IsStale(int generation) =>
-        generation != _syncGeneration || Lifetime.IsCancellationRequested;
+        generation != _syncGeneration || LifetimeToken.IsCancellationRequested;
 
     private async Task SyncFromEditorAsync(CancellationToken cancellationToken)
     {

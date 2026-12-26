@@ -377,6 +377,35 @@ public sealed class TypingAttemptServiceTests
             attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван")));
     }
 
+    [Test]
+    public async Task SaveProgress_ReturnsNeedsHostNameResolutionOnlyWhenMissingOrIpChanged()
+    {
+        var (texts, _, attempts, _, _, _, attemptRepo) = CreateWithRepo();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"), "10.0.0.10");
+
+        Assert.That(
+            await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 3, 12), "10.0.0.10"),
+            Is.True);
+        Assert.That(
+            await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 4, 12), clientIpAddress: null),
+            Is.False);
+
+        Assert.That(await attemptRepo.TryUpdateClientHostName(created.AttemptId, "10.0.0.10", "pc-10.local"), Is.True);
+        Assert.That(
+            await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 5, 12), "10.0.0.10"),
+            Is.False);
+        Assert.That(
+            await attempts.SaveProgress(text.Code, new TypingProgressRequest(created.AttemptId, 6, 12), "10.0.0.20"),
+            Is.True);
+
+        // Short correctKeystrokes count against an unedited 12-char text is rejected.
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 1, 1, 0)));
+    }
+
     private static (
         TypingTextService Texts,
         TypingTakingService Taking,

@@ -49,7 +49,7 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
-    public Task SaveProgress(
+    public Task<bool> SaveProgress(
         string code,
         TypingProgressRequest request,
         string? clientIpAddress = null,

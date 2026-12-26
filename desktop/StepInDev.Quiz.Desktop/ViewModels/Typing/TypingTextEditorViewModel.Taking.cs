@@ -79,6 +79,7 @@ public partial class TypingTextEditorViewModel
 
     private async Task SaveAndRefreshAttemptsAsync()
     {
+        var modeBefore = _persistedMode;
         try
         {
             await SaveQuietAsync();
@@ -88,7 +89,7 @@ public partial class TypingTextEditorViewModel
             // Already reported by the editor save indicator/toast.
         }
 
-        if (ReferenceEquals(_workspace.Editor, this))
+        if (ReferenceEquals(_workspace.Editor, this) && _persistedMode == modeBefore)
         {
             _workspace.AttemptsPanel.RefreshNow();
         }

@@ -146,11 +146,19 @@ export function renderTyping(
     }
     const metrics = computeMetrics(state, state.finishedAtMs);
     showControlSendingSummary(summary, control);
+    let lastErrorOutcome: { kind: 'error'; message: string } | null = null;
     const retry = (): void => {
       showControlSendingSummary(summary, control);
       void controlController.retrySubmit().then((outcome) => {
-        if (!disposed && outcome) {
-          showControlSubmitOutcome(summary, control, outcome, retry);
+        if (disposed) {
+          return;
+        }
+        const resolved = outcome ?? lastErrorOutcome;
+        if (resolved) {
+          if (resolved.kind === 'error') {
+            lastErrorOutcome = resolved;
+          }
+          showControlSubmitOutcome(summary, control, resolved, retry);
         }
       });
     };
@@ -158,6 +166,9 @@ export function renderTyping(
       .submit(metrics, state.totalKeystrokes, state.correctKeystrokes, state.errorCount)
       .then((outcome) => {
         if (!disposed) {
+          if (outcome.kind === 'error') {
+            lastErrorOutcome = outcome;
+          }
           showControlSubmitOutcome(summary, control, outcome, retry);
         }
       });

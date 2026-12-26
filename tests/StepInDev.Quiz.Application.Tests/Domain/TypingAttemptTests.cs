@@ -108,11 +108,22 @@ public sealed class TypingAttemptTests
             TotalKeystrokes: 10,
             CorrectKeystrokes: 5,
             ErrorCount: 5,
-            WeakChars: ["\n", "\uD800", "\u200B", "\uFEFF", "\u00AD", "ab", "😀", "a", "b", "c", "d", "e", "f"],
+            WeakChars: ["\n", "\uD800", "\u200B", "\uFEFF", "\u00AD", "\u0301", " a ", "\U000E0001", "ab", "😀", "a", "b", "c", "d", "e", "f"],
             Timestamp: OpenedAt.AddSeconds(10)));
 
         Assert.That(normalized, Is.EqualTo(["😀", "a", "b", "c", "d"]));
         Assert.That(attempt.WeakChars, Is.EqualTo("😀 a b c d"));
+
+        var zeroErrors = TypingAttempt.Open(Guid.NewGuid(), "Иванов Иван", OpenedAt, totalChars: 10);
+        var zeroWeak = zeroErrors.Submit(new TypingAttemptSubmissionData(
+            ElapsedMs: 10_000,
+            TotalKeystrokes: 10,
+            CorrectKeystrokes: 10,
+            ErrorCount: 0,
+            WeakChars: ["о"],
+            Timestamp: OpenedAt.AddSeconds(10)));
+        Assert.That(zeroWeak, Is.Empty);
+        Assert.That(zeroErrors.WeakChars, Is.Null);
     }
 
     [Test]

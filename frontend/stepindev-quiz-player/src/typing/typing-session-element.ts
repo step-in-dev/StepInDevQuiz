@@ -11,7 +11,7 @@ import {
 import { quizCodeFromSrc, sessionSubmittedStorageKey } from '../session-source';
 import { storageGet, storageRemove, storageSet } from '../storage';
 import { parseTypingTextDocument, type StudentTypingTextDocument } from './typing-document';
-import type { StepindevTypingElement } from './typing-element';
+import { defineTypingElement, type StepindevTypingElement } from './typing-element';
 
 const ALREADY_SUBMITTED_MESSAGE =
   'Вы уже отправили результат по этой попытке. Чтобы пройти ещё раз, откройте текст в новой вкладке.';
@@ -297,6 +297,7 @@ export class StepindevTypingSessionElement extends HTMLElement {
   }
 
   #mountControl(doc: StudentTypingTextDocument, session: TypingControlSession): void {
+    defineTypingElement();
     const typing = document.createElement(TYPING_TAG) as StepindevTypingElement;
     mountSlottedElement(this.#shadow, this, typing);
     typing.loadControlSession(doc, session);

@@ -51,6 +51,7 @@ export function createTypingControlController(
   let progressAbort: AbortController | null = null;
   let stopped = false;
   let submitInFlight = false;
+  let completed = false;
 
   const clearTrailingTimer = (): void => {
     if (trailingTimer !== null) {
@@ -118,6 +119,7 @@ export function createTypingControlController(
       });
       if (response.status === 409) {
         stopped = true;
+        completed = true;
         pendingPayload = null;
         storageSet(session.submittedStorageKey, '1');
         return { kind: 'already-submitted' };
@@ -131,22 +133,12 @@ export function createTypingControlController(
         return { kind: 'error', message };
       }
 
-      const data = (await response.json()) as Partial<TypingSubmitResult>;
+      const result = parseTypingSubmitResult((await response.json()) as unknown, payload);
       stopped = true;
+      completed = true;
       pendingPayload = null;
       storageSet(session.submittedStorageKey, '1');
-      return {
-        kind: 'submitted',
-        result: {
-          cpm: typeof data.cpm === 'number' ? data.cpm : 0,
-          accuracy: typeof data.accuracy === 'number' ? data.accuracy : 100,
-          errorCount: typeof data.errorCount === 'number' ? data.errorCount : payload.errorCount,
-          elapsedMs: typeof data.elapsedMs === 'number' ? data.elapsedMs : payload.elapsedMs,
-          weakChars: Array.isArray(data.weakChars)
-            ? data.weakChars.filter((item): item is string => typeof item === 'string')
-            : payload.weakChars,
-        },
-      };
+      return { kind: 'submitted', result };
     } catch {
       return {
         kind: 'error',
@@ -184,6 +176,9 @@ export function createTypingControlController(
     },
 
     async submit(metrics, totalKeystrokes, correctKeystrokes, errorCount) {
+      if (completed) {
+        return { kind: 'already-submitted' };
+      }
       if (submitInFlight) {
         return { kind: 'error', message: 'Отправка уже выполняется.' };
       }
@@ -217,5 +212,35 @@ export function createTypingControlController(
       abortProgress();
       pendingProgress = null;
     },
+  };
+}
+
+function parseTypingSubmitResult(raw: unknown, payload: PendingSubmitPayload): TypingSubmitResult {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('Malformed submit response');
+  }
+  const data = raw as Partial<TypingSubmitResult>;
+  if (
+    typeof data.cpm !== 'number' ||
+    !Number.isFinite(data.cpm) ||
+    typeof data.accuracy !== 'number' ||
+    !Number.isFinite(data.accuracy)
+  ) {
+    throw new Error('Incomplete submit response');
+  }
+  return {
+    cpm: data.cpm,
+    accuracy: data.accuracy,
+    errorCount:
+      typeof data.errorCount === 'number' && Number.isFinite(data.errorCount)
+        ? data.errorCount
+        : payload.errorCount,
+    elapsedMs:
+      typeof data.elapsedMs === 'number' && Number.isFinite(data.elapsedMs)
+        ? data.elapsedMs
+        : payload.elapsedMs,
+    weakChars: Array.isArray(data.weakChars)
+      ? data.weakChars.filter((item): item is string => typeof item === 'string')
+      : payload.weakChars,
   };
 }

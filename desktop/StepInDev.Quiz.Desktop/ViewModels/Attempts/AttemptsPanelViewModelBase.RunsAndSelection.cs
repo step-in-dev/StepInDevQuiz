@@ -83,7 +83,11 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         await RunWithErrorToastAsync(async cancellationToken =>
         {
             var created = await StartNewRunServiceAsync(ownerId.Value, name?.Trim(), cancellationToken);
-            RunsController.Select(created.Id);
+            if (CurrentOwnerId == ownerId.Value)
+            {
+                RunsController.Select(created.Id);
+            }
+
             await SyncFromEditorAsync(cancellationToken);
         }, ex => $"Не удалось создать группу: {FormatExceptionDetail(ex)}");
     }
@@ -119,8 +123,9 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
     [RelayCommand]
     private async Task SetActiveRunAsync(Guid? runId)
     {
+        var ownerId = CurrentOwnerId;
         var run = RunsController.GetRun(runId ?? RunsController.SelectedRunId);
-        if (run is null || IsDisposed)
+        if (ownerId is null || run is null || IsDisposed)
         {
             return;
         }
@@ -128,7 +133,11 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         await RunWithErrorToastAsync(async cancellationToken =>
         {
             await SetActiveRunServiceAsync(run.Id, cancellationToken);
-            RunsController.Select(run.Id);
+            if (CurrentOwnerId == ownerId.Value)
+            {
+                RunsController.Select(run.Id);
+            }
+
             await SyncFromEditorAsync(cancellationToken);
         }, ex => $"Не удалось сделать группу текущей: {FormatExceptionDetail(ex)}");
     }

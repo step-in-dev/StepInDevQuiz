@@ -167,7 +167,7 @@ public sealed class TypingAttempt
         ErrorCount = data.ErrorCount;
         Cpm = ComputeCpm(data.CorrectKeystrokes, data.ElapsedMs);
         Accuracy = ComputeAccuracy(data.CorrectKeystrokes, data.TotalKeystrokes);
-        var normalizedWeakChars = NormalizeWeakChars(data.WeakChars);
+        var normalizedWeakChars = data.ErrorCount == 0 ? [] : NormalizeWeakChars(data.WeakChars);
         WeakChars = FormatWeakChars(normalizedWeakChars);
         if (TotalChars is int storedTotal && data.CorrectKeystrokes > storedTotal)
         {
@@ -227,11 +227,13 @@ public sealed class TypingAttempt
             return [];
         }
 
+        const int maxScannedWeakChars = 32;
         var result = new List<string>(MaxWeakCharsCount);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var scanned = 0;
         foreach (var item in raw)
         {
-            if (result.Count >= MaxWeakCharsCount)
+            if (result.Count >= MaxWeakCharsCount || scanned++ >= maxScannedWeakChars)
             {
                 break;
             }
@@ -241,7 +243,7 @@ public sealed class TypingAttempt
                 continue;
             }
 
-            var display = item == " " ? "␣" : item.Trim();
+            var display = item == " " ? "␣" : item;
             if (!IsValidWeakChar(display) || !seen.Add(display))
             {
                 continue;
@@ -258,12 +260,18 @@ public sealed class TypingAttempt
         if (display.Length == 1)
         {
             var ch = display[0];
+            var category = char.GetUnicodeCategory(ch);
             return !char.IsControl(ch)
                 && !char.IsSurrogate(ch)
-                && char.GetUnicodeCategory(ch) != UnicodeCategory.Format;
+                && category is not (
+                    UnicodeCategory.Format
+                    or UnicodeCategory.NonSpacingMark
+                    or UnicodeCategory.EnclosingMark);
         }
 
-        return display.Length == 2 && char.IsSurrogatePair(display, 0);
+        return display.Length == 2
+            && char.IsSurrogatePair(display, 0)
+            && CharUnicodeInfo.GetUnicodeCategory(display, 0) != UnicodeCategory.Format;
     }
 
     private static string? FormatWeakChars(List<string> weakChars) =>

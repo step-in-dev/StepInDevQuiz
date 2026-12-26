@@ -30,6 +30,8 @@ export class StepindevTypingElement extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this.#bootId += 1;
+    this.#syncedSrc = undefined;
     this.#disposeRender();
   }
 
@@ -82,6 +84,10 @@ export class StepindevTypingElement extends HTMLElement {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
+      if (bootId !== this.#bootId) {
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(
           await readTypingResponseError(

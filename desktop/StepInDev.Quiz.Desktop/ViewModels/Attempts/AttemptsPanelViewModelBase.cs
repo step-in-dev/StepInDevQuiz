@@ -24,6 +24,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
         SelectedEditor = selectedEditor;
         _emptyOwnerMessage = emptyOwnerMessage;
         EmptyMessage = emptyOwnerMessage;
+        LifetimeToken = Lifetime.Token;
         WireRunsController();
     }
 
@@ -32,6 +33,8 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
     protected Func<TEditor?> SelectedEditor { get; }
 
     protected CancellationTokenSource Lifetime { get; } = new();
+
+    protected CancellationToken LifetimeToken { get; }
 
     protected object Gate { get; } = new();
 
@@ -105,7 +108,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
     public string TabHeader =>
         TotalResultsCount > 0 ? $"Результаты ({TotalResultsCount})" : "Результаты";
 
-    protected void StartPolling() => _ = PollLoopAsync(Lifetime.Token);
+    protected void StartPolling() => _ = PollLoopAsync(LifetimeToken);
 
     /// <summary>
     /// Drop stale rows immediately when the selected editor changes, then refresh
@@ -147,7 +150,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
             return;
         }
 
-        _ = SyncSafelyAsync(Lifetime.Token);
+        _ = SyncSafelyAsync(LifetimeToken);
     }
 
     private async Task SyncSafelyAsync(CancellationToken cancellationToken)
@@ -280,7 +283,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
 
         try
         {
-            await action(Lifetime.Token);
+            await action(LifetimeToken);
         }
         catch (OperationCanceledException)
         {

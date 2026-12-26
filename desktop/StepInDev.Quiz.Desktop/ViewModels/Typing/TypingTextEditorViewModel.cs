@@ -414,9 +414,9 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         var allowHints = AllowHints;
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
             service.Update(Id, title, language, body, mode, allowHints, cancellationToken));
-        cancellationToken.ThrowIfCancellationRequested();
         var modeChanged = mode != _persistedMode;
         _persistedMode = mode;
+        cancellationToken.ThrowIfCancellationRequested();
         if (editVersion == _editVersion)
         {
             _dirty = false;

@@ -101,6 +101,7 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
 
     public async Task Remove(TypingText text, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(text);
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         await _db.TypingAttempts
             .Where(attempt => attempt.TypingTextId == text.Id)
@@ -116,22 +117,23 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
 
     public async Task RemoveTextsInFolder(Guid folderId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var items = await _db.TypingTexts
             .Where(item => item.FolderId == folderId)
             .ToListAsync(cancellationToken);
-        if (items.Count > 0)
+        if (items.Count == 0)
         {
-            var ids = items.Select(item => item.Id).ToList();
-            await _db.TypingAttempts
-                .Where(attempt => ids.Contains(attempt.TypingTextId))
-                .ExecuteDeleteAsync(cancellationToken);
-            await _db.TypingRuns
-                .Where(run => ids.Contains(run.TypingTextId))
-                .ExecuteDeleteAsync(cancellationToken);
-            DetachDependents(ids);
+            return;
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var ids = items.Select(item => item.Id).ToList();
+        await _db.TypingAttempts
+            .Where(attempt => ids.Contains(attempt.TypingTextId))
+            .ExecuteDeleteAsync(cancellationToken);
+        await _db.TypingRuns
+            .Where(run => ids.Contains(run.TypingTextId))
+            .ExecuteDeleteAsync(cancellationToken);
+        DetachDependents(ids);
         _db.TypingTexts.RemoveRange(items);
         await SaveChanges(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

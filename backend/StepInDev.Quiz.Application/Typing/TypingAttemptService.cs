@@ -75,7 +75,7 @@ public sealed class TypingAttemptService : ITypingAttemptService
         return new CreateAttemptResponse(attempt.Id, attempt.OpenedAt);
     }
 
-    public async Task SaveProgress(
+    public async Task<bool> SaveProgress(
         string code,
         TypingProgressRequest request,
         string? clientIpAddress = null,
@@ -93,7 +93,7 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptConflictException();
         }
 
-        var maxAllowedChars = ResolveMaxAllowedChars(text, attempt);
+        var (_, maxAllowedChars) = ResolveAllowedCharRange(text, attempt);
         if (request.TotalChars <= 0
             || request.TotalChars > maxAllowedChars
             || request.TypedChars < 0
@@ -105,13 +105,16 @@ public sealed class TypingAttemptService : ITypingAttemptService
         var effectiveTotal = Math.Max(attempt.TotalChars ?? 0, request.TotalChars);
         var now = _timeProvider.GetUtcNow();
         var normalizedIp = QuizAttemptService.NormalizeClientIpAddress(clientIpAddress);
+        var ipChanged = !string.Equals(attempt.ClientIpAddress, normalizedIp, StringComparison.Ordinal);
+        var needsHostNameResolution = normalizedIp is not null
+            && (attempt.ClientHostName is null || ipChanged);
         attempt.SaveProgress(request.TypedChars, effectiveTotal, now, normalizedIp);
         var saved = await _attempts.TryUpdateProgressIfOpened(
             attempt.Id,
             attempt.TypedChars!.Value,
             effectiveTotal,
             now,
-            attempt.ClientIpAddress,
+            normalizedIp,
             cancellationToken);
         if (!saved)
         {
@@ -121,7 +124,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
             {
                 throw new QuizAttemptConflictException();
             }
+
+            return false;
         }
+
+        return needsHostNameResolution;
     }
 
     public async Task<TypingSubmitResponse> Submit(
@@ -183,7 +190,9 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptConflictException();
         }
 
-        if (submissionData.CorrectKeystrokes > ResolveMaxAllowedChars(text, attempt))
+        var (minAllowedChars, maxAllowedChars) = ResolveAllowedCharRange(text, attempt);
+        if (submissionData.CorrectKeystrokes < minAllowedChars
+            || submissionData.CorrectKeystrokes > maxAllowedChars)
         {
             throw new QuizAttemptInvalidException("Некорректные показатели печати.");
         }
@@ -219,7 +228,9 @@ public sealed class TypingAttemptService : ITypingAttemptService
         // with the same id when FullName is available so the result is not lost.
         var fullName = QuizAttemptService.NormalizeFullName(request.FullName)
             ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
-        if (submissionData.CorrectKeystrokes > ResolveMaxAllowedChars(text, attempt: null))
+        var (minAllowedChars, maxAllowedChars) = ResolveAllowedCharRange(text, attempt: null);
+        if (submissionData.CorrectKeystrokes < minAllowedChars
+            || submissionData.CorrectKeystrokes > maxAllowedChars)
         {
             throw new QuizAttemptInvalidException("Некорректные показатели печати.");
         }
@@ -324,10 +335,20 @@ public sealed class TypingAttemptService : ITypingAttemptService
         }
     }
 
-    private static int ResolveMaxAllowedChars(TypingText text, TypingAttempt? attempt)
+    private static (int Min, int Max) ResolveAllowedCharRange(TypingText text, TypingAttempt? attempt)
     {
         var currentBodyLength = TypingTextNormalizer.NormalizeSpaces(text.Body).Length;
-        var maxChars = Math.Max(attempt?.TotalChars ?? 0, currentBodyLength);
-        return maxChars > 0 ? Math.Min(maxChars, TypingLimits.MaxBodyLength) : TypingLimits.MaxBodyLength;
+        if (attempt?.TotalChars is int stored && stored > 0)
+        {
+            var min = currentBodyLength > 0 ? Math.Min(stored, currentBodyLength) : stored;
+            var max = Math.Min(Math.Max(stored, currentBodyLength), TypingLimits.MaxBodyLength);
+            return (min, max);
+        }
+
+        var fallbackMax = currentBodyLength > 0
+            ? Math.Min(currentBodyLength, TypingLimits.MaxBodyLength)
+            : TypingLimits.MaxBodyLength;
+        var fallbackMin = currentBodyLength > 0 ? fallbackMax : 1;
+        return (fallbackMin, fallbackMax);
     }
 }

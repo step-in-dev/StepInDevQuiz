@@ -14,7 +14,7 @@ public interface ITypingAttemptService
         string? clientIpAddress = null,
         CancellationToken cancellationToken = default);
 
-    Task SaveProgress(
+    Task<bool> SaveProgress(
         string code,
         TypingProgressRequest request,
         string? clientIpAddress = null,

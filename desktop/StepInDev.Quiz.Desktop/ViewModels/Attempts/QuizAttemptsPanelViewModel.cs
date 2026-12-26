@@ -23,7 +23,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             DiscussQuestion,
             (quizId, runId, cancellationToken) => Shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
                 service.GetReport(quizId, runId, cancellationToken)),
-            Lifetime.Token);
+            LifetimeToken);
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
         StartPolling();
@@ -196,7 +196,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     {
         var server = Shell.ReviewServer
             ?? throw new InvalidOperationException("Сервер разбора недоступен.");
-        await server.EnsureStartedAsync(Lifetime.Token);
+        await server.EnsureStartedAsync(LifetimeToken);
         return server.BuildReviewUrl(quizId, questionId, hardestFirst, RunsController.EffectiveRunId);
     }
 

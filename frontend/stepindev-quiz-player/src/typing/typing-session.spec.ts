@@ -478,6 +478,83 @@ describe('stepindev-typing-session', () => {
     });
     expect(submitCount).toBe(2);
     expect(await controller.retrySubmit()).toBeNull();
+    expect(
+      await controller.submit(
+        { elapsedMs: 1000, cpm: 120, accuracy: 100, progress: 100, weakChars: [] },
+        2,
+        2,
+        0,
+      ),
+    ).toEqual({ kind: 'already-submitted' });
     controller.dispose();
+  });
+
+  it('rejects null and partial 200 submit JSON without locking or fabricating metrics', async () => {
+    const responses = ['null', '{}', '[]', '{"cpm":100}'];
+    let call = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = responses[call++] ?? JSON.stringify({ cpm: 90, accuracy: 95 });
+        return new Response(body, { status: 200 });
+      }),
+    );
+
+    const { createTypingControlController } = await import('./typing-control');
+    const controller = createTypingControlController({
+      baseSrc: '/api/typing/texts/BADJSN',
+      attemptId: 'att-bad-json',
+      fullName: 'Петров Пётр',
+      submittedStorageKey: 'submitted-bad-json',
+    });
+
+    const first = await controller.submit(
+      { elapsedMs: 1000, cpm: 90, accuracy: 95, progress: 100, weakChars: [] },
+      10,
+      9,
+      1,
+    );
+    expect(first.kind).toBe('error');
+    expect(sessionStorage.getItem('submitted-bad-json')).toBeNull();
+
+    expect((await controller.retrySubmit())?.kind).toBe('error');
+    expect((await controller.retrySubmit())?.kind).toBe('error');
+    expect((await controller.retrySubmit())?.kind).toBe('error');
+    expect(sessionStorage.getItem('submitted-bad-json')).toBeNull();
+
+    const ok = await controller.retrySubmit();
+    expect(ok).toEqual({
+      kind: 'submitted',
+      result: { cpm: 90, accuracy: 95, errorCount: 1, elapsedMs: 1000, weakChars: [] },
+    });
+    expect(sessionStorage.getItem('submitted-bad-json')).toBe('1');
+    controller.dispose();
+  });
+
+  it('cancels in-flight practice boot when stepindev-typing disconnects', async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    const el = document.createElement(TYPING_TAG);
+    el.setAttribute('src', '/api/typing/texts/DISC12');
+    document.body.append(el);
+    el.remove();
+
+    resolveFetch(
+      new Response(JSON.stringify({ id: 't-disc', title: 'Тест', language: 'en', body: 'hi' }), {
+        status: 200,
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(el.shadowRoot?.querySelector('.typing-input')).toBeNull();
   });
 });
