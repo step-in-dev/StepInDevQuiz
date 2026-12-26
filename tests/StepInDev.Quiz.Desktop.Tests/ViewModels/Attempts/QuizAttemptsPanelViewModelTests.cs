@@ -1,3 +1,4 @@
+using Avalonia.Controls.Notifications;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -490,5 +491,70 @@ public sealed class QuizAttemptsPanelViewModelTests
         await AttemptsPanelTestHost.WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Bob");
         Assert.That(panel.Attempts.Select(row => row.FullName), Does.Not.Contain("Alice"));
         Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+    }
+
+    [Test]
+    public async Task DeleteAttemptCommand_WhenServiceThrows_ShowsErrorToastAndPreservesEmptyMessage()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = FakeQuizAttemptService.Summary("Alice");
+        var attempts = new FakeQuizAttemptService
+        {
+            DeleteAttemptException = new IOException("База занята.")
+        };
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var host = new AttemptsPanelTestHost(quizzes: quizService, attempts: attempts);
+        var panel = host.Panel;
+        panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+        host.Attach(quiz);
+        await AttemptsPanelTestHost.WaitForAsync(() => panel.Attempts.Count == 1);
+
+        await panel.DeleteAttemptCommand.ExecuteAsync(panel.Attempts[0]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Notifier.Notifications, Has.Count.EqualTo(1));
+            Assert.That(host.Notifier.Notifications[0].Type, Is.EqualTo(NotificationType.Error));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("Не удалось удалить результат"));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("База занята."));
+            Assert.That(panel.EmptyMessage, Does.Not.Contain("База занята."));
+        });
+    }
+
+    [Test]
+    public async Task ClearAttemptsCommand_WhenServiceThrows_ShowsErrorToastAndPreservesEmptyMessage()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService
+        {
+            DeleteByQuizIdException = new IOException("Диск недоступен.")
+        };
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var host = new AttemptsPanelTestHost(quizzes: quizService, attempts: attempts);
+        var panel = host.Panel;
+        panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+        host.Attach(quiz);
+        await AttemptsPanelTestHost.WaitForAsync(() => panel.Attempts.Count == 1);
+
+        await panel.ClearAttemptsCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Notifier.Notifications, Has.Count.EqualTo(1));
+            Assert.That(host.Notifier.Notifications[0].Type, Is.EqualTo(NotificationType.Error));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("Не удалось очистить результаты"));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("Диск недоступен."));
+            Assert.That(panel.EmptyMessage, Does.Not.Contain("Диск недоступен."));
+        });
     }
 }

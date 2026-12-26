@@ -1,10 +1,12 @@
 import { PLAYER_TAG, SESSION_TAG } from '../constants';
-import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
+import { quizCodeFromSrc, sessionSubmittedStorageKey } from '../session-source';
 import { storageGet, storageRemove, storageSet } from '../storage';
 import {
   clearGate,
   ensureHostBaseStyles,
+  mountSlottedElement,
   postCreateAttempt,
+  probeAttemptDocument,
   renderGateMessage,
   renderNameForm,
 } from './gate-render';
@@ -13,9 +15,13 @@ import {
 const ALREADY_SUBMITTED_GATE_MESSAGE =
   'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.';
 
+const QUIZ_PROBE_COPY = {
+  notReady: 'Тест не готов к прохождению.',
+  notFound: 'Тест не найден.',
+  loadFailed: 'Не удалось открыть тест.',
+};
+
 type JsonBody = {
-  error?: string;
-  issues?: unknown;
   collectStudentInfo?: boolean;
   practice?: boolean;
 };
@@ -195,83 +201,51 @@ export class StepindevQuizSessionElement extends HTMLElement {
     submittedKey: string,
     attemptId: string,
   ): Promise<void> {
-    try {
-      const response = await fetch(withAttemptId(baseSrc, attemptId), {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-      });
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      if (response.status === 409) {
-        storageSet(submittedKey, '1');
-        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
-        return;
-      }
-
-      if (response.ok) {
-        this.#mountPlayer(baseSrc, attemptId, storageGet(fullNameKey));
-        return;
-      }
-
-      const body = (await response.json().catch(() => ({}))) as JsonBody;
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      if (Array.isArray(body.issues)) {
-        const notReady = body.error || 'Тест не готов к прохождению.';
-        renderGateMessage(this.#shadow, notReady, true);
-        return;
-      }
-
-      if (response.status === 404) {
-        renderGateMessage(this.#shadow, body.error || 'Тест не найден.', true);
-        return;
-      }
-
-      if (response.status !== 400) {
-        renderGateMessage(this.#shadow, body.error || 'Не удалось открыть тест.', true);
-        return;
-      }
-
-      // Attempt gone (e.g. teacher deleted): lock finished tabs; recover open ones.
-      storageRemove(attemptKey);
-      if (storageGet(submittedKey) === '1') {
-        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
-        return;
-      }
-
-      const fullName = storageGet(fullNameKey);
-      if (fullName) {
-        await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
-        return;
-      }
-
-      this.#showNameForm(
-        bootId,
-        baseSrc,
-        attemptKey,
-        fullNameKey,
-        body.error || 'Не удалось продолжить попытку. Укажите ФИО снова.',
-        null,
-      );
-    } catch {
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      renderGateMessage(this.#shadow, 'Не удалось открыть тест.', true);
+    const outcome = await probeAttemptDocument(baseSrc, attemptId, QUIZ_PROBE_COPY);
+    if (bootId !== this.#bootId) {
+      return;
     }
+
+    if (outcome.kind === 'conflict') {
+      storageSet(submittedKey, '1');
+      renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
+      return;
+    }
+
+    if (outcome.kind === 'ok') {
+      this.#mountPlayer(baseSrc, attemptId, storageGet(fullNameKey));
+      return;
+    }
+
+    if (outcome.kind === 'error') {
+      renderGateMessage(this.#shadow, outcome.message, true);
+      return;
+    }
+
+    // Attempt gone (e.g. teacher deleted): lock finished tabs; recover open ones.
+    storageRemove(attemptKey);
+    if (storageGet(submittedKey) === '1') {
+      renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
+      return;
+    }
+
+    const fullName = storageGet(fullNameKey);
+    if (fullName) {
+      await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
+      return;
+    }
+
+    this.#showNameForm(
+      bootId,
+      baseSrc,
+      attemptKey,
+      fullNameKey,
+      outcome.message || 'Не удалось продолжить попытку. Укажите ФИО снова.',
+      null,
+    );
   }
 
   #mountPlayer(src: string, attemptId: string | null, fullName: string | null): void {
-    // Light-DOM children of a shadowed host are only painted through a slot.
-    // clearGate keeps :host { display: block } so the session does not collapse to inline.
-    clearGate(this.#shadow);
-    this.#shadow.append(document.createElement('slot'));
-    this.#clearLightDom();
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', src);
     if (attemptId) {
@@ -280,7 +254,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     if (fullName) {
       player.setAttribute('full-name', fullName);
     }
-    this.append(player);
+    mountSlottedElement(this.#shadow, this, player);
   }
 
   #clearLightDom(): void {

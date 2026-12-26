@@ -2,11 +2,13 @@ import { TYPING_SESSION_TAG, TYPING_TAG } from '../constants';
 import {
   clearGate,
   ensureHostBaseStyles,
+  mountSlottedElement,
   postCreateAttempt,
+  probeAttemptDocument,
   renderGateMessage,
   renderNameForm,
 } from '../session/gate-render';
-import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
+import { quizCodeFromSrc, sessionSubmittedStorageKey } from '../session-source';
 import { storageGet, storageRemove, storageSet } from '../storage';
 import { parseTypingTextDocument, type StudentTypingTextDocument } from './typing-document';
 import type { StepindevTypingElement } from './typing-element';
@@ -16,13 +18,14 @@ const ALREADY_SUBMITTED_MESSAGE =
 
 const NAME_FORM_HINT = 'Укажите фамилию и имя. Отсчёт времени начнётся с первого нажатия клавиши.';
 
-type TypingTakingJson = {
-  practice?: boolean;
+const TYPING_PROBE_COPY = {
+  notReady: 'Текст не готов к прохождению.',
+  notFound: 'Текст не найден.',
+  loadFailed: 'Не удалось открыть текст.',
 };
 
-type ApiErrorJson = {
-  error?: string;
-  issues?: unknown;
+type TypingTakingJson = {
+  practice?: boolean;
 };
 
 export interface TypingControlSession {
@@ -216,23 +219,20 @@ export class StepindevTypingSessionElement extends HTMLElement {
     attemptId: string,
     allowRecover: boolean,
   ): Promise<void> {
-    try {
-      const response = await fetch(withAttemptId(baseSrc, attemptId), {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-      });
-      if (bootId !== this.#bootId) {
-        return;
-      }
+    const outcome = await probeAttemptDocument(baseSrc, attemptId, TYPING_PROBE_COPY);
+    if (bootId !== this.#bootId) {
+      return;
+    }
 
-      if (response.status === 409) {
-        storageSet(submittedKey, '1');
-        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_MESSAGE, false);
-        return;
-      }
+    if (outcome.kind === 'conflict') {
+      storageSet(submittedKey, '1');
+      renderGateMessage(this.#shadow, ALREADY_SUBMITTED_MESSAGE, false);
+      return;
+    }
 
-      if (response.ok) {
-        const doc = parseTypingTextDocument((await response.json()) as unknown);
+    if (outcome.kind === 'ok') {
+      try {
+        const doc = parseTypingTextDocument((await outcome.response.json()) as unknown);
         if (bootId !== this.#bootId) {
           return;
         }
@@ -243,70 +243,54 @@ export class StepindevTypingSessionElement extends HTMLElement {
           fullName: storageGet(fullNameKey),
           submittedStorageKey: submittedKey,
         });
-        return;
-      }
+      } catch {
+        if (bootId !== this.#bootId) {
+          return;
+        }
 
-      const body = (await response.json().catch(() => ({}))) as ApiErrorJson;
-      if (bootId !== this.#bootId) {
-        return;
+        renderGateMessage(this.#shadow, TYPING_PROBE_COPY.loadFailed, true);
       }
-
-      if (Array.isArray(body.issues)) {
-        renderGateMessage(this.#shadow, body.error || 'Текст не готов к прохождению.', true);
-        return;
-      }
-
-      if (response.status === 404) {
-        renderGateMessage(this.#shadow, body.error || 'Текст не найден.', true);
-        return;
-      }
-
-      if (response.status !== 400 || !allowRecover) {
-        renderGateMessage(this.#shadow, body.error || 'Не удалось открыть текст.', true);
-        return;
-      }
-
-      // Attempt deleted by teacher: recover open tabs once using stored fullName.
-      storageRemove(attemptKey);
-      const fullName = storageGet(fullNameKey);
-      if (fullName) {
-        await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, submittedKey, fullName);
-        return;
-      }
-
-      this.#showNameForm(
-        bootId,
-        baseSrc,
-        attemptKey,
-        fullNameKey,
-        submittedKey,
-        body.error || 'Не удалось продолжить попытку. Укажите ФИО снова.',
-        null,
-      );
-    } catch {
-      if (bootId !== this.#bootId) {
-        return;
-      }
-
-      renderGateMessage(this.#shadow, 'Не удалось открыть текст.', true);
+      return;
     }
+
+    if (outcome.kind === 'error') {
+      renderGateMessage(this.#shadow, outcome.message, true);
+      return;
+    }
+
+    if (!allowRecover) {
+      renderGateMessage(this.#shadow, outcome.message || TYPING_PROBE_COPY.loadFailed, true);
+      return;
+    }
+
+    // Attempt deleted by teacher: recover open tabs once using stored fullName.
+    storageRemove(attemptKey);
+    const fullName = storageGet(fullNameKey);
+    if (fullName) {
+      await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, submittedKey, fullName);
+      return;
+    }
+
+    this.#showNameForm(
+      bootId,
+      baseSrc,
+      attemptKey,
+      fullNameKey,
+      submittedKey,
+      outcome.message || 'Не удалось продолжить попытку. Укажите ФИО снова.',
+      null,
+    );
   }
 
   #mountPractice(baseSrc: string): void {
-    clearGate(this.#shadow);
-    this.#shadow.append(document.createElement('slot'));
-    this.#clearLightDom();
     const typing = document.createElement(TYPING_TAG);
     typing.setAttribute('src', baseSrc);
-    this.append(typing);
+    mountSlottedElement(this.#shadow, this, typing);
   }
 
   #mountControl(doc: StudentTypingTextDocument, session: TypingControlSession): void {
-    clearGate(this.#shadow);
-    this.#shadow.append(document.createElement('slot'));
-    this.#clearLightDom();
     const typing = document.createElement(TYPING_TAG) as StepindevTypingElement;
-    this.append(typing);
+    mountSlottedElement(this.#shadow, this, typing);
     typing.loadControlSession(doc, session);
   }
 

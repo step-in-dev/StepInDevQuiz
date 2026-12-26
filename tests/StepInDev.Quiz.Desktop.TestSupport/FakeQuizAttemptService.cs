@@ -106,8 +106,17 @@ public sealed class FakeQuizAttemptService : IQuizAttemptService
         return detail;
     }
 
+    public Exception? DeleteAttemptException { get; set; }
+
+    public Exception? DeleteByQuizIdException { get; set; }
+
     public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default)
     {
+        if (DeleteAttemptException is not null)
+        {
+            return Task.FromException(DeleteAttemptException);
+        }
+
         foreach (var pair in _byQuizId)
         {
             pair.Value.RemoveAll(summary => summary.Id == attemptId);
@@ -202,6 +211,11 @@ public sealed class FakeQuizAttemptService : IQuizAttemptService
 
     public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
     {
+        if (DeleteByQuizIdException is not null)
+        {
+            return Task.FromException(DeleteByQuizIdException);
+        }
+
         if (_byQuizId.TryGetValue(quizId, out var items))
         {
             foreach (var summary in items)

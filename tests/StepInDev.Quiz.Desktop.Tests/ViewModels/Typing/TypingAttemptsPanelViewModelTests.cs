@@ -1,3 +1,5 @@
+using Avalonia.Controls.Notifications;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -270,6 +272,76 @@ public sealed class TypingAttemptsPanelViewModelTests
         await catalog.LoadAsync();
 
         Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (0)"));
+    }
+
+    [Test]
+    public async Task RenameAttemptCommand_UsesPromptTextAsyncAndRefreshesRow()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+        var runId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, 0, null));
+        var attempt = new TypingAttemptSummary(
+            Guid.NewGuid(), "Иванов", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-2), now.AddMinutes(-1), now.AddMinutes(-1),
+            100, 100, 30_000, 1, 200, 99.0, null, "10.0.0.1", null, runId);
+        host.TypingAttempts.Items.Add(attempt);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.HasAttempts && panel.Attempts.Count == 1);
+
+        int capturedMaxLength = 0;
+        panel.PromptTextAsync = (_, _, initial, _, maxLength) =>
+        {
+            capturedMaxLength = maxLength;
+            Assert.That(initial, Is.EqualTo("Иванов"));
+            return Task.FromResult<string?>("  Петров Пётр  ");
+        };
+
+        await panel.RenameAttemptCommand.ExecuteAsync(panel.Attempts[0]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(capturedMaxLength, Is.EqualTo(QuizAttemptLimits.FullNameMaxLength));
+            Assert.That(host.TypingAttempts.RenameCallCount, Is.EqualTo(1));
+            Assert.That(panel.Attempts[0].FullName, Is.EqualTo("Петров Пётр"));
+        });
+    }
+
+    [Test]
+    public async Task DeleteAttemptCommand_WhenServiceThrows_ShowsErrorToast()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+        var runId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(runId, details.Id, "8А", now, IsActive: true, 0, 0, null));
+        host.TypingAttempts.Items.Add(new TypingAttemptSummary(
+            Guid.NewGuid(), "Иванов", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-2), now.AddMinutes(-1), now.AddMinutes(-1),
+            100, 100, 30_000, 1, 200, 99.0, null, "10.0.0.1", null, runId));
+        host.TypingAttempts.DeleteAttemptException = new IOException("Сбой удаления");
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.HasAttempts && panel.Attempts.Count == 1);
+
+        panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+        await panel.DeleteAttemptCommand.ExecuteAsync(panel.Attempts[0]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Notifier.Notifications, Has.Count.EqualTo(1));
+            Assert.That(host.Notifier.Notifications[0].Type, Is.EqualTo(NotificationType.Error));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("Не удалось удалить результат"));
+            Assert.That(host.Notifier.Notifications[0].Message, Does.Contain("Сбой удаления"));
+        });
     }
 
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)

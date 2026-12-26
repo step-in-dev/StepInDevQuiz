@@ -1,239 +1,138 @@
-using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
-using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Attempts;
 using StepInDev.Quiz.Application.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDisposable
+public sealed partial class TypingAttemptsPanelViewModel
+    : AttemptsPanelViewModelBase<TypingTextEditorViewModel, TypingAttemptRowViewModel>
 {
-    private readonly MainViewModel _shell;
-    private readonly Func<TypingTextEditorViewModel?> _selectedEditor;
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly object _gate = new();
-    private Guid? _textId;
-    private bool _trackingEnabled;
-    private bool _hasLoadedTracking;
-    private int _syncGeneration;
-    private bool _disposed;
-
     public TypingAttemptsPanelViewModel(MainViewModel shell, Func<TypingTextEditorViewModel?> selectedEditor)
+        : base(shell, selectedEditor, "Выберите текст.")
     {
-        _shell = shell;
-        _selectedEditor = selectedEditor;
-        WireRunsController();
-        _ = PollLoopAsync(_lifetime.Token);
+        StartPolling();
     }
-
-    public QuizRunsController RunsController { get; } = new();
-
-    public ObservableCollection<TypingAttemptRowViewModel> Attempts { get; } = [];
-
-    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
-
-    internal Func<string, string, string, string, int, bool, Task<string?>> PromptRunNameAsync { get; set; } =
-        (title, message, initial, placeholder, maxLength, allowEmpty) =>
-            ShellDialogs.PromptTextAsync(title, message, initial, placeholder, maxLength, allowEmpty);
-
-    [ObservableProperty]
-    public partial double NameColumnWidth { get; set; } = UiPreferences.DefaultAttemptsNameColumnWidth;
-
-    [ObservableProperty]
-    public partial string EmptyMessage { get; set; } = "Выберите текст.";
 
     [ObservableProperty]
     public partial string SummaryText { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearAttemptsCommand))]
-    [NotifyPropertyChangedFor(nameof(ShowToolbar), nameof(ShowEmptyMessage), nameof(ShowOverflow))]
-    public partial bool HasAttempts { get; set; }
+    protected override string FormatClearAttemptsConfirmMessage(int count) =>
+        $"Удалить все результаты по этому тексту ({count})?";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowToolbar))]
-    public partial bool ShowResultsChrome { get; set; }
+    protected override Guid? ResolveOwnerId(TypingTextEditorViewModel? editor) =>
+        editor is { IsCustom: true } custom ? custom.Id : null;
 
-    public bool ShowToolbar => ShowResultsChrome || HasAttempts;
-
-    public bool ShowEmptyMessage => !HasAttempts;
-
-    public bool ShowOverflow => HasAttempts && RunsController.ShowClearAllAttempts;
-
-    internal int TotalResultsCount => Math.Max(RunsController.TotalAttemptCount, Attempts.Count);
-
-    public string TabHeader =>
-        TotalResultsCount > 0 ? $"Результаты ({TotalResultsCount})" : "Результаты";
-
-    public void NotifySelectedEditorChanged()
+    protected override async Task<bool> LoadTrackingEnabledAsync(
+        TypingTextEditorViewModel editor,
+        CancellationToken cancellationToken)
     {
-        var editor = _selectedEditor();
-        var textId = editor is { IsCustom: true } custom ? custom.Id : (Guid?)null;
-        lock (_gate)
-        {
-            if (textId != _textId)
-            {
-                Interlocked.Increment(ref _syncGeneration);
-                _textId = textId;
-                _trackingEnabled = false;
-                _hasLoadedTracking = false;
-                ClearAttemptsUnlocked(textId is null ? "Выберите текст." : EmptyMessage);
-                ShowResultsChrome = false;
-            }
-        }
-
-        _ = SyncFromEditorAsync(_lifetime.Token);
+        var taking = await Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.GetTakingSettings(editor.Code, cancellationToken));
+        return !taking.Practice;
     }
 
-    public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
-
-    [RelayCommand]
-    private async Task RenameAttemptAsync(TypingAttemptRowViewModel? row)
+    protected override async Task<(IReadOnlyList<IAttemptRunSummary> Runs, DateTimeOffset? LastAttemptAt)>
+        LoadRunsOverviewAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        if (row is null || _disposed)
-        {
-            return;
-        }
-
-        var name = await PromptRunNameAsync(
-            "Переименовать ученика",
-            "ФИО",
-            row.FullName,
-            "Фамилия Имя",
-            QuizAttemptLimits.FullNameMaxLength,
-            false);
-        if (string.IsNullOrWhiteSpace(name) || _disposed)
-        {
-            return;
-        }
-
-        var trimmed = name.Trim();
-        if (string.Equals(trimmed, row.FullName, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        await RunWithErrorToastAsync(async cancellationToken =>
-        {
-            await _shell.Services.For<ITypingAttemptService>().UseAsync(service =>
-                service.RenameAttempt(row.Id, trimmed, cancellationToken));
-            await SyncFromEditorAsync(cancellationToken);
-        }, ex => $"Не удалось переименовать результат: {FormatExceptionDetail(ex)}");
+        var overview = await Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.ListByTextId(ownerId, cancellationToken));
+        return (overview.Runs, overview.TextLastAttemptAt);
     }
 
-    [RelayCommand]
-    private async Task DeleteAttemptAsync(TypingAttemptRowViewModel? row)
-    {
-        if (row is null || _disposed)
-        {
-            return;
-        }
-
-        var confirmed = await ConfirmAsync(
-            "Удалить результат",
-            $"Удалить результат «{row.FullName}»?");
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
-        await RunWithErrorToastAsync(async cancellationToken =>
-        {
-            await _shell.Services.For<ITypingAttemptService>().UseAsync(service =>
-                service.DeleteAttempt(row.Id, cancellationToken));
-            await SyncFromEditorAsync(cancellationToken);
-        }, ex => $"Не удалось удалить результат: {FormatExceptionDetail(ex)}");
-    }
-
-    [RelayCommand(CanExecute = nameof(CanClearAttempts))]
-    private async Task ClearAttemptsAsync()
-    {
-        Guid textId;
-        int count;
-        lock (_gate)
-        {
-            if (_disposed || !_textId.HasValue || Attempts.Count == 0)
-            {
-                return;
-            }
-
-            textId = _textId.Value;
-            count = TotalResultsCount;
-        }
-
-        var confirmed = await ConfirmAsync(
-            "Очистить результаты",
-            $"Удалить все результаты по этому тексту ({count})?");
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
-        await RunWithErrorToastAsync(async cancellationToken =>
-        {
-            await _shell.Services.For<ITypingAttemptService>().UseAsync(service =>
-                service.DeleteByTextId(textId, cancellationToken));
-            await SyncFromEditorAsync(cancellationToken);
-        }, ex => $"Не удалось очистить результаты: {FormatExceptionDetail(ex)}");
-    }
-
-    private bool CanClearAttempts() => HasAttempts;
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _lifetime.Cancel();
-        _lifetime.Dispose();
-        GC.SuppressFinalize(this);
-    }
-
-    private Task PollLoopAsync(CancellationToken cancellationToken) =>
-        AttemptPanelRunStateHelper.RunPollLoopAsync(SyncFromEditorAsync, cancellationToken);
-
-    private void SyncAttempts(
-        IReadOnlyList<TypingAttemptSummary> summaries,
+    protected override async Task LoadAndSyncSummariesAsync(
+        Guid ownerId,
         int generation,
-        Guid expectedTextId)
+        CancellationToken cancellationToken)
     {
-        lock (_gate)
-        {
-            if (IsStale(generation) || _textId != expectedTextId)
-            {
-                return;
-            }
-
-            var ordered = OrderSummariesForDisplay(summaries);
-            var next = AttemptRowListReconciler.BuildNextRows(
-                Attempts,
-                ordered,
-                row => row.Id,
+        var summaries = await Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.ListByTextId(ownerId, RunsController.EffectiveRunId, cancellationToken));
+        SyncAttempts(
+            summaries,
+            generation,
+            ownerId,
+            new AttemptRowAdapter<TypingAttemptSummary>(
                 summary => summary.Id,
+                summary => summary.RunId,
+                summary => summary.OpenedAt,
                 (existing, summary) => existing.Matches(summary) || existing.TryApplyOpenedProgress(summary),
-                summary => new TypingAttemptRowViewModel(summary));
-
-            if (AttemptRowListReconciler.ApplyDiff(Attempts, next))
-            {
-                HasAttempts = Attempts.Count > 0;
-                NotifyTabHeaderChanged();
-            }
-
-            if (!HasAttempts)
-            {
-                EmptyMessage = EmptyMessageForCurrentSelection();
-            }
-
-            SummaryText = FormatSummaryText();
-            ApplyRowRunState();
-        }
+                summary => new TypingAttemptRowViewModel(summary)));
     }
+
+    protected override void SyncOwnerLastAttemptAt(Guid ownerId, DateTimeOffset? lastAttemptAt) =>
+        Shell.TypingWorkspace.SyncTextLastAttemptAt(ownerId, lastAttemptAt);
+
+    protected override void OnAttemptsClearedUnlocked() => SummaryText = string.Empty;
+
+    protected override void OnAfterSyncUnlocked() => SummaryText = FormatSummaryText();
+
+    protected override async Task<IAttemptRunSummary> StartNewRunServiceAsync(
+        Guid ownerId,
+        string? name,
+        CancellationToken cancellationToken) =>
+        await Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.StartNewRun(ownerId, name, cancellationToken));
+
+    protected override Task RenameRunServiceAsync(
+        Guid runId,
+        string name,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.RenameRun(runId, name, cancellationToken));
+
+    protected override Task SetActiveRunServiceAsync(
+        Guid runId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.SetActiveRun(runId, cancellationToken));
+
+    protected override Task DeleteRunServiceAsync(
+        Guid runId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.DeleteRun(runId, cancellationToken));
+
+    protected override Task<int> MoveAttemptsServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.MoveAttempts(attemptIds, targetRunId, cancellationToken));
+
+    protected override async Task<(IAttemptRunSummary NewRun, int MovedCount)> MoveAttemptsToNewRunServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        string? name,
+        CancellationToken cancellationToken)
+    {
+        var result = await Shell.Services.For<ITypingRunService>().UseAsync(service =>
+            service.MoveAttemptsToNewRun(attemptIds, name, cancellationToken));
+        return (result.NewRun, result.MovedCount);
+    }
+
+    protected override Task RenameAttemptServiceAsync(
+        Guid attemptId,
+        string fullName,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.RenameAttempt(attemptId, fullName, cancellationToken));
+
+    protected override Task DeleteAttemptServiceAsync(
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.DeleteAttempt(attemptId, cancellationToken));
+
+    protected override Task DeleteAttemptsServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.DeleteAttempts(attemptIds, cancellationToken));
+
+    protected override Task DeleteAllAttemptsServiceAsync(
+        Guid ownerId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<ITypingAttemptService>().UseAsync(service =>
+            service.DeleteByTextId(ownerId, cancellationToken));
 
     private string FormatSummaryText()
     {
@@ -266,62 +165,5 @@ public sealed partial class TypingAttemptsPanelViewModel : ViewModelBase, IDispo
         return string.Create(
             CultureInfo.CurrentCulture,
             $"Завершили: {submitted.Count} из {Attempts.Count} · Средняя: {avgCpm} зн/мин · {avgAcc:0.#}%");
-    }
-
-    private void ClearAttemptsUnlocked(string emptyMessage)
-    {
-        Selection.Clear(Attempts);
-        RunsController.Reset();
-        Attempts.Clear();
-        HasAttempts = false;
-        SummaryText = string.Empty;
-        NotifyTabHeaderChanged();
-        EmptyMessage = emptyMessage;
-    }
-
-    private bool IsStale(int generation) =>
-        generation != _syncGeneration || _lifetime.IsCancellationRequested;
-
-    private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));
-
-    internal async Task RunWithErrorToastAsync(
-        Func<CancellationToken, Task> action,
-        Func<Exception, string> formatError)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            await action(_lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            if (!_disposed)
-            {
-                _shell.Notifier.Show(formatError(ex), NotificationType.Error);
-            }
-        }
-    }
-
-    private static string FormatLoadError(Exception ex) => AttemptPanelRunStateHelper.FormatLoadError(ex);
-
-    private static string FormatExceptionDetail(Exception ex) => AttemptPanelRunStateHelper.FormatExceptionDetail(ex);
-
-    partial void OnNameColumnWidthChanged(double value)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _shell.HandleAttemptsNameColumnWidthChanged(value, normalized => NameColumnWidth = normalized);
     }
 }

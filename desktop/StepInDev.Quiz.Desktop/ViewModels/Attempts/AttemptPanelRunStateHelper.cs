@@ -100,4 +100,30 @@ internal static class AttemptPanelRunStateHelper
 
     public static string FormatExceptionDetail(Exception ex) =>
         string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
+
+    public static string FormatMoveError(int requestedCount, Exception ex) =>
+        requestedCount == 1
+            ? $"Не удалось перенести результат: {FormatExceptionDetail(ex)}"
+            : $"Не удалось перенести результаты: {FormatExceptionDetail(ex)}";
+
+    public static string FormatMoveToast(
+        string? singleName,
+        int requestedCount,
+        int moved,
+        string targetLabel)
+    {
+        if (moved == 0)
+        {
+            return requestedCount == 1
+                ? $"Результат уже в группе «{targetLabel}»."
+                : $"Результаты уже в группе «{targetLabel}».";
+        }
+
+        if (requestedCount == 1 && !string.IsNullOrWhiteSpace(singleName))
+        {
+            return $"Результат «{singleName}» перенесён в группу «{targetLabel}».";
+        }
+
+        return $"Перенесено результатов: {moved} → «{targetLabel}».";
+    }
 }

@@ -25,6 +25,8 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
 
     public Exception? NextTakingSettingsError { get; set; }
 
+    public Exception? DeleteAttemptException { get; set; }
+
     public Task<TypingTakingSettingsResponse> GetTakingSettings(
         string code,
         CancellationToken cancellationToken = default)
@@ -91,6 +93,11 @@ public sealed class FakeTypingAttemptService : ITypingAttemptService
 
     public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default)
     {
+        if (DeleteAttemptException is not null)
+        {
+            return Task.FromException(DeleteAttemptException);
+        }
+
         DeleteCallCount++;
         Items.RemoveAll(item => item.Id == attemptId);
         return Task.CompletedTask;

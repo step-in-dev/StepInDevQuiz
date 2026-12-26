@@ -1,4 +1,5 @@
 import { fullNameMaxLength } from '../attempt-limits';
+import { withAttemptId } from '../session-source';
 import gateStyles from './shell.css';
 
 /** Always kept in the session shadow so the host stays a block box after the gate is cleared. */
@@ -147,4 +148,68 @@ export async function postCreateAttempt(
   } catch {
     return { ok: false, message: 'Не удалось начать попытку.' };
   }
+}
+
+type AttemptProbeCopy = {
+  notReady: string;
+  notFound: string;
+  loadFailed: string;
+};
+
+type AttemptProbeOutcome =
+  | { kind: 'ok'; response: Response }
+  | { kind: 'conflict' }
+  | { kind: 'recoverable'; message: string | null }
+  | { kind: 'error'; message: string };
+
+export async function probeAttemptDocument(
+  baseSrc: string,
+  attemptId: string,
+  copy: AttemptProbeCopy,
+): Promise<AttemptProbeOutcome> {
+  try {
+    const response = await fetch(withAttemptId(baseSrc, attemptId), {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status === 409) {
+      return { kind: 'conflict' };
+    }
+
+    if (response.ok) {
+      return { kind: 'ok', response };
+    }
+
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      issues?: unknown;
+    };
+    if (Array.isArray(body.issues)) {
+      return { kind: 'error', message: body.error || copy.notReady };
+    }
+
+    if (response.status === 404) {
+      return { kind: 'error', message: body.error || copy.notFound };
+    }
+
+    if (response.status === 400) {
+      return { kind: 'recoverable', message: body.error || null };
+    }
+
+    return { kind: 'error', message: body.error || copy.loadFailed };
+  } catch {
+    return { kind: 'error', message: copy.loadFailed };
+  }
+}
+
+/** Light-DOM children of a shadowed host are only painted through a slot. */
+export function mountSlottedElement(
+  shadow: ShadowRoot,
+  host: HTMLElement,
+  child: HTMLElement,
+): void {
+  // clearGate keeps :host { display: block } so the session does not collapse to inline.
+  clearGate(shadow);
+  shadow.append(document.createElement('slot'));
+  host.replaceChildren(child);
 }

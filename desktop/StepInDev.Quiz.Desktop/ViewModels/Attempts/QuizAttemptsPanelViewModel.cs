@@ -1,46 +1,36 @@
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Attempts;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposable
+public sealed partial class QuizAttemptsPanelViewModel
+    : AttemptsPanelViewModelBase<QuizEditorViewModel, QuizAttemptRowViewModel>
 {
     internal const string CollectionDisabledEmptyMessage =
         AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage;
 
-    private readonly MainViewModel _shell;
-    private readonly Func<QuizEditorViewModel?> _selectedEditor;
-    private readonly CancellationTokenSource _lifetime = new();
-    private readonly object _gate = new();
-    private Guid? _quizId;
-    private bool _trackingEnabled;
-    private bool _hasLoadedTracking;
-    private int _syncGeneration;
-    private bool _disposed;
     private readonly AttemptAnswersWindowController _answers;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
+        : base(shell, selectedEditor, "Выберите тест.")
     {
-        _shell = shell;
-        _selectedEditor = selectedEditor;
         _answers = CreateAnswersController();
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
-            (quizId, runId, cancellationToken) => _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
+            (quizId, runId, cancellationToken) => Shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
                 service.GetReport(quizId, runId, cancellationToken)),
-            _lifetime.Token);
-        WireRunsController();
+            Lifetime.Token);
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
-        _ = PollLoopAsync(_lifetime.Token);
+        StartPolling();
     }
+
     public QuizErrorAnalysisViewModel ErrorAnalysis { get; }
 
-    public QuizRunsController RunsController { get; } = new();
     /// <summary>
     /// Test seam for classroom discussion URLs.
     /// </summary>
@@ -50,14 +40,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// Test seam for opening the classroom discussion page.
     /// </summary>
     internal Func<string, Task> LaunchReviewUrlAsync { get; set; }
-
-    [ObservableProperty]
-    public partial double NameColumnWidth { get; set; } = UiPreferences.DefaultAttemptsNameColumnWidth;
-
-    /// <summary>
-    /// Test seam for confirmation dialogs (defaults to <see cref="ShellDialogs.ConfirmAsync"/>).
-    /// </summary>
-    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     /// <summary>
     /// Test seam for the answers snapshot window (defaults to a real owned window).
@@ -82,21 +64,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     internal QuizAttemptAnswersViewModel? OpenAnswersViewModel => _answers.OpenAnswersViewModel;
 
-    public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
-
-    /// <summary>
-    /// Incremented after each successful <see cref="SyncAttempts"/> pass (including no-op reuse).
-    /// </summary>
-    internal int AttemptSyncCount { get; private set; }
-
-    public string TabHeader =>
-        TotalResultsCount > 0 ? $"Результаты ({TotalResultsCount})" : "Результаты";
-
     public bool ShowMarkColumn
     {
         get
         {
-            var editor = _selectedEditor();
+            var editor = SelectedEditor();
             if (editor is null || editor.Mode != Domain.Quizzes.QuizMode.Control)
             {
                 return false;
@@ -106,16 +78,26 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
     }
 
-    private MarkScaleContent? ResolveSelectedMarkScale()
-    {
-        var editor = _selectedEditor();
-        if (editor?.MarkScaleId is not Guid scaleId)
-        {
-            return null;
-        }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenClassDiscussionCommand))]
+    public partial bool HasSubmittedAttempts { get; set; }
 
-        return _shell.MarkScales.FirstOrDefault(scale => scale.Id == scaleId);
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStudentsView))]
+    [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
+    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
+    public partial bool ShowErrorAnalysis { get; set; }
+
+    public bool ShowStudentsView => !ShowErrorAnalysis;
+
+    public bool ShowStudentsList => !ShowErrorAnalysis && HasAttempts;
+
+    public bool IsErrorAnalysisVisible => ShowErrorAnalysis && ShowToolbar;
+
+    public override bool ShowEmptyMessage => !ShowStudentsList && !IsErrorAnalysisVisible;
+
+    public override bool ShowSelectionBar => ShowStudentsList && Selection.HasSelection;
 
     /// <summary>
     /// Re-evaluate mark column visibility and row mark text after quiz or library scale changes.
@@ -129,82 +111,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
     }
 
-    [ObservableProperty]
-    public partial string EmptyMessage { get; set; } = "Выберите тест.";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearAttemptsCommand))]
-    [NotifyPropertyChangedFor(nameof(ShowToolbar))]
-    [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
-    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
-    public partial bool HasAttempts { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(OpenClassDiscussionCommand))]
-    public partial bool HasSubmittedAttempts { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowToolbar))]
-    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
-    public partial bool ShowResultsChrome { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStudentsView))]
-    [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
-    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
-    public partial bool ShowErrorAnalysis { get; set; }
-
-    public bool ShowToolbar => ShowResultsChrome || HasAttempts;
-
-    public bool ShowStudentsView => !ShowErrorAnalysis;
-
-    public bool ShowStudentsList => !ShowErrorAnalysis && HasAttempts;
-
-    public bool IsErrorAnalysisVisible => ShowErrorAnalysis && ShowToolbar;
-
-    public bool ShowEmptyMessage => !ShowStudentsList && !IsErrorAnalysisVisible;
-
-    /// <summary>
-    /// Drop stale rows immediately when the selected quiz changes, then refresh
-    /// without waiting for the next poll tick.
-    /// </summary>
-    public void NotifySelectedEditorChanged()
-    {
-        var editor = _selectedEditor();
-        var quizId = editor?.Id;
-        lock (_gate)
-        {
-            if (quizId != _quizId)
-            {
-                // Invalidate in-flight syncs before mutating shared state.
-                Interlocked.Increment(ref _syncGeneration);
-                _quizId = quizId;
-                _trackingEnabled = false;
-                _hasLoadedTracking = false;
-                // Keep the current empty text until sync knows tracking; do not claim "no attempts".
-                ClearAttemptsUnlocked(editor is null ? "Выберите тест." : EmptyMessage);
-                ResetErrorAnalysisUnlocked(pendingLoad: quizId is not null);
-            }
-        }
-
-        NotifyMarkScaleChanged();
-        _ = SyncFromEditorAsync(_lifetime.Token);
-    }
-
-    /// <summary>
-    /// Re-read taking settings and attempts for the current quiz without waiting for the poll tick.
-    /// </summary>
-    public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
-
     /// <summary>
     /// Quiz text/key/image changed: reload «Разбор ошибок» even if the attempt list is unchanged.
     /// </summary>
     public void NotifyQuizContentChanged()
     {
-        if (_disposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -216,92 +128,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private Task OpenAnswersAsync(QuizAttemptRowViewModel? row) => _answers.OpenAsync(row);
 
     [RelayCommand]
-    private async Task DeleteAttemptAsync(QuizAttemptRowViewModel? row)
-    {
-        if (row is null || _disposed)
-        {
-            return;
-        }
-
-        var confirmed = await ConfirmAsync(
-            "Удалить результат",
-            $"Удалить результат «{row.FullName}»?");
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
-                service.DeleteAttempt(row.Id, _lifetime.Token));
-            await SyncFromEditorAsync(_lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            lock (_gate)
-            {
-                if (!_disposed)
-                {
-                    EmptyMessage = FormatLoadError(ex);
-                }
-            }
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanClearAttempts))]
-    private async Task ClearAttemptsAsync()
-    {
-        Guid quizId;
-        int count;
-        lock (_gate)
-        {
-            if (_disposed || !_quizId.HasValue || Attempts.Count == 0)
-            {
-                return;
-            }
-
-            quizId = _quizId.Value;
-            count = TotalResultsCount;
-        }
-
-        var confirmed = await ConfirmAsync(
-            "Очистить результаты",
-            $"Удалить все результаты по этому тесту ({count})?");
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
-                service.DeleteByQuizId(quizId, _lifetime.Token));
-            await SyncFromEditorAsync(_lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            lock (_gate)
-            {
-                if (!_disposed)
-                {
-                    EmptyMessage = FormatLoadError(ex);
-                }
-            }
-        }
-    }
-
-    private bool CanClearAttempts() => HasAttempts;
-
-    [RelayCommand]
     private void ShowStudents() => ShowErrorAnalysis = false;
 
     [RelayCommand]
@@ -311,14 +137,14 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private async Task OpenClassDiscussionAsync()
     {
         Guid quizId;
-        lock (_gate)
+        lock (Gate)
         {
-            if (_disposed || !_quizId.HasValue || !HasSubmittedAttempts)
+            if (IsDisposed || !OwnerId.HasValue || !HasSubmittedAttempts)
             {
                 return;
             }
 
-            quizId = _quizId.Value;
+            quizId = OwnerId.Value;
         }
 
         await OpenReviewAsync(quizId, questionId: null);
@@ -329,14 +155,14 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private void DiscussQuestion(Guid questionId)
     {
         Guid quizId;
-        lock (_gate)
+        lock (Gate)
         {
-            if (_disposed || !_quizId.HasValue)
+            if (IsDisposed || !OwnerId.HasValue)
             {
                 return;
             }
 
-            quizId = _quizId.Value;
+            quizId = OwnerId.Value;
         }
 
         _ = OpenReviewAsync(quizId, questionId);
@@ -357,120 +183,17 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             Debug.WriteLine(ex);
             var message = $"Не удалось открыть разбор: {FormatExceptionDetail(ex)}";
-            _shell.Notifier.Show(message, NotificationType.Error);
+            Shell.Notifier.Show(message, NotificationType.Error);
         }
     }
 
     private async Task<string> BuildReviewUrlCoreAsync(Guid quizId, Guid? questionId, bool hardestFirst)
     {
-        var server = _shell.ReviewServer
+        var server = Shell.ReviewServer
             ?? throw new InvalidOperationException("Сервер разбора недоступен.");
-        await server.EnsureStartedAsync(_lifetime.Token);
+        await server.EnsureStartedAsync(Lifetime.Token);
         return server.BuildReviewUrl(quizId, questionId, hardestFirst, RunsController.EffectiveRunId);
     }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _lifetime.Cancel();
-        _answers.CloseOpen();
-        _answers.ClearImageCache();
-        _lifetime.Dispose();
-        GC.SuppressFinalize(this);
-    }
-
-    private Task PollLoopAsync(CancellationToken cancellationToken) =>
-        AttemptPanelRunStateHelper.RunPollLoopAsync(SyncFromEditorAsync, cancellationToken);
-
-    private bool IsStale(int generation) =>
-        generation != _syncGeneration || _lifetime.IsCancellationRequested;
-
-    private void ClearAttemptsUnlocked(string emptyMessage)
-    {
-        Selection.Clear(Attempts);
-        RunsController.Reset();
-        _answers.CloseOpen();
-        Attempts.Clear();
-        HasAttempts = false;
-        HasSubmittedAttempts = false;
-        NotifyTabHeaderChanged();
-        EmptyMessage = emptyMessage;
-    }
-
-    private void ResetErrorAnalysisUnlocked(bool pendingLoad = false)
-    {
-        ShowResultsChrome = _quizId is not null && _trackingEnabled;
-        ErrorAnalysis.Reset(pendingLoad);
-    }
-
-    private void UpdateAnalyticsRevisionUnlocked()
-    {
-        var submitted = Attempts.Where(row => row.IsSubmitted).ToList();
-        HasSubmittedAttempts = submitted.Count > 0;
-        DateTimeOffset? latest = submitted.Count == 0
-            ? null
-            : submitted.Max(row => row.SubmittedAt);
-        if (_quizId is Guid quizId)
-        {
-            ErrorAnalysis.NotifyRevision(quizId, submitted.Count, latest, RunsController.EffectiveRunId);
-        }
-    }
-
-    partial void OnShowErrorAnalysisChanged(bool value) => ErrorAnalysis.SetVisible(value);
-
-    private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
-        Guid attemptId,
-        CancellationToken cancellationToken) =>
-        _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
-            service.GetDetail(attemptId, cancellationToken));
-
-    private void SyncAttempts(
-        IReadOnlyList<QuizAttemptSummary> summaries,
-        int generation,
-        Guid expectedQuizId)
-    {
-        lock (_gate)
-        {
-            if (IsStale(generation) || _quizId != expectedQuizId)
-            {
-                return;
-            }
-
-            var ordered = OrderSummariesForDisplay(summaries);
-            var next = AttemptRowListReconciler.BuildNextRows(
-                Attempts,
-                ordered,
-                row => row.Id,
-                summary => summary.Id,
-                (existing, summary) => existing.Matches(summary) || existing.TryApplyOpenedProgress(summary),
-                summary => new QuizAttemptRowViewModel(summary, ResolveSelectedMarkScale));
-            AttemptSyncCount++;
-            NotifyOpenAnswersUnlocked(ordered);
-
-            if (AttemptRowListReconciler.ApplyDiff(Attempts, next))
-            {
-                HasAttempts = Attempts.Count > 0;
-                NotifyTabHeaderChanged();
-            }
-
-            if (!HasAttempts)
-            {
-                EmptyMessage = EmptyMessageForCurrentSelection();
-            }
-
-            ApplyRowRunState();
-            // 0→0 reuse still has to unstick «Разбор ошибок» after Reset(pendingLoad: true).
-            UpdateAnalyticsRevisionUnlocked();
-        }
-    }
-
-    private void NotifyOpenAnswersUnlocked(IReadOnlyList<QuizAttemptSummary> summaries) =>
-        _answers.NotifyListRevision(summaries);
 
     /// <summary>
     /// Test seam and window <c>Closed</c> handler: drop the snapshot and
@@ -478,16 +201,201 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// </summary>
     internal void NotifyAnswersWindowClosed() => _answers.NotifyWindowClosed();
 
-    private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));
-
-    private static string FormatLoadError(Exception ex) => AttemptPanelRunStateHelper.FormatLoadError(ex);
-    private static string FormatExceptionDetail(Exception ex) => AttemptPanelRunStateHelper.FormatExceptionDetail(ex);
-
-    partial void OnNameColumnWidthChanged(double value)
+    private MarkScaleContent? ResolveSelectedMarkScale()
     {
-        if (!_disposed)
+        var editor = SelectedEditor();
+        if (editor?.MarkScaleId is not Guid scaleId)
         {
-            _shell.HandleAttemptsNameColumnWidthChanged(value, normalized => NameColumnWidth = normalized);
+            return null;
+        }
+
+        return Shell.MarkScales.FirstOrDefault(scale => scale.Id == scaleId);
+    }
+
+    private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.GetDetail(attemptId, cancellationToken));
+
+    private void ResetErrorAnalysisUnlocked(bool pendingLoad = false)
+    {
+        ShowResultsChrome = OwnerId is not null && TrackingEnabled;
+        ErrorAnalysis.Reset(pendingLoad);
+    }
+
+    partial void OnShowErrorAnalysisChanged(bool value)
+    {
+        ErrorAnalysis.SetVisible(value);
+        if (value)
+        {
+            Selection.Clear(Attempts);
+        }
+
+        OnPropertyChanged(nameof(ShowSelectionBar));
+    }
+
+    protected override string FormatClearAttemptsConfirmMessage(int count) =>
+        $"Удалить все результаты по этому тесту ({count})?";
+
+    protected override Guid? ResolveOwnerId(QuizEditorViewModel? editor) => editor?.Id;
+
+    protected override async Task<bool> LoadTrackingEnabledAsync(
+        QuizEditorViewModel editor,
+        CancellationToken cancellationToken)
+    {
+        // Match student host/API: persisted quiz mode, not the unsaved editor draft.
+        var taking = await Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.GetTakingSettings(editor.Code, cancellationToken));
+        return !taking.Practice;
+    }
+
+    protected override async Task<(IReadOnlyList<IAttemptRunSummary> Runs, DateTimeOffset? LastAttemptAt)>
+        LoadRunsOverviewAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var overview = await Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.ListByQuizId(ownerId, cancellationToken));
+        return (overview.Runs, overview.QuizLastAttemptAt);
+    }
+
+    protected override async Task LoadAndSyncSummariesAsync(
+        Guid ownerId,
+        int generation,
+        CancellationToken cancellationToken)
+    {
+        var summaries = await Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.ListByQuizId(ownerId, RunsController.EffectiveRunId, cancellationToken));
+        SyncAttempts(
+            summaries,
+            generation,
+            ownerId,
+            new AttemptRowAdapter<QuizAttemptSummary>(
+                summary => summary.Id,
+                summary => summary.RunId,
+                summary => summary.OpenedAt,
+                (existing, summary) => existing.Matches(summary) || existing.TryApplyOpenedProgress(summary),
+                summary => new QuizAttemptRowViewModel(summary, ResolveSelectedMarkScale),
+                ordered => _answers.NotifyListRevision(ordered)));
+    }
+
+    protected override void SyncOwnerLastAttemptAt(Guid ownerId, DateTimeOffset? lastAttemptAt) =>
+        Shell.QuizWorkspace.SyncQuizLastAttemptAt(ownerId, lastAttemptAt);
+
+    protected override void OnOwnerSwitchedUnlocked(Guid? ownerId) =>
+        ResetErrorAnalysisUnlocked(pendingLoad: ownerId is not null);
+
+    protected override void OnAfterEditorChanged() => NotifyMarkScaleChanged();
+
+    protected override void OnOwnerClearedUnlocked() => ResetErrorAnalysisUnlocked();
+
+    protected override void OnTrackingLoadFailedUnlocked() =>
+        ResetErrorAnalysisUnlocked(pendingLoad: true);
+
+    protected override void OnTrackingDisabledUnlocked() => ResetErrorAnalysisUnlocked();
+
+    protected override void OnAttemptsClearedUnlocked()
+    {
+        _answers.CloseOpen();
+        HasSubmittedAttempts = false;
+    }
+
+    protected override void OnAfterSyncUnlocked()
+    {
+        // 0→0 reuse still has to unstick «Разбор ошибок» after Reset(pendingLoad: true).
+        var submitted = Attempts.Where(row => row.IsSubmitted).ToList();
+        HasSubmittedAttempts = submitted.Count > 0;
+        DateTimeOffset? latest = submitted.Count == 0
+            ? null
+            : submitted.Max(row => row.SubmittedAt);
+        if (OwnerId is Guid quizId)
+        {
+            ErrorAnalysis.NotifyRevision(quizId, submitted.Count, latest, RunsController.EffectiveRunId);
         }
     }
+
+    protected override void OnHasAttemptsChangedCore(bool value)
+    {
+        OnPropertyChanged(nameof(ShowStudentsList));
+        OnPropertyChanged(nameof(IsErrorAnalysisVisible));
+    }
+
+    protected override void OnShowResultsChromeChangedCore(bool value)
+    {
+        OnPropertyChanged(nameof(IsErrorAnalysisVisible));
+        OnPropertyChanged(nameof(ShowEmptyMessage));
+    }
+
+    protected override void OnDisposing()
+    {
+        _answers.CloseOpen();
+        _answers.ClearImageCache();
+    }
+
+    protected override async Task<IAttemptRunSummary> StartNewRunServiceAsync(
+        Guid ownerId,
+        string? name,
+        CancellationToken cancellationToken) =>
+        await Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.StartNewRun(ownerId, name, cancellationToken));
+
+    protected override Task RenameRunServiceAsync(
+        Guid runId,
+        string name,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.RenameRun(runId, name, cancellationToken));
+
+    protected override Task SetActiveRunServiceAsync(
+        Guid runId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.SetActiveRun(runId, cancellationToken));
+
+    protected override Task DeleteRunServiceAsync(
+        Guid runId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.DeleteRun(runId, cancellationToken));
+
+    protected override Task<int> MoveAttemptsServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.MoveAttempts(attemptIds, targetRunId, cancellationToken));
+
+    protected override async Task<(IAttemptRunSummary NewRun, int MovedCount)> MoveAttemptsToNewRunServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        string? name,
+        CancellationToken cancellationToken)
+    {
+        var result = await Shell.Services.For<IQuizRunService>().UseAsync(service =>
+            service.MoveAttemptsToNewRun(attemptIds, name, cancellationToken));
+        return (result.NewRun, result.MovedCount);
+    }
+
+    protected override Task RenameAttemptServiceAsync(
+        Guid attemptId,
+        string fullName,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.RenameAttempt(attemptId, fullName, cancellationToken));
+
+    protected override Task DeleteAttemptServiceAsync(
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.DeleteAttempt(attemptId, cancellationToken));
+
+    protected override Task DeleteAttemptsServiceAsync(
+        IReadOnlyList<Guid> attemptIds,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.DeleteAttempts(attemptIds, cancellationToken));
+
+    protected override Task DeleteAllAttemptsServiceAsync(
+        Guid ownerId,
+        CancellationToken cancellationToken) =>
+        Shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            service.DeleteByQuizId(ownerId, cancellationToken));
 }
