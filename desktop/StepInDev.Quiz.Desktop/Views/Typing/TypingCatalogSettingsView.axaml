@@ -89,7 +89,6 @@
                 <CheckBox Content="{Binding CustomOptionLabel}" IsChecked="{Binding ShowCustom}" />
                 <TextBlock Text="В каталог попадают только готовые тексты в режиме «Практика». Тексты в режиме «Контроль» доступны только по своему коду."
                            FontSize="12"
-                           Foreground="#5B6B7A"
                            Margin="28,-6,0,0"
                            TextWrapping="Wrap" />
                 <TextBlock Text="{Binding SummaryText}"

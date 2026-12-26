@@ -174,7 +174,6 @@
                                             IsVisible="{Binding ShowCustomEmptyState}">
                                     <TextBlock Text="{Binding EmptyCustomText}"
                                                FontSize="12"
-                                               Opacity="0.65"
                                                VerticalAlignment="Center" />
                                     <Button Classes="library-empty-action"
                                             Content="Создать"
