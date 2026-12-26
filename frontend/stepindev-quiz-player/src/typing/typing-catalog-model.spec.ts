@@ -3,6 +3,7 @@ import { sectionsForLanguage, sectionsWithZones } from './typing-catalog-model';
 import {
   parseTypingCatalogDocument,
   parseTypingTextDocument,
+  readTypingResponseError,
   type StudentTypingCatalogSection,
 } from './typing-document';
 
@@ -39,6 +40,7 @@ describe('typing-catalog-model backend-driven sections', () => {
       ],
     });
 
+    expect(doc).not.toHaveProperty('code');
     const ruSections = sectionsForLanguage(doc, 'ru');
     expect(ruSections.map((section) => [section.key, section.title])).toEqual([
       ['custom', 'От учителя'],
@@ -97,12 +99,13 @@ describe('typing-catalog-model backend-driven sections', () => {
       title: 'а о в л',
       language: 'ru',
       body: 'аа оо вал вол лава',
-      isBuiltIn: true,
     });
+    expect(doc).not.toHaveProperty('isBuiltIn');
+    expect(doc).not.toHaveProperty('extraServerField');
   });
 
   it('rejects malformed catalog sections', () => {
-    const base = { code: 'ABCDEF', enabledLanguages: ['ru'] };
+    const base = { enabledLanguages: ['ru'] };
 
     expect(() => parseTypingCatalogDocument({ ...base, sections: [null] })).toThrow(
       'Раздел каталога должен быть объектом.',
@@ -139,5 +142,24 @@ describe('typing-catalog-model backend-driven sections', () => {
         ],
       }),
     ).toThrow('Нужна длина текста.');
+  });
+});
+
+describe('readTypingResponseError', () => {
+  it('returns non-empty JSON error message when present', async () => {
+    const response = new Response(JSON.stringify({ error: 'Каталог не найден.' }), { status: 404 });
+    await expect(readTypingResponseError(response, 'fallback')).resolves.toBe('Каталог не найден.');
+  });
+
+  it('falls back when error is empty, non-string, non-object, or invalid JSON', async () => {
+    const empty = new Response(JSON.stringify({ error: '' }), { status: 400 });
+    const nonString = new Response(JSON.stringify({ error: 123 }), { status: 400 });
+    const nullBody = new Response('null', { status: 500 });
+    const invalidJson = new Response('not json', { status: 502 });
+
+    await expect(readTypingResponseError(empty, 'fallback')).resolves.toBe('fallback');
+    await expect(readTypingResponseError(nonString, 'fallback')).resolves.toBe('fallback');
+    await expect(readTypingResponseError(nullBody, 'fallback')).resolves.toBe('fallback');
+    await expect(readTypingResponseError(invalidJson, 'fallback')).resolves.toBe('fallback');
   });
 });

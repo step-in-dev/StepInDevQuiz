@@ -14,7 +14,6 @@ function makeState(
     title: 'Test',
     language,
     body,
-    isBuiltIn: false,
   };
   return { ...createTypingState(doc), index, finishedAtMs };
 }

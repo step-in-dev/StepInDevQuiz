@@ -21,12 +21,11 @@ public sealed class TypingTakingServiceTests
         var customDoc = await taking.GetStudentText(custom.Code);
         var builtInDoc = await taking.GetStudentText(warmup.Code);
 
+        Assert.That(customDoc.Id, Is.EqualTo(custom.Id.ToString()));
         Assert.That(customDoc.Title, Is.EqualTo("Кот"));
         Assert.That(customDoc.Language, Is.EqualTo("ru"));
-        Assert.That(customDoc.IsBuiltIn, Is.False);
         Assert.That(builtInDoc.Id, Is.EqualTo("be-warmup-01"));
         Assert.That(builtInDoc.Language, Is.EqualTo("be"));
-        Assert.That(builtInDoc.IsBuiltIn, Is.True);
     }
 
     [Test]

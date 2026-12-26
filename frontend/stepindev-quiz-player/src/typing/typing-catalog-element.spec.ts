@@ -9,7 +9,6 @@ defineTypingElement();
 defineTypingCatalogElement();
 
 const catalog: StudentTypingCatalogDocument = {
-  code: 'ABCDEF',
   enabledLanguages: ['ru', 'en', 'be'],
   sections: [
     {
@@ -60,28 +59,24 @@ const texts: Record<string, StudentTypingTextDocument> = {
     title: 'Контрольный текст',
     language: 'ru',
     body: 'дом',
-    isBuiltIn: false,
   },
   'ru-warmup-01': {
     id: 'ru-warmup-01',
     title: 'Дом и двор',
     language: 'ru',
     body: 'кот',
-    isBuiltIn: true,
   },
   'ru-warmup-02': {
     id: 'ru-warmup-02',
     title: 'Утро в школе',
     language: 'ru',
     body: 'пёс',
-    isBuiltIn: true,
   },
   'be-warmup-01': {
     id: 'be-warmup-01',
     title: 'Дом і двор',
     language: 'be',
     body: 'мама мыла раму ля акна',
-    isBuiltIn: true,
   },
 };
 
@@ -295,11 +290,30 @@ describe('stepindev-typing-catalog', () => {
     const row = element.shadowRoot?.querySelector("[data-item-id='ru-warmup-01']");
     expect(row).toBeInstanceOf(HTMLButtonElement);
     (row as HTMLButtonElement).click();
-    await waitFor(() =>
-      Boolean(element.shadowRoot?.querySelector('.typing-error')?.textContent?.includes('500')),
-    );
+    await waitFor(() => element.shadowRoot?.querySelector('.typing-error')?.textContent === 'нет');
     expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Каталог текстов');
     expect(element.shadowRoot?.querySelectorAll('.catalog-row').length).toBeGreaterThan(0);
+  });
+
+  it('surfaces backend error on catalog boot and falls back on non-JSON error', async () => {
+    stubFetch(async () => jsonResponse({ error: 'Каталог не найден.' }, 404));
+    const notFound = document.createElement(TYPING_CATALOG_TAG);
+    notFound.setAttribute('src', '/api/typing/catalog/MISSING');
+    document.body.append(notFound);
+    await waitFor(
+      () =>
+        notFound.shadowRoot?.querySelector('.typing-error')?.textContent === 'Каталог не найден.',
+    );
+
+    stubFetch(async () => new Response('boom', { status: 500 }));
+    const failed = document.createElement(TYPING_CATALOG_TAG);
+    failed.setAttribute('src', '/api/typing/catalog/FAIL');
+    document.body.append(failed);
+    await waitFor(
+      () =>
+        failed.shadowRoot?.querySelector('.typing-error')?.textContent ===
+        'Не удалось загрузить каталог (500).',
+    );
   });
 
   it('hides the reset button on a clean session', async () => {

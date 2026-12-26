@@ -5,7 +5,6 @@ export interface StudentTypingTextDocument {
   title: string;
   language: TypingLanguage;
   body: string;
-  isBuiltIn: boolean;
 }
 
 export interface StudentTypingCatalogItem {
@@ -22,7 +21,6 @@ export interface StudentTypingCatalogSection {
 }
 
 export interface StudentTypingCatalogDocument {
-  code: string;
   enabledLanguages: TypingLanguage[];
   sections: StudentTypingCatalogSection[];
 }
@@ -37,7 +35,6 @@ export function parseTypingTextDocument(raw: unknown): StudentTypingTextDocument
     title: requiredString(raw.title, 'Нужно название текста.'),
     language: parseLanguage(raw.language),
     body: requiredString(raw.body, 'Нужен текст для печати.'),
-    isBuiltIn: raw.isBuiltIn === true,
   };
 }
 
@@ -51,10 +48,24 @@ export function parseTypingCatalogDocument(raw: unknown): StudentTypingCatalogDo
   }
 
   return {
-    code: requiredString(raw.code, 'Нужен код каталога текстов.'),
     enabledLanguages: raw.enabledLanguages.map(parseLanguage),
     sections: raw.sections.map(parseCatalogSection),
   };
+}
+
+export async function readTypingResponseError(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  try {
+    const payload = (await response.json()) as unknown;
+    if (isRecord(payload) && typeof payload.error === 'string' && payload.error.length > 0) {
+      return payload.error;
+    }
+  } catch {
+    // Fall through to the status message.
+  }
+  return fallback;
 }
 
 export function languageBadge(language: TypingLanguage): string {

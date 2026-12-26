@@ -11,7 +11,6 @@ const sample: StudentTypingTextDocument = {
   title: 'Кот',
   language: 'ru',
   body: 'кот',
-  isBuiltIn: false,
 };
 
 afterEach(() => {

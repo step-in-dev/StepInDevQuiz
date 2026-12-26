@@ -48,7 +48,6 @@ public sealed class TypingTakingService : ITypingTakingService
         var config = await RequireCatalog(code, cancellationToken);
         var sections = await BuildVisibleSections(config, cancellationToken);
         return new StudentTypingCatalogDocument(
-            config.Code,
             EnabledLanguages(config),
             sections);
     }
@@ -185,16 +184,14 @@ public sealed class TypingTakingService : ITypingTakingService
             text.Id.ToString(),
             TypingText.DisplayTitle(text.Title),
             TypingCopy.LanguageCode(text.Language),
-            TypingTextNormalizer.NormalizeSpaces(text.Body),
-            IsBuiltIn: false);
+            TypingTextNormalizer.NormalizeSpaces(text.Body));
 
     private static StudentTypingTextDocument ToBuiltInDocument(BuiltInTypingText text) =>
         new(
             text.Id,
             text.Title,
             TypingCopy.LanguageCode(text.Language),
-            text.Body,
-            IsBuiltIn: true);
+            text.Body);
 
     private static StudentTypingCatalogItem ToBuiltInItem(BuiltInTypingText text) =>
         new(

@@ -1,5 +1,9 @@
 import { TYPING_TAG } from '../constants';
-import { parseTypingTextDocument, type StudentTypingTextDocument } from './typing-document';
+import {
+  parseTypingTextDocument,
+  readTypingResponseError,
+  type StudentTypingTextDocument,
+} from './typing-document';
 import {
   type RenderTypingHandle,
   renderTyping,
@@ -70,7 +74,12 @@ export class StepindevTypingElement extends HTMLElement {
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) {
-        throw new Error(await readError(response));
+        throw new Error(
+          await readTypingResponseError(
+            response,
+            `Не удалось загрузить текст (${response.status}).`,
+          ),
+        );
       }
 
       const documentModel = parseTypingTextDocument((await response.json()) as unknown);
@@ -89,18 +98,6 @@ export class StepindevTypingElement extends HTMLElement {
       renderTypingError(this.#shadow, message);
     }
   }
-}
-
-async function readError(response: Response): Promise<string> {
-  try {
-    const payload = (await response.json()) as { error?: string };
-    if (typeof payload.error === 'string' && payload.error.length > 0) {
-      return payload.error;
-    }
-  } catch {
-    // Fall through to the status message.
-  }
-  return `Не удалось загрузить текст (${response.status}).`;
 }
 
 export function defineTypingElement(): void {

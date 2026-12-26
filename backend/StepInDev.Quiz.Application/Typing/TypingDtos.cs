@@ -45,8 +45,7 @@ public sealed record StudentTypingTextDocument(
     string Id,
     string Title,
     string Language,
-    string Body,
-    bool IsBuiltIn);
+    string Body);
 
 public sealed record StudentTypingCatalogItem(
     string Id,
@@ -60,6 +59,5 @@ public sealed record StudentTypingCatalogSection(
     IReadOnlyList<StudentTypingCatalogItem> Items);
 
 public sealed record StudentTypingCatalogDocument(
-    string Code,
     IReadOnlyList<string> EnabledLanguages,
     IReadOnlyList<StudentTypingCatalogSection> Sections);

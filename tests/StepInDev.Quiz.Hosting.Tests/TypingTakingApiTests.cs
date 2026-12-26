@@ -101,6 +101,7 @@ public sealed class TypingTakingApiTests
         using (var json = JsonDocument.Parse(okBody))
         {
             Assert.That(json.RootElement.TryGetProperty("category", out _), Is.False);
+            Assert.That(json.RootElement.TryGetProperty("isBuiltIn", out _), Is.False);
         }
 
         var document = JsonSerializer.Deserialize<StudentTypingTextDocument>(okBody, JsonOptions);
@@ -140,6 +141,7 @@ public sealed class TypingTakingApiTests
         var body = await response.Content.ReadAsStringAsync();
         using (var json = JsonDocument.Parse(body))
         {
+            Assert.That(json.RootElement.TryGetProperty("code", out _), Is.False);
             var firstItem = json.RootElement.GetProperty("sections")[0].GetProperty("items")[0];
             Assert.That(firstItem.TryGetProperty("category", out _), Is.False);
             Assert.That(firstItem.TryGetProperty("language", out _), Is.False);

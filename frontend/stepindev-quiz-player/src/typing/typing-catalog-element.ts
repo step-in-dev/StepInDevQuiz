@@ -14,6 +14,7 @@ import {
   languageLabel,
   parseTypingCatalogDocument,
   parseTypingTextDocument,
+  readTypingResponseError,
   type StudentTypingCatalogDocument,
   type StudentTypingCatalogItem,
   type StudentTypingCatalogSection,
@@ -82,7 +83,12 @@ export class StepindevTypingCatalogElement extends HTMLElement {
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) {
-        throw new Error(`Не удалось загрузить каталог (${response.status}).`);
+        throw new Error(
+          await readTypingResponseError(
+            response,
+            `Не удалось загрузить каталог (${response.status}).`,
+          ),
+        );
       }
       const catalog = parseTypingCatalogDocument((await response.json()) as unknown);
       if (bootId !== this.#bootId) {
@@ -399,7 +405,12 @@ export class StepindevTypingCatalogElement extends HTMLElement {
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) {
-        throw new Error(`Не удалось загрузить текст (${response.status}).`);
+        throw new Error(
+          await readTypingResponseError(
+            response,
+            `Не удалось загрузить текст (${response.status}).`,
+          ),
+        );
       }
       const documentModel = parseTypingTextDocument((await response.json()) as unknown);
       defineTypingElement();

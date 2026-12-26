@@ -7,7 +7,6 @@ const documentModel: StudentTypingTextDocument = {
   title: 'Проба',
   language: 'ru',
   body: 'кот',
-  isBuiltIn: false,
 };
 
 describe('typing-engine', () => {
