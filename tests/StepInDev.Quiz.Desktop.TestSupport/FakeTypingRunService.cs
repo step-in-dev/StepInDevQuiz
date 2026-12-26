@@ -13,6 +13,8 @@ public sealed class FakeTypingRunService : ITypingRunService
 
     public List<TypingRunSummary> Runs { get; } = [];
 
+    public Func<Task>? OnBeforeMoveAttemptsToNewRun { get; set; }
+
     public Task<TypingRunsOverview> ListByTextId(
         Guid typingTextId,
         CancellationToken cancellationToken = default)
@@ -117,11 +119,16 @@ public sealed class FakeTypingRunService : ITypingRunService
         return Task.FromResult(moved);
     }
 
-    public Task<TypingRunMoveResult> MoveAttemptsToNewRun(
+    public async Task<TypingRunMoveResult> MoveAttemptsToNewRun(
         IReadOnlyList<Guid> attemptIds,
         string? name,
         CancellationToken cancellationToken = default)
     {
+        if (OnBeforeMoveAttemptsToNewRun is not null)
+        {
+            await OnBeforeMoveAttemptsToNewRun();
+        }
+
         var sourceRunId = _attempts.Items.FirstOrDefault(a => attemptIds.Contains(a.Id))?.RunId;
         var textId = Runs.FirstOrDefault(r => r.Id == sourceRunId)?.TypingTextId
             ?? Runs.FirstOrDefault()?.TypingTextId
@@ -141,7 +148,7 @@ public sealed class FakeTypingRunService : ITypingRunService
         }
 
         var updated = WithCounts(created);
-        return Task.FromResult(new TypingRunMoveResult(updated, moved));
+        return new TypingRunMoveResult(updated, moved);
     }
 
     private TypingRunSummary WithCounts(TypingRunSummary run)

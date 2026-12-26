@@ -247,6 +247,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
 
     public async Task MoveAttemptsToNewRunAsync(IReadOnlyList<Guid> attemptIds, string? name)
     {
+        var ownerId = CurrentOwnerId;
         var distinctIds = attemptIds.Distinct().ToList();
         if (IsDisposed || distinctIds.Count == 0)
         {
@@ -259,7 +260,11 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
                 distinctIds,
                 name?.Trim(),
                 cancellationToken);
-            RunsController.Select(newRun.Id);
+            if (!IsDisposed && CurrentOwnerId == ownerId)
+            {
+                RunsController.Select(newRun.Id);
+            }
+
             await SyncFromEditorAsync(cancellationToken);
             if (!IsDisposed)
             {

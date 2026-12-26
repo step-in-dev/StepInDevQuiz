@@ -6,6 +6,7 @@ using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -112,6 +113,61 @@ public sealed class EfLibraryListingTests
 
         Assert.That(entry.CreatedAt, Is.EqualTo(Start));
         Assert.That(entry.Code, Is.EqualTo("CRS234"));
+    }
+
+    [Test]
+    public async Task TypingListLibrary_ReturnsMetadataModeAndLastAttemptOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = await CreateDbAsync(connection);
+
+        var time = new StubTimeProvider(Start);
+        var control = TypingText.Create("Контроль", TypingLanguage.Ru, "Привет мир, тест.", null, time, "TYP234");
+        control.Update("Контроль", TypingLanguage.Ru, "Привет мир, тест.", Start.AddHours(1), TypingMode.Control);
+        var practice = TypingText.Create("Практика", TypingLanguage.Ru, "Обычный текст.", null, time, "TYP456");
+        db.TypingTexts.AddRange(control, practice);
+
+        var run = TypingRun.Create(control.Id, "8А", Start);
+        db.TypingRuns.Add(run);
+
+        var submitted = TypingAttempt.Open(control.Id, "Анна", Start.AddDays(1), totalChars: 17);
+        submitted.AssignRun(run.Id);
+        submitted.Submit(new TypingAttemptSubmissionData(
+            ElapsedMs: 10_000,
+            TotalKeystrokes: 17,
+            CorrectKeystrokes: 17,
+            ErrorCount: 0,
+            WeakChars: null,
+            Timestamp: Start.AddDays(3)));
+        var laterOpenedOnly = TypingAttempt.Open(control.Id, "Борис", Start.AddDays(2), totalChars: 17);
+        laterOpenedOnly.AssignRun(run.Id);
+        db.TypingAttempts.AddRange(submitted, laterOpenedOnly);
+        await db.SaveChangesAsync();
+
+        var library = await new EfTypingTextRepository(db).ListLibrary();
+
+        var controlEntry = library.Single(entry => entry.Id == control.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(controlEntry.Title, Is.EqualTo("Контроль"));
+            Assert.That(controlEntry.Code, Is.EqualTo("TYP234"));
+            Assert.That(controlEntry.Language, Is.EqualTo(TypingLanguage.Ru));
+            Assert.That(controlEntry.CreatedAt, Is.EqualTo(Start));
+            Assert.That(controlEntry.UpdatedAt, Is.EqualTo(Start.AddHours(1)));
+            Assert.That(controlEntry.Mode, Is.EqualTo(TypingMode.Control));
+            Assert.That(controlEntry.IsReady, Is.True);
+            Assert.That(controlEntry.CharCount, Is.EqualTo(17));
+            Assert.That(controlEntry.WordCount, Is.EqualTo(3));
+            Assert.That(controlEntry.LastAttemptAt, Is.EqualTo(Start.AddDays(3)), "SubmittedAt wins over a later OpenedAt.");
+        });
+
+        var practiceEntry = library.Single(entry => entry.Id == practice.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(practiceEntry.Mode, Is.EqualTo(TypingMode.Practice));
+            Assert.That(practiceEntry.LastAttemptAt, Is.Null);
+        });
     }
 
     private static async Task<SqliteQuizDbContext> CreateDbAsync(

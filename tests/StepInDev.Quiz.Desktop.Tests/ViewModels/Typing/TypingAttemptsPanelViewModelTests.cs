@@ -344,6 +344,53 @@ public sealed class TypingAttemptsPanelViewModelTests
         });
     }
 
+    [Test]
+    public async Task MoveAttemptsToNewRunAsync_WhenOwnerSwitchesInFlight_DoesNotSelectNewRun()
+    {
+        using var host = new EditorTestHost();
+        var first = SeedText(host, "Первый", TypingMode.Control, allowHints: false);
+        var second = SeedText(host, "Второй", TypingMode.Control, allowHints: false);
+        var firstRunId = Guid.NewGuid();
+        var secondRunId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(firstRunId, first.Id, "8А", now, IsActive: true, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(secondRunId, second.Id, "9Б", now, IsActive: true, 0, null));
+        var attempt = new TypingAttemptSummary(
+            Guid.NewGuid(), "Иванов", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-2), now.AddMinutes(-1), now.AddMinutes(-1),
+            100, 100, 30_000, 1, 200, 99.0, null, "10.0.0.1", null, firstRunId);
+        host.TypingAttempts.Items.Add(attempt);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(first.Id));
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.RunsController.SelectedRunId == firstRunId && panel.Attempts.Count == 1);
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingRuns.OnBeforeMoveAttemptsToNewRun = async () =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        };
+
+        var moveTask = panel.MoveAttemptsToNewRunAsync([attempt.Id], "Новая группа");
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(second.Id));
+        await WaitFor(() => panel.RunsController.SelectedRunId == secondRunId);
+
+        release.SetResult();
+        await moveTask;
+
+        var newRunId = host.TypingRuns.Runs.Single(run => run.Name == "Новая группа").Id;
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.RunsController.SelectedRunId, Is.EqualTo(secondRunId));
+            Assert.That(panel.RunsController.SelectedRunId, Is.Not.EqualTo(newRunId));
+        });
+    }
+
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
     {
         var details = new TypingTextDetails(

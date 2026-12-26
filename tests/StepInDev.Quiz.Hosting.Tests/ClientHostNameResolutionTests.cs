@@ -5,7 +5,9 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Hosting.Tests;
 
@@ -249,6 +251,83 @@ public sealed class ClientHostNameResolutionTests
         Assert.That(await WaitForHostName(factory, body.AttemptId), Is.EqualTo("cab12-03.school.local"));
     }
 
+    [Test]
+    public async Task TypingCreateAttempt_ResolvesAndPersistsClientHostName()
+    {
+        using var factory = CreateFactory((_, _) => Task.FromResult<string?>("pc-05.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlTypingText(factory);
+        var attemptId = await CreateTypingAttempt(client, seeded.Code, "Иван Иванов");
+
+        Assert.That(await WaitForTypingHostName(factory, attemptId), Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
+    public async Task TypingProgress_SameIpSkipsExtraLookup_AndIpChangeResolvesNew()
+    {
+        var lookups = 0;
+        using var factory = CreateFactory((ip, _) =>
+        {
+            Interlocked.Increment(ref lookups);
+            return Task.FromResult<string?>(ip == "10.0.0.9" ? "pc-09.school.local" : "pc-05.school.local");
+        });
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlTypingText(factory);
+        var attemptId = await CreateTypingAttempt(client, seeded.Code, "Иван Иванов");
+        Assert.That(await WaitForTypingHostName(factory, attemptId), Is.EqualTo("pc-05.school.local"));
+        Assert.That(lookups, Is.EqualTo(1));
+
+        await PostTypingProgressFromIp(client, seeded, attemptId, "127.0.0.1");
+        await Task.Delay(150);
+        Assert.That(lookups, Is.EqualTo(1));
+        Assert.That(await ReadTypingHostName(factory, attemptId), Is.EqualTo("pc-05.school.local"));
+
+        await PostTypingProgressFromIp(client, seeded, attemptId, "10.0.0.9");
+        Assert.That(await WaitForTypingHostName(factory, attemptId, "pc-09.school.local"), Is.EqualTo("pc-09.school.local"));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var loaded = await scope.ServiceProvider.GetRequiredService<ITypingAttemptRepository>().GetById(attemptId);
+        Assert.That(loaded!.ClientIpAddress, Is.EqualTo("10.0.0.9"));
+        Assert.That(loaded.ClientHostName, Is.EqualTo("pc-09.school.local"));
+    }
+
+    [Test]
+    public async Task TypingFailedLookup_ThenSubmit_ResolvesClientHostName()
+    {
+        var lookups = 0;
+        using var factory = CreateFactory((_, _) =>
+            Interlocked.Increment(ref lookups) == 1
+                ? throw new SocketException()
+                : Task.FromResult<string?>("pc-05.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlTypingText(factory);
+        var attemptId = await CreateTypingAttempt(client, seeded.Code, "Иван Иванов");
+        await WaitForLookupCount(() => lookups, 1);
+        Assert.That(await ReadTypingHostName(factory, attemptId), Is.Null);
+
+        var submit = await PostTypingSubmit(client, seeded, attemptId);
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await WaitForTypingHostName(factory, attemptId), Is.EqualTo("pc-05.school.local"));
+    }
+
+    [Test]
+    public async Task TypingRecreateOnSubmit_ResolvesAndPersistsClientHostName()
+    {
+        using var factory = CreateFactory((_, _) => Task.FromResult<string?>("cab12-03.school.local"));
+        using var client = factory.CreateClient();
+        var seeded = await SeedControlTypingText(factory);
+        var attemptId = await CreateTypingAttempt(client, seeded.Code, "Иван Иванов");
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ITypingAttemptService>().DeleteAttempt(attemptId);
+        }
+
+        var submit = await PostTypingSubmit(client, seeded, attemptId, "Иван Иванов");
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await WaitForTypingHostName(factory, attemptId), Is.EqualTo("cab12-03.school.local"));
+    }
+
     private static StudentHostFactory CreateFactory(ReverseDnsLookup lookup) =>
         new(builder => builder.Services.AddSingleton(lookup));
 
@@ -274,15 +353,81 @@ public sealed class ClientHostNameResolutionTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
     }
 
-    private static async Task<string?> WaitForHostName(
+    private static async Task<Guid> CreateTypingAttempt(HttpClient client, string code, string fullName)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/typing/texts/{code}/attempts",
+            new CreateAttemptRequest(fullName),
+            JsonOptions);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await response.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(body, Is.Not.Null);
+        return body!.AttemptId;
+    }
+
+    private static async Task PostTypingProgressFromIp(
+        HttpClient client,
+        SeededTypingText seeded,
+        Guid attemptId,
+        string ipAddress)
+    {
+        using var progress = new HttpRequestMessage(HttpMethod.Post, $"/api/typing/texts/{seeded.Code}/progress")
+        {
+            Content = JsonContent.Create(new TypingProgressRequest(attemptId, 5, seeded.Length), options: JsonOptions)
+        };
+        progress.Headers.Add("X-StepInDev-Test-Client-Ip", ipAddress);
+        var response = await client.SendAsync(progress);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+    }
+
+    private static Task<HttpResponseMessage> PostTypingSubmit(
+        HttpClient client,
+        SeededTypingText seeded,
+        Guid attemptId,
+        string? fullName = null) =>
+        client.PostAsJsonAsync(
+            $"/api/typing/texts/{seeded.Code}/submit",
+            new TypingSubmitRequest(attemptId, 15_000, seeded.Length, seeded.Length, 0, FullName: fullName),
+            JsonOptions);
+
+    private static Task<string?> WaitForTypingHostName(
         StudentHostFactory factory,
         Guid attemptId,
+        string? expected = null) =>
+        WaitForHostNameCore(() => ReadTypingHostName(factory, attemptId), expected);
+
+    private static async Task<string?> ReadTypingHostName(StudentHostFactory factory, Guid attemptId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<ITypingAttemptRepository>().GetById(attemptId))
+            ?.ClientHostName;
+    }
+
+    private static async Task<SeededTypingText> SeedControlTypingText(StudentHostFactory factory)
+    {
+        const string body = "кот сидит дома.";
+        await using var scope = factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ITypingTextService>();
+        var id = await service.Create("Контроль", TypingLanguage.Ru, body, folderId: null);
+        await service.Update(id, "Контроль", TypingLanguage.Ru, body, TypingMode.Control, allowHints: false);
+        var saved = await service.GetById(id);
+        return new SeededTypingText(saved.Code, body.Length);
+    }
+
+    private static Task<string?> WaitForHostName(
+        StudentHostFactory factory,
+        Guid attemptId,
+        string? expected = null) =>
+        WaitForHostNameCore(() => ReadHostName(factory, attemptId), expected);
+
+    private static async Task<string?> WaitForHostNameCore(
+        Func<Task<string?>> readHostName,
         string? expected = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (DateTime.UtcNow < deadline)
         {
-            var hostName = await ReadHostName(factory, attemptId);
+            var hostName = await readHostName();
             if (!string.IsNullOrWhiteSpace(hostName)
                 && (expected is null || string.Equals(hostName, expected, StringComparison.Ordinal)))
             {
@@ -292,7 +437,7 @@ public sealed class ClientHostNameResolutionTests
             await Task.Delay(25);
         }
 
-        return await ReadHostName(factory, attemptId);
+        return await readHostName();
     }
 
     private static async Task AssertHostNameStaysNull(StudentHostFactory factory, Guid attemptId)
@@ -359,4 +504,6 @@ public sealed class ClientHostNameResolutionTests
     }
 
     private sealed record SeededQuiz(string Code, Guid QuestionId, Guid CorrectId);
+
+    private sealed record SeededTypingText(string Code, int Length);
 }
