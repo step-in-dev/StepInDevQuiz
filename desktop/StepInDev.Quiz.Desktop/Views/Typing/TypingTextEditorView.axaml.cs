@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -40,6 +41,7 @@ public partial class TypingTextEditorView : UserControl
 
         if (_attachedViewModel is not null)
         {
+            _attachedViewModel.PropertyChanged -= OnEditorPropertyChanged;
             _attachedViewModel.GetBodyCaretIndex = null;
             _attachedViewModel.SelectBodyRange = null;
         }
@@ -50,6 +52,7 @@ public partial class TypingTextEditorView : UserControl
             return;
         }
 
+        viewModel.PropertyChanged += OnEditorPropertyChanged;
         viewModel.GetBodyCaretIndex = () => Math.Max(BodyTextBox.SelectionStart, BodyTextBox.SelectionEnd);
         viewModel.SelectBodyRange = (index, length) =>
         {
@@ -58,5 +61,16 @@ public partial class TypingTextEditorView : UserControl
             BodyTextBox.SelectionStart = index;
             BodyTextBox.SelectionEnd = index + length;
         };
+    }
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TypingTextEditorViewModel.ModeText)
+            or nameof(TypingTextEditorViewModel.HintsText)
+            or nameof(TypingTextEditorViewModel.IsControlMode)
+            or nameof(TypingTextEditorViewModel.IsPracticeMode))
+        {
+            TypingSettingsStrip.InvalidateMeasure();
+        }
     }
 }

@@ -131,9 +131,9 @@ export function createTypingControlController(
         return { kind: 'error', message };
       }
 
+      const data = (await response.json()) as Partial<TypingSubmitResult>;
       stopped = true;
       pendingPayload = null;
-      const data = (await response.json()) as Partial<TypingSubmitResult>;
       storageSet(session.submittedStorageKey, '1');
       return {
         kind: 'submitted',

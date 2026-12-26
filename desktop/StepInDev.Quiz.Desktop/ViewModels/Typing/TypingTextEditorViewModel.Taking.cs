@@ -71,7 +71,10 @@ public partial class TypingTextEditorViewModel
             return;
         }
 
-        _workspace.AttemptsPanel.RefreshNow();
+        if (ReferenceEquals(_workspace.Editor, this))
+        {
+            _workspace.AttemptsPanel.RefreshNow();
+        }
     }
 
     private async Task SaveAndRefreshAttemptsAsync()
@@ -85,7 +88,10 @@ public partial class TypingTextEditorViewModel
             // Already reported by the editor save indicator/toast.
         }
 
-        _workspace.AttemptsPanel.RefreshNow();
+        if (ReferenceEquals(_workspace.Editor, this))
+        {
+            _workspace.AttemptsPanel.RefreshNow();
+        }
     }
 
     [RelayCommand]

@@ -429,4 +429,55 @@ describe('stepindev-typing-session', () => {
       Storage.prototype.setItem = origSetItem;
     }
   });
+
+  it('keeps pending payload so retry works after a malformed 200 submit body', async () => {
+    let submitCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/submit')) {
+          submitCount += 1;
+          if (submitCount === 1) {
+            return new Response('<html>bad proxy</html>', { status: 200 });
+          }
+          return new Response(
+            JSON.stringify({
+              cpm: 120,
+              accuracy: 100,
+              errorCount: 0,
+              elapsedMs: 1000,
+              weakChars: [],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+
+    const { createTypingControlController } = await import('./typing-control');
+    const controller = createTypingControlController({
+      baseSrc: '/api/typing/texts/BAD200',
+      attemptId: 'att-bad-200',
+      fullName: 'Иванов Иван',
+      submittedStorageKey: 'submitted-bad-200',
+    });
+
+    const first = await controller.submit(
+      { elapsedMs: 1000, cpm: 120, accuracy: 100, progress: 100, weakChars: [] },
+      2,
+      2,
+      0,
+    );
+    expect(first.kind).toBe('error');
+
+    const retried = await controller.retrySubmit();
+    expect(retried).toEqual({
+      kind: 'submitted',
+      result: { cpm: 120, accuracy: 100, errorCount: 0, elapsedMs: 1000, weakChars: [] },
+    });
+    expect(submitCount).toBe(2);
+    expect(await controller.retrySubmit()).toBeNull();
+    controller.dispose();
+  });
 });
