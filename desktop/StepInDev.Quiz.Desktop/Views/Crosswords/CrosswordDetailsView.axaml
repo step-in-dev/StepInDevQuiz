@@ -103,7 +103,6 @@
                     </StackPanel>
                 </Button>
                 <TextBlock Text="{Binding BuiltInBannerText}"
-                           FontSize="13"
                            Foreground="#4A5568"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />

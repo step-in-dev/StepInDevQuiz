@@ -220,7 +220,6 @@
                     </StackPanel>
                 </Button>
                 <TextBlock Text="Встроенный текст (только чтение)"
-                           FontSize="13"
                            Foreground="#4A5568"
                            VerticalAlignment="Center" />
             </DockPanel>
