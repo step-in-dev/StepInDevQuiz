@@ -291,4 +291,31 @@ public sealed class CrosswordScreenshots
         Assert.That(details.Preview.HasLayout, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-preview"));
     }
+
+    [AvaloniaTest]
+    public async Task CrosswordWorkspace_BuiltInSelected()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var firstItem = workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
+            .First()
+            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
+            .First();
+        await workspace.SelectBuiltInNodeAsync(firstItem);
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 720,
+            Content = new CrosswordWorkspaceView { DataContext = workspace }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-workspace-builtin"));
+    }
 }

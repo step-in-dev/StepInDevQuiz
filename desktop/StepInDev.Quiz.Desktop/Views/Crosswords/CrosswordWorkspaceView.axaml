@@ -64,6 +64,16 @@
                                   Command="{Binding DeleteSelectedCommand}" />
                     </ContextMenu>
                 </views:LibraryTreeView.TreeContextMenu>
+                <views:LibraryTreeView.BuiltInContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Экспорт в Word…"
+                                  Command="{Binding ExportBuiltInDocxCommand}"
+                                  IsVisible="{Binding IsBuiltInItemSelected}" />
+                        <MenuItem Header="Дублировать в мои кроссворды"
+                                  Command="{Binding DuplicateBuiltInCommand}"
+                                  IsVisible="{Binding IsBuiltInItemSelected}" />
+                    </ContextMenu>
+                </views:LibraryTreeView.BuiltInContextMenu>
             </views:LibraryTreeView>
 
             <GridSplitter Grid.Column="1"

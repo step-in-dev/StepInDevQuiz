@@ -8,6 +8,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 {
     private CrosswordDetailsViewModel? _selectedDetails;
+    private IReadOnlyList<BuiltInCrossword> _builtInCrosswords = [];
 
     public CrosswordWorkspaceViewModel(MainViewModel shell)
         : base(shell)
@@ -22,7 +23,26 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     public override string EmptyCustomText => "Пока нет своих кроссвордов";
 
-    protected override Guid? OpenedItemId => SelectedDetails?.Id;
+    public override bool HasBuiltInCatalog => true;
+
+    protected override Guid? OpenedItemId => SelectedDetails is { IsCustom: true } details ? details.Id : null;
+
+    protected override LibraryTarget OpenedTarget => ResolveOpenedTarget();
+
+    private LibraryTarget ResolveOpenedTarget()
+    {
+        if (SelectedDetails is { IsCustom: true } custom)
+        {
+            return LibraryTarget.CustomItem(custom.Id);
+        }
+
+        if (SelectedDetails is { IsBuiltIn: true, BuiltInId: { } builtInId })
+        {
+            return LibraryTarget.BuiltInItem(builtInId);
+        }
+
+        return LibraryTarget.None;
+    }
 
     public CrosswordDetailsViewModel? SelectedDetails
     {
@@ -75,6 +95,8 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     internal Func<Guid?, CrosswordDetails?, Task<Guid?>>? ShowCrosswordWindowAsync { get; set; }
 
+    internal Func<string, Task<string?>>? PickSaveDocxPathAsync { get; set; }
+
     internal void AttachDetailsForTests(CrosswordDetailsViewModel details)
     {
         ArgumentNullException.ThrowIfNull(details);
@@ -99,6 +121,12 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
     {
+        if (_builtInCrosswords.Count == 0)
+        {
+            _builtInCrosswords = await Shell.Services.For<IBuiltInCrosswords>()
+                .UseAsync(catalog => Task.FromResult(catalog.All));
+        }
+
         var items = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.ListLibrary());
         return items.Select(item => (LibraryItemNodeViewModel)new CrosswordNodeViewModel(item)).ToList();
     }
@@ -120,6 +148,30 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override Task OpenItemAsync(Guid itemId, int navigationVersion) =>
         OpenCrosswordAsync(itemId, navigationVersion);
+
+    protected override Task OpenBuiltInItemAsync(string builtInId, int navigationVersion)
+    {
+        if (!IsNavigationCurrent(navigationVersion))
+        {
+            return Task.CompletedTask;
+        }
+
+        var builtIn = BuiltInCrossword(builtInId)
+            ?? (FindBuiltInNode(builtInId) as CrosswordBuiltInItemNodeViewModel)?.Crossword;
+        if (builtIn is null)
+        {
+            throw new InvalidOperationException("Встроенный кроссворд не найден.");
+        }
+
+        SelectedDetails = new CrosswordDetailsViewModel(Shell, this, builtIn);
+        return Task.CompletedTask;
+    }
+
+    protected override (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
+        IReadOnlyDictionary<string, bool> groupExpanded,
+        bool isSearching,
+        string searchText) =>
+        CrosswordBuiltInProjection.Build(_builtInCrosswords, searchText, groupExpanded, isSearching);
 
     protected override void ClearOpenedItem()
     {
@@ -270,16 +322,75 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
             }
 
             var details = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crossword.Id));
-            var path = await ShellDialogs.PickSaveDocxPathAsync(
-                SanitizeFileName(crossword.DisplayTitle, "crossword") + ".docx");
+            await ExportDocxCoreAsync(details.Title, details.Layout);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportBuiltInDocxAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            if (ResolveSelectedBuiltIn() is not { } builtIn)
+            {
+                return;
+            }
+
+            await ExportDocxCoreAsync(builtIn.Title, builtIn.Layout);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DuplicateBuiltInAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            if (ResolveSelectedBuiltIn() is not { } builtIn)
+            {
+                return;
+            }
+
+            var id = await Shell.Services.For<ICrosswordService>().UseAsync(service =>
+                service.DuplicateBuiltIn(builtIn.Id, folderId: null));
+            var version = await RebuildTreeAsync(
+                selectTarget: LibraryTarget.CustomItem(id),
+                expandSelectedParent: true);
+            await OpenCrosswordAsync(id, version);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    internal async Task ExportDocxCoreAsync(string title, Domain.Crosswords.CrosswordLayout layout)
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var displayTitle = Domain.Crosswords.CrosswordText.DisplayTitle(title);
+            var suggestedName = SanitizeFileName(displayTitle, "crossword") + ".docx";
+            var path = PickSaveDocxPathAsync is not null
+                ? await PickSaveDocxPathAsync(suggestedName)
+                : await ShellDialogs.PickSaveDocxPathAsync(suggestedName);
             if (path is null)
             {
                 return;
             }
 
-            var bytes = CrosswordDocxWriter.Write(details.Layout, details.Title);
+            var bytes = CrosswordDocxWriter.Write(layout, title);
             await File.WriteAllBytesAsync(path, bytes);
-            NotifySuccess($"Экспортировано в Word: «{crossword.DisplayTitle}»");
+            NotifySuccess($"Экспортировано в Word: «{displayTitle}»");
         }
         catch (Exception ex)
         {
@@ -331,6 +442,27 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         ShowCrosswordWindowAsync is not null
             ? ShowCrosswordWindowAsync(folderId, existing)
             : Shell.ShowCrosswordGeneratorAsync(folderId, existing);
+
+    private BuiltInCrossword? ResolveSelectedBuiltIn()
+    {
+        if (SelectedBuiltInNode is CrosswordBuiltInItemNodeViewModel selected)
+        {
+            return selected.Crossword;
+        }
+
+        if (ActiveTarget is { Kind: LibraryTargetKind.BuiltInItem, Key: { } key }
+            && BuiltInCrossword(key) is { } fromTarget)
+        {
+            return fromTarget;
+        }
+
+        return SelectedDetails is { IsBuiltIn: true, BuiltInId: { } builtInId }
+            ? BuiltInCrossword(builtInId)
+            : null;
+    }
+
+    private BuiltInCrossword? BuiltInCrossword(string id) =>
+        _builtInCrosswords.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.Ordinal));
 
     private CrosswordNodeViewModel? GetSingleSelectedCrossword() =>
         GetSingleSelectedItem() as CrosswordNodeViewModel;

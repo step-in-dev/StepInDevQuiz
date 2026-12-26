@@ -7,6 +7,7 @@ namespace StepInDev.Quiz.Desktop.TestSupport;
 public sealed class FakeCrosswordService : ICrosswordService
 {
     private readonly Dictionary<Guid, CrosswordDetails> _items = [];
+    private readonly BuiltInCrosswords _builtIn = new();
 
     public IReadOnlyDictionary<Guid, CrosswordDetails> Items => _items;
 
@@ -64,6 +65,20 @@ public sealed class FakeCrosswordService : ICrosswordService
             now,
             now);
         return Task.FromResult(id);
+    }
+
+    public Task<Guid> DuplicateBuiltIn(
+        string builtInId,
+        Guid? folderId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_builtIn.TryGetById(builtInId, out var builtIn))
+        {
+            throw new CrosswordNotFoundException($"Встроенный кроссворд «{builtInId}» не найден.");
+        }
+
+        return Create(builtIn.Title, folderId, builtIn.Layout, cancellationToken);
     }
 
     public async Task<CrosswordDetails> GetById(Guid id, CancellationToken cancellationToken = default)

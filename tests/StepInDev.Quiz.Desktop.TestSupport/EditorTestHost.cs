@@ -22,6 +22,7 @@ public sealed class EditorTestHost : IDisposable
         TypingRuns = new FakeTypingRunService(TypingAttempts);
         TypingFolders = new FakeTypingFolderService(TypingTexts);
         TypingCatalog = new FakeTypingCatalogService();
+        BuiltInCrosswords = new BuiltInCrosswords();
         BuiltInTypingTexts = new BuiltInTypingTexts();
         UiPreferences = new FakeUiPreferencesStore();
         Images = new FakeQuizImageService();
@@ -42,6 +43,7 @@ public sealed class EditorTestHost : IDisposable
         services.AddScoped<ITypingRunService>(_ => TypingRuns);
         services.AddScoped<ITypingFolderService>(_ => TypingFolders);
         services.AddScoped<ITypingCatalogService>(_ => TypingCatalog);
+        services.AddSingleton<IBuiltInCrosswords>(_ => BuiltInCrosswords);
         services.AddSingleton<IBuiltInTypingTexts>(_ => BuiltInTypingTexts);
         services.AddScoped<IQuizImageService>(_ => Images);
         services.AddScoped<IGenerationPreferencesStore>(_ => GenerationPreferences);
@@ -79,6 +81,8 @@ public sealed class EditorTestHost : IDisposable
     public FakeTypingFolderService TypingFolders { get; }
 
     public FakeTypingCatalogService TypingCatalog { get; }
+
+    public BuiltInCrosswords BuiltInCrosswords { get; }
 
     public BuiltInTypingTexts BuiltInTypingTexts { get; }
 

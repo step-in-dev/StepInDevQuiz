@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Application.Typing;
@@ -20,9 +21,11 @@ public sealed class JoinCodeServiceTests
         var crosswords = new FakeCrosswordRepository();
         var typing = new FakeTypingTextRepository();
         var builtIn = new BuiltInTypingTexts();
+        var builtInCrosswords = new BuiltInCrosswords();
         var joinCodes = new JoinCodeService(
             new FakeJoinCodeRepository(quizzes, crosswords, typing),
-            builtIn);
+            builtIn,
+            builtInCrosswords);
         var quiz = QuizAggregate.Create(time, code: "AAAAAA");
         await quizzes.Add(quiz);
         var crossword = Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB");
@@ -30,9 +33,14 @@ public sealed class JoinCodeServiceTests
         await typing.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, time, "CCCCCC"));
         await typing.AddCatalogConfig(TypingCatalogConfig.CreateDefault("DDDDDD", time));
         Assert.That(builtIn.TryGetById("ru-warmup-01", out var warmup), Is.True);
+        var builtInCrossword = builtInCrosswords.All[0];
 
         Assert.That(await joinCodes.Resolve("AAAAAA"), Is.EqualTo(JoinCodeTarget.Quiz));
         Assert.That(await joinCodes.Resolve("BBBBBB"), Is.EqualTo(JoinCodeTarget.Crossword));
+        Assert.That(await joinCodes.Resolve(builtInCrossword.Code), Is.EqualTo(JoinCodeTarget.Crossword));
+        Assert.That(
+            await joinCodes.Resolve($"  {builtInCrossword.Code.ToLowerInvariant()}  "),
+            Is.EqualTo(JoinCodeTarget.Crossword));
         Assert.That(await joinCodes.Resolve("CCCCCC"), Is.EqualTo(JoinCodeTarget.TypingText));
         Assert.That(await joinCodes.Resolve(warmup.Code), Is.EqualTo(JoinCodeTarget.TypingText));
         Assert.That(await joinCodes.Resolve($"  {warmup.Code.ToLowerInvariant()}  "), Is.EqualTo(JoinCodeTarget.TypingText));

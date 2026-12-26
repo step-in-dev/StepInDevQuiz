@@ -39,6 +39,32 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         Preview.ApplyLayout(details.Layout);
     }
 
+    public CrosswordDetailsViewModel(
+        MainViewModel shell,
+        CrosswordWorkspaceViewModel workspace,
+        BuiltInCrossword builtIn)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(builtIn);
+
+        _shell = shell;
+        _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
+        IsBuiltIn = true;
+        BuiltInId = builtIn.Id;
+        GradeLabel = BuiltInCrosswords.GradeLabel(builtIn.Grade);
+        Source = builtIn.Source;
+        Layout = builtIn.Layout;
+        _savedTitle = builtIn.Title;
+        _suppressTitle = true;
+        Title = builtIn.Title;
+        Code = builtIn.Code;
+        _suppressTitle = false;
+        Preview = new CrosswordPreviewViewModel();
+        Preview.ApplyLayout(builtIn.Layout);
+    }
+
     internal Func<string, Task<bool>>? CopyTextAsync { get; set; }
 
     internal Func<string, Task>? OpenUriAsync { get; set; }
@@ -46,6 +72,20 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     public Guid Id { get; }
+
+    public bool IsBuiltIn { get; }
+
+    public bool IsCustom => !IsBuiltIn;
+
+    public string? BuiltInId { get; }
+
+    public string GradeLabel { get; } = string.Empty;
+
+    public string Source { get; } = string.Empty;
+
+    public string BuiltInBannerText => IsBuiltIn
+        ? $"Встроенный кроссворд (только чтение) · {Source}"
+        : string.Empty;
 
     public CrosswordLayout Layout { get; }
 
@@ -59,7 +99,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     partial void OnTitleChanged(string value)
     {
-        if (_suppressTitle)
+        if (_suppressTitle || IsBuiltIn)
         {
             return;
         }
@@ -72,7 +112,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     public async Task SaveQuietAsync()
     {
-        if (!_dirty)
+        if (IsBuiltIn || !_dirty)
         {
             return;
         }
@@ -124,8 +164,28 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
             OpenUriAsync);
 
     [RelayCommand]
+    private async Task ExportDocxAsync() =>
+        await _workspace.ExportDocxCoreAsync(Title, Layout);
+
+    [RelayCommand]
+    private async Task DuplicateToMyCrosswordsAsync()
+    {
+        if (!IsBuiltIn)
+        {
+            return;
+        }
+
+        await _workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
     private async Task RegenerateCodeAsync()
     {
+        if (IsBuiltIn)
+        {
+            return;
+        }
+
         var confirmed = await ConfirmAsync(
             "Сменить код",
             "Адрес кроссворда изменится. Старая ссылка перестанет работать. Продолжить?");

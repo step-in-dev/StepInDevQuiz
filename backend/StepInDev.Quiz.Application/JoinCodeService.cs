@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 
@@ -8,13 +9,16 @@ public sealed class JoinCodeService : IJoinCodeService
 {
     private readonly IJoinCodeRepository _joinCodes;
     private readonly IBuiltInTypingTexts _builtInTypingTexts;
+    private readonly IBuiltInCrosswords? _builtInCrosswords;
 
     public JoinCodeService(
         IJoinCodeRepository joinCodes,
-        IBuiltInTypingTexts builtInTypingTexts)
+        IBuiltInTypingTexts builtInTypingTexts,
+        IBuiltInCrosswords? builtInCrosswords = null)
     {
         _joinCodes = joinCodes;
         _builtInTypingTexts = builtInTypingTexts;
+        _builtInCrosswords = builtInCrosswords;
     }
 
     public async Task<JoinCodeTarget> Resolve(string code, CancellationToken cancellationToken = default)
@@ -27,8 +31,13 @@ public sealed class JoinCodeService : IJoinCodeService
 
         if (normalized.Length == JoinCode.BuiltInLength)
         {
-            return _builtInTypingTexts.IsCodeTaken(normalized)
-                ? JoinCodeTarget.TypingText
+            if (_builtInTypingTexts.IsCodeTaken(normalized))
+            {
+                return JoinCodeTarget.TypingText;
+            }
+
+            return _builtInCrosswords?.IsCodeTaken(normalized) == true
+                ? JoinCodeTarget.Crossword
                 : JoinCodeTarget.None;
         }
 

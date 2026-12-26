@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -22,5 +23,24 @@ public sealed partial class CrosswordNodeViewModel : LibraryItemNodeViewModel
     {
         ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(
             DisplayTitle, CreatedAt, UpdatedAt, ToolTipFolderName, ToolTipDisplayOffset);
+    }
+}
+
+public sealed class CrosswordBuiltInItemNodeViewModel : LibraryBuiltInItemNodeViewModel
+{
+    public CrosswordBuiltInItemNodeViewModel(BuiltInCrossword crossword)
+        : base(crossword.Id, crossword.Title, FormatToolTip(crossword))
+    {
+        ArgumentNullException.ThrowIfNull(crossword);
+        Crossword = crossword;
+    }
+
+    public BuiltInCrossword Crossword { get; }
+
+    private static string FormatToolTip(BuiltInCrossword crossword)
+    {
+        var count = crossword.Layout.PlacedCount;
+        var words = $"{count} {RussianCopy.Plural(count, "слово", "слова", "слов")}";
+        return $"{crossword.Title}\n{BuiltInCrosswords.GradeLabel(crossword.Grade)} · {crossword.Source} · {words}";
     }
 }

@@ -149,6 +149,32 @@ public sealed class CrosswordTakingApiTests
             Is.EqualTo("Кроссворд с кодом «ZZZZZZ» не найден."));
     }
 
+    [Test]
+    public async Task BuiltInCrosswordCode_JoinTakeAndApiWorkEndToEnd()
+    {
+        var builtIn = _factory.Services.GetRequiredService<IBuiltInCrosswords>().All[0];
+
+        var join = await _client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", builtIn.Code)]));
+        Assert.That(join.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(join.Headers.Location?.ToString(), Is.EqualTo($"/take/{builtIn.Code}"));
+
+        var take = await _client.GetAsync($"/take/{builtIn.Code}");
+        var html = await take.Content.ReadAsStringAsync();
+        Assert.That(take.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(html, Does.Contain("stepindev-crossword"));
+        Assert.That(html, Does.Contain($"""src="/api/crosswords/{builtIn.Code}"""));
+
+        var api = await _client.GetAsync($"/api/crosswords/{builtIn.Code}");
+        var document = await api.Content.ReadFromJsonAsync<StudentCrosswordDocument>(JsonOptions);
+        Assert.That(api.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(document, Is.Not.Null);
+        Assert.That(document!.Id, Is.EqualTo(builtIn.Id));
+        Assert.That(document.Title, Is.EqualTo(builtIn.Title));
+        Assert.That(document.Across.Count + document.Down.Count, Is.EqualTo(builtIn.Layout.PlacedCount));
+    }
+
     private async Task<CrosswordDetails> SeedCatCrossword()
     {
         await using var scope = _factory.Services.CreateAsyncScope();

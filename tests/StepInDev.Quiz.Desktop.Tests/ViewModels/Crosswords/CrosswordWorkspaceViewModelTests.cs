@@ -11,6 +11,7 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class CrosswordWorkspaceViewModelTests
 {
     private static readonly string[] ExpectedReorderedTitles = ["Beta", "Zebra"];
+    private static readonly string[] ExpectedBuiltInGrades = ["6 класс", "7 класс", "8 класс"];
 
     [Test]
     public async Task TitleChange_ReordersRootCrosswordAndAutosaves()
@@ -284,5 +285,92 @@ public sealed class CrosswordWorkspaceViewModelTests
         Assert.That(preferences.CrosswordCollapsedFolderIds, Is.EquivalentTo(new[] { collapsedId, expandedId }));
         Assert.That(preferences.QuizCollapsedFolderIds, Is.EqualTo(new[] { quizId }));
         Assert.That(preferences.Port, Is.EqualTo(12345));
+    }
+
+    [Test]
+    public async Task Load_PopulatesBuiltInGradeGroupsAndOpensReadOnlyDetails()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        var groups = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
+        Assert.That(groups.Select(group => group.Title).ToList(), Is.EqualTo(ExpectedBuiltInGrades));
+        Assert.That(groups[0].IsExpanded, Is.True);
+        Assert.That(groups[1].IsExpanded, Is.False);
+        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(24));
+
+        var firstItem = groups[0].Items.OfType<CrosswordBuiltInItemNodeViewModel>().First();
+        await workspace.SelectBuiltInNodeAsync(firstItem);
+
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
+        Assert.That(workspace.SelectedDetails.IsCustom, Is.False);
+        Assert.That(workspace.SelectedDetails.GradeLabel, Is.EqualTo("6 класс"));
+        Assert.That(workspace.SelectedDetails.Code, Is.EqualTo(firstItem.Crossword.Code));
+        Assert.That(workspace.SelectedDetails.Preview.HasLayout, Is.True);
+
+        workspace.SelectedDetails.Title = "Изменённое";
+        await workspace.EnsureCurrentSavedAsync();
+        await workspace.SelectedDetails.RegenerateCodeCommand.ExecuteAsync(null);
+        Assert.That(host.CrosswordService.RenameCallCount, Is.EqualTo(0));
+        Assert.That(workspace.SelectedDetails.Code, Is.EqualTo(firstItem.Crossword.Code));
+    }
+
+    [Test]
+    public async Task DuplicateBuiltIn_CreatesEditableCustomCopyAndSelectsIt()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        var firstItem = workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
+            .First()
+            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
+            .First();
+        await workspace.SelectBuiltInNodeAsync(firstItem);
+
+        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
+
+        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(1));
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.IsCustom, Is.True);
+        Assert.That(workspace.SelectedDetails.IsBuiltIn, Is.False);
+        Assert.That(workspace.SelectedDetails.Title, Is.EqualTo(firstItem.Crossword.Title));
+        Assert.That(workspace.SelectedDetails.Code, Is.Not.EqualTo(firstItem.Crossword.Code));
+        Assert.That(workspace.SelectedDetails.Layout.PlacedCount, Is.EqualTo(firstItem.Crossword.Layout.PlacedCount));
+    }
+
+    [Test]
+    public async Task ExportBuiltInDocx_WritesValidDocxFile()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        var tempPath = Path.Combine(Path.GetTempPath(), $"builtin-cw-{Guid.NewGuid():N}.docx");
+        workspace.PickSaveDocxPathAsync = _ => Task.FromResult<string?>(tempPath);
+        try
+        {
+            await workspace.LoadAsync();
+            var firstItem = workspace.BuiltInRoots
+                .OfType<LibraryBuiltInGroupNodeViewModel>()
+                .First()
+                .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
+                .First();
+            await workspace.SelectBuiltInNodeAsync(firstItem);
+
+            await workspace.ExportBuiltInDocxCommand.ExecuteAsync(null);
+
+            Assert.That(File.Exists(tempPath), Is.True);
+            Assert.That(new FileInfo(tempPath).Length, Is.GreaterThan(0));
+            Assert.That(host.Notifier.Successes, Does.Contain($"Экспортировано в Word: «{firstItem.Crossword.Title}»"));
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
     }
 }

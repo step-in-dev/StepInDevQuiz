@@ -7,30 +7,50 @@ namespace StepInDev.Quiz.Application.Crosswords;
 public sealed class CrosswordTakingService : ICrosswordTakingService
 {
     private readonly ICrosswordRepository _repository;
+    private readonly IBuiltInCrosswords? _builtIn;
 
-    public CrosswordTakingService(ICrosswordRepository repository)
+    public CrosswordTakingService(
+        ICrosswordRepository repository,
+        IBuiltInCrosswords? builtIn = null)
     {
         _repository = repository;
+        _builtIn = builtIn;
     }
 
     public async Task<StudentCrosswordDocument> GetStudentDocument(
         string code,
         CancellationToken cancellationToken = default)
     {
-        var normalized = JoinCode.TryNormalizeUserCode(code)
+        var normalized = JoinCode.TryNormalize(code)
             ?? throw CrosswordNotFoundException.ForCode(code);
+
+        if (normalized.Length == JoinCode.BuiltInLength)
+        {
+            if (_builtIn is null || !_builtIn.TryGetByCode(normalized, out var builtIn))
+            {
+                throw CrosswordNotFoundException.ForCode(normalized);
+            }
+
+            return ToDocument(builtIn.Id, builtIn.Title, builtIn.Layout);
+        }
 
         var crossword = await _repository.GetByCode(normalized, cancellationToken)
             ?? throw CrosswordNotFoundException.ForCode(normalized);
 
-        return new StudentCrosswordDocument(
-            crossword.Id.ToString(),
-            CrosswordText.DisplayTitle(crossword.Title),
-            crossword.Layout.Rows,
-            crossword.Layout.Columns,
-            crossword.Layout.Across.Select(ToPlacement).ToList(),
-            crossword.Layout.Down.Select(ToPlacement).ToList());
+        return ToDocument(crossword.Id.ToString(), crossword.Title, crossword.Layout);
     }
+
+    private static StudentCrosswordDocument ToDocument(
+        string id,
+        string title,
+        CrosswordLayout layout) =>
+        new(
+            id,
+            CrosswordText.DisplayTitle(title),
+            layout.Rows,
+            layout.Columns,
+            layout.Across.Select(ToPlacement).ToList(),
+            layout.Down.Select(ToPlacement).ToList());
 
     private static StudentCrosswordPlacement ToPlacement(CrosswordPlacement placement) =>
         new(placement.Number, placement.Row, placement.Column, placement.Answer, placement.Clue);

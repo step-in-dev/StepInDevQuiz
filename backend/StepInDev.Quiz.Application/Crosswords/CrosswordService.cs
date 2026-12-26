@@ -8,15 +8,18 @@ public sealed class CrosswordService : ICrosswordService
     private readonly ICrosswordRepository _repository;
     private readonly TimeProvider _timeProvider;
     private readonly IJoinCodeService? _joinCodes;
+    private readonly IBuiltInCrosswords? _builtIn;
 
     public CrosswordService(
         ICrosswordRepository repository,
         TimeProvider timeProvider,
-        IJoinCodeService? joinCodes = null)
+        IJoinCodeService? joinCodes = null,
+        IBuiltInCrosswords? builtIn = null)
     {
         _repository = repository;
         _timeProvider = timeProvider;
         _joinCodes = joinCodes;
+        _builtIn = builtIn;
     }
 
     public async Task<Guid> Create(
@@ -32,6 +35,19 @@ public sealed class CrosswordService : ICrosswordService
         var crossword = Crossword.Create(title, folderId, layout, _timeProvider, code);
         await _repository.Add(crossword, cancellationToken);
         return crossword.Id;
+    }
+
+    public async Task<Guid> DuplicateBuiltIn(
+        string builtInId,
+        Guid? folderId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_builtIn is null || !_builtIn.TryGetById(builtInId, out var builtIn))
+        {
+            throw new CrosswordNotFoundException($"Встроенный кроссворд «{builtInId}» не найден.");
+        }
+
+        return await Create(builtIn.Title, folderId, builtIn.Layout, cancellationToken);
     }
 
     public async Task Update(

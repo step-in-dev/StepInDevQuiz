@@ -10,6 +10,11 @@ public interface ICrosswordService
         CrosswordLayout layout,
         CancellationToken cancellationToken = default);
 
+    Task<Guid> DuplicateBuiltIn(
+        string builtInId,
+        Guid? folderId,
+        CancellationToken cancellationToken = default);
+
     Task Update(
         Guid id,
         string title,
