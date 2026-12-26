@@ -53,10 +53,12 @@ export function showControlSubmitOutcome(
   if (outcome.kind === 'already-submitted') {
     const title = doc.createElement('h2');
     title.textContent = 'Результат уже отправлен';
+    summary.append(title);
+    appendStudentName(doc, summary, session.fullName);
     const note = doc.createElement('p');
     note.className = 'weak-chars';
     note.textContent = 'Чтобы пройти ещё раз, откройте текст в новой вкладке.';
-    summary.append(title, note);
+    summary.append(note);
     return;
   }
 

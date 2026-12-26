@@ -93,15 +93,16 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptConflictException();
         }
 
-        var effectiveTotal = attempt.TotalChars ?? request.TotalChars;
-        if (request.TotalChars is <= 0 or > TypingLimits.MaxBodyLength
-            || effectiveTotal is <= 0 or > TypingLimits.MaxBodyLength
+        var maxAllowedChars = ResolveMaxAllowedChars(text, attempt);
+        if (request.TotalChars <= 0
+            || request.TotalChars > maxAllowedChars
             || request.TypedChars < 0
-            || request.TypedChars > effectiveTotal)
+            || request.TypedChars > request.TotalChars)
         {
             throw new QuizAttemptInvalidException("Некорректный прогресс печати.");
         }
 
+        var effectiveTotal = Math.Max(attempt.TotalChars ?? 0, request.TotalChars);
         var now = _timeProvider.GetUtcNow();
         var normalizedIp = QuizAttemptService.NormalizeClientIpAddress(clientIpAddress);
         attempt.SaveProgress(request.TypedChars, effectiveTotal, now, normalizedIp);
@@ -182,6 +183,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptConflictException();
         }
 
+        if (submissionData.CorrectKeystrokes > ResolveMaxAllowedChars(text, attempt))
+        {
+            throw new QuizAttemptInvalidException("Некорректные показатели печати.");
+        }
+
         var weakChars = attempt.Submit(submissionData);
         var saved = await _attempts.TrySubmitIfOpened(attempt, cancellationToken);
         if (!saved)
@@ -213,6 +219,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
         // with the same id when FullName is available so the result is not lost.
         var fullName = QuizAttemptService.NormalizeFullName(request.FullName)
             ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+        if (submissionData.CorrectKeystrokes > ResolveMaxAllowedChars(text, attempt: null))
+        {
+            throw new QuizAttemptInvalidException("Некорректные показатели печати.");
+        }
+
         var bodyLength = TypingTextNormalizer.NormalizeSpaces(text.Body).Length;
         var recreated = TypingAttempt.Open(
             text.Id,
@@ -304,12 +315,19 @@ public sealed class TypingAttemptService : ITypingAttemptService
             throw new QuizAttemptInvalidException("Некорректное время прохождения.");
         }
 
-        if (request.CorrectKeystrokes is < 0 or > TypingLimits.MaxBodyLength
+        if (request.CorrectKeystrokes is <= 0 or > TypingLimits.MaxBodyLength
             || request.ErrorCount is < 0 or > TypingAttempt.MaxKeystrokes
             || request.TotalKeystrokes is <= 0 or > TypingAttempt.MaxKeystrokes
             || request.TotalKeystrokes != (long)request.CorrectKeystrokes + request.ErrorCount)
         {
             throw new QuizAttemptInvalidException("Некорректные показатели печати.");
         }
+    }
+
+    private static int ResolveMaxAllowedChars(TypingText text, TypingAttempt? attempt)
+    {
+        var currentBodyLength = TypingTextNormalizer.NormalizeSpaces(text.Body).Length;
+        var maxChars = Math.Max(attempt?.TotalChars ?? 0, currentBodyLength);
+        return maxChars > 0 ? Math.Min(maxChars, TypingLimits.MaxBodyLength) : TypingLimits.MaxBodyLength;
     }
 }

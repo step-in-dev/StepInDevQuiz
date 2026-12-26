@@ -177,8 +177,16 @@ public sealed partial class TypingAttemptRowViewModel : ViewModelBase, IAttemptR
         {
             ClientIpAddress = summary.ClientIpAddress;
             ClientHostName = summary.ClientHostName;
-            OnPropertyChanged(nameof(ClientIpAddress));
-            OnPropertyChanged(nameof(ClientHostName));
+            if (ipChanged)
+            {
+                OnPropertyChanged(nameof(ClientIpAddress));
+            }
+
+            if (hostChanged)
+            {
+                OnPropertyChanged(nameof(ClientHostName));
+            }
+
             OnPropertyChanged(nameof(ClientComputerText));
             OnPropertyChanged(nameof(ClientComputerTooltipText));
         }

@@ -137,19 +137,22 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
     {
         var updated = await _db.TypingAttempts
             .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
-            .Where(attempt => attempt.TotalChars == null || typedChars <= attempt.TotalChars)
             .Where(attempt => attempt.TypedChars == null || attempt.TypedChars <= typedChars)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(attempt => attempt.TypedChars, typedChars)
                     .SetProperty(
                         attempt => attempt.TotalChars,
-                        attempt => attempt.TotalChars ?? totalChars)
+                        attempt => attempt.TotalChars == null || attempt.TotalChars < totalChars
+                            ? totalChars
+                            : attempt.TotalChars)
                     .SetProperty(attempt => attempt.ProgressUpdatedAt, timestamp)
-                    .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress)
+                    .SetProperty(
+                        attempt => attempt.ClientIpAddress,
+                        attempt => clientIpAddress ?? attempt.ClientIpAddress)
                     .SetProperty(
                         attempt => attempt.ClientHostName,
-                        attempt => attempt.ClientIpAddress == clientIpAddress
+                        attempt => clientIpAddress == null || attempt.ClientIpAddress == clientIpAddress
                             ? attempt.ClientHostName
                             : null),
                 cancellationToken);
@@ -176,10 +179,13 @@ public sealed class EfTypingAttemptRepository : ITypingAttemptRepository
                     .SetProperty(row => row.Accuracy, attempt.Accuracy)
                     .SetProperty(row => row.WeakChars, attempt.WeakChars)
                     .SetProperty(row => row.TypedChars, attempt.TypedChars)
-                    .SetProperty(row => row.ClientIpAddress, attempt.ClientIpAddress)
+                    .SetProperty(row => row.TotalChars, attempt.TotalChars)
+                    .SetProperty(
+                        row => row.ClientIpAddress,
+                        row => attempt.ClientIpAddress ?? row.ClientIpAddress)
                     .SetProperty(
                         row => row.ClientHostName,
-                        row => row.ClientIpAddress == attempt.ClientIpAddress
+                        row => attempt.ClientIpAddress == null || row.ClientIpAddress == attempt.ClientIpAddress
                             ? row.ClientHostName
                             : null),
                 cancellationToken);

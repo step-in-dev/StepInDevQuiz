@@ -108,11 +108,28 @@ public sealed class TypingAttemptTests
             TotalKeystrokes: 10,
             CorrectKeystrokes: 5,
             ErrorCount: 5,
-            WeakChars: ["\n", "ab", "😀", "a", "b", "c", "d", "e", "f"],
+            WeakChars: ["\n", "\uD800", "\u200B", "\uFEFF", "\u00AD", "ab", "😀", "a", "b", "c", "d", "e", "f"],
             Timestamp: OpenedAt.AddSeconds(10)));
 
         Assert.That(normalized, Is.EqualTo(["😀", "a", "b", "c", "d"]));
         Assert.That(attempt.WeakChars, Is.EqualTo("😀 a b c d"));
+    }
+
+    [Test]
+    public void OpenAndSubmit_EnforceBounds()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            TypingAttempt.Open(Guid.NewGuid(), "Петрова Анна", OpenedAt, totalChars: TypingLimits.MaxBodyLength + 1));
+
+        var attempt = TypingAttempt.Open(Guid.NewGuid(), "Петрова Анна", OpenedAt, totalChars: 10);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            attempt.Submit(new TypingAttemptSubmissionData(
+                ElapsedMs: 5_000,
+                TotalKeystrokes: 1,
+                CorrectKeystrokes: 0,
+                ErrorCount: 1,
+                WeakChars: null,
+                Timestamp: OpenedAt.AddSeconds(5))));
     }
 
     [Test]

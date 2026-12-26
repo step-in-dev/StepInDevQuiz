@@ -53,17 +53,18 @@ public sealed class EfTypingAttemptRepositoryTests
         var sameIpProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
             attempt.Id, 8, 20, BaseTime.AddSeconds(10), "10.0.0.5");
         Assert.That(sameIpProgress, Is.True);
+        var nullIpProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
+            attempt.Id, 9, 20, BaseTime.AddSeconds(12), clientIpAddress: null);
+        Assert.That(nullIpProgress, Is.True);
         var backwardProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
             attempt.Id, 3, 25, BaseTime.AddSeconds(15), "10.0.0.5");
         Assert.That(backwardProgress, Is.False);
-        var overTotalProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
-            attempt.Id, 25, 25, BaseTime.AddSeconds(16), "10.0.0.5");
-        Assert.That(overTotalProgress, Is.False);
         var afterSameIp = await ctx.Attempts.ListByTextId(text.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(afterSameIp[0].TypedChars, Is.EqualTo(8));
+            Assert.That(afterSameIp[0].TypedChars, Is.EqualTo(9));
             Assert.That(afterSameIp[0].TotalChars, Is.EqualTo(20));
+            Assert.That(afterSameIp[0].ClientIpAddress, Is.EqualTo("10.0.0.5"));
             Assert.That(afterSameIp[0].ClientHostName, Is.EqualTo("pc-05.local"));
         });
 
@@ -80,6 +81,19 @@ public sealed class EfTypingAttemptRepositoryTests
             Assert.That(afterChangedIp[0].ClientIpAddress, Is.EqualTo("10.0.0.9"));
             Assert.That(afterChangedIp[0].ClientHostName, Is.Null);
         });
+
+        var grownTotalProgress = await ctx.Attempts.TryUpdateProgressIfOpened(
+            attempt.Id, 22, 25, BaseTime.AddSeconds(25), clientIpAddress: null);
+        Assert.That(grownTotalProgress, Is.True);
+        var afterGrown = await ctx.Attempts.ListByTextId(text.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterGrown[0].TypedChars, Is.EqualTo(22));
+            Assert.That(afterGrown[0].TotalChars, Is.EqualTo(25));
+            Assert.That(afterGrown[0].ClientIpAddress, Is.EqualTo("10.0.0.9"));
+        });
+
+        Assert.That(await ctx.Runs.DeleteRun(Guid.NewGuid()), Is.False);
 
         attempt.Submit(new TypingAttemptSubmissionData(
             15_000, 20, 19, 1, ["о"], BaseTime.AddSeconds(30), "10.0.0.9"));

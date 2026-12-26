@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Infrastructure.Repositories;
@@ -63,7 +62,7 @@ public sealed partial class EfTypingRunRepository
             .AsNoTracking()
             .Where(attempt => distinctIds.Contains(attempt.Id))
             .Select(attempt => new AttemptStatsRow(
-                attempt.Id, attempt.TypingTextId, attempt.Status, attempt.OpenedAt, attempt.SubmittedAt))
+                attempt.Id, attempt.TypingTextId, attempt.OpenedAt, attempt.SubmittedAt))
             .ToListAsync(cancellationToken);
         if (found.Count != distinctIds.Count)
         {
@@ -135,7 +134,6 @@ public sealed partial class EfTypingRunRepository
     private sealed record AttemptStatsRow(
         Guid Id,
         Guid TypingTextId,
-        QuizAttemptStatus Status,
         DateTimeOffset OpenedAt,
         DateTimeOffset? SubmittedAt);
 }

@@ -127,6 +127,9 @@ describe('stepindev-typing-session', () => {
 
     const toggles = typing!.shadowRoot!.querySelector('.hud-toggles') as HTMLElement;
     expect(toggles.hidden).toBe(true);
+    expect((typing!.shadowRoot!.querySelector('.keyboard-wrap') as HTMLElement).hidden).toBe(true);
+    expect((typing!.shadowRoot!.querySelector('.hand-left') as HTMLElement).hidden).toBe(true);
+    expect((typing!.shadowRoot!.querySelector('.hand-right') as HTMLElement).hidden).toBe(true);
     expect(sessionStorage.getItem('stepindev-typing-keyboard')).toBe('1');
     expect(sessionStorage.getItem('stepindev-typing-hands')).toBe('1');
 

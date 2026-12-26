@@ -38,7 +38,8 @@
                                        Opacity="0.8"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-                            <Button Grid.Column="1"
+                            <Button x:Name="ResultsOverflowButton"
+                                    Grid.Column="1"
                                     Classes="icon quiet"
                                     ToolTip.Tip="Ещё"
                                     IsVisible="{Binding ShowOverflow}">

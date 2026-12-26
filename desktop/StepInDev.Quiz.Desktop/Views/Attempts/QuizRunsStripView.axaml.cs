@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -50,6 +51,11 @@ public partial class QuizRunsStripView : UserControl
     internal void OpenNewRunFlyoutForMove(IReadOnlyList<Guid> attemptIds, string title)
     {
         ArgumentNullException.ThrowIfNull(attemptIds);
+        if (!NewRunButton.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
         _pendingMoveAttemptIds = attemptIds;
         NewRunFlyoutTitle.Text = title;
         NewRunHintText.Text = MoveHintText;

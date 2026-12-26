@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Typing;
-using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -109,9 +108,14 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
         await _db.TypingAttempts
             .Where(attempt => attempt.RunId == runId)
             .ExecuteDeleteAsync(cancellationToken);
-        await _db.TypingRuns
+        var deletedRuns = await _db.TypingRuns
             .Where(run => run.Id == runId)
             .ExecuteDeleteAsync(cancellationToken);
+        if (deletedRuns == 0)
+        {
+            return false;
+        }
+
         DetachTrackedAttemptsByRun(runId);
         DetachTrackedRun(runId);
         if (meta.IsActive)
@@ -173,7 +177,7 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
             .AsNoTracking()
             .Where(attempt => attempt.TypingTextId == typingTextId)
             .Select(attempt => new AttemptRunRow(
-                attempt.RunId, attempt.Status, attempt.OpenedAt, attempt.SubmittedAt))
+                attempt.RunId, attempt.OpenedAt, attempt.SubmittedAt))
             .ToListAsync(cancellationToken);
 
         var byRun = attempts
@@ -267,5 +271,5 @@ public sealed partial class EfTypingRunRepository : ITypingRunRepository
     private sealed record RunCreatedRow(Guid Id, DateTimeOffset CreatedAt);
 
     private sealed record AttemptRunRow(
-        Guid RunId, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
+        Guid RunId, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
 }

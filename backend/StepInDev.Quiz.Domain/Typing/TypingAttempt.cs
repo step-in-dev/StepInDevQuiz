@@ -1,3 +1,4 @@
+using System.Globalization;
 using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Domain.Typing;
@@ -74,9 +75,11 @@ public sealed class TypingAttempt
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
-        if (totalChars is <= 0)
+        if (totalChars is <= 0 or > TypingLimits.MaxBodyLength)
         {
-            throw new ArgumentOutOfRangeException(nameof(totalChars), "TotalChars must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(totalChars),
+                $"TotalChars must be between 1 and {TypingLimits.MaxBodyLength}.");
         }
 
         return new TypingAttempt
@@ -136,11 +139,11 @@ public sealed class TypingAttempt
             throw new ArgumentOutOfRangeException(nameof(data), "ElapsedMs is out of range.");
         }
 
-        if (data.CorrectKeystrokes is < 0 or > TypingLimits.MaxBodyLength)
+        if (data.CorrectKeystrokes is <= 0 or > TypingLimits.MaxBodyLength)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(data),
-                $"CorrectKeystrokes must be between 0 and {TypingLimits.MaxBodyLength}.");
+                $"CorrectKeystrokes must be between 1 and {TypingLimits.MaxBodyLength}.");
         }
 
         if (data.ErrorCount is < 0 or > MaxKeystrokes)
@@ -166,6 +169,11 @@ public sealed class TypingAttempt
         Accuracy = ComputeAccuracy(data.CorrectKeystrokes, data.TotalKeystrokes);
         var normalizedWeakChars = NormalizeWeakChars(data.WeakChars);
         WeakChars = FormatWeakChars(normalizedWeakChars);
+        if (TotalChars is int storedTotal && data.CorrectKeystrokes > storedTotal)
+        {
+            TotalChars = data.CorrectKeystrokes;
+        }
+
         TypedChars = TotalChars ?? data.CorrectKeystrokes;
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = data.Timestamp;
@@ -249,7 +257,10 @@ public sealed class TypingAttempt
     {
         if (display.Length == 1)
         {
-            return !char.IsControl(display[0]);
+            var ch = display[0];
+            return !char.IsControl(ch)
+                && !char.IsSurrogate(ch)
+                && char.GetUnicodeCategory(ch) != UnicodeCategory.Format;
         }
 
         return display.Length == 2 && char.IsSurrogatePair(display, 0);

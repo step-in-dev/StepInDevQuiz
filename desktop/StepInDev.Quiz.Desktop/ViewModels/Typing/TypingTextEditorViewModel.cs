@@ -14,6 +14,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private bool _suppress;
     private bool _dirty;
     private int _editVersion;
+    private TypingMode _persistedMode;
     private string? _integrityIssue;
     private string? _bodyBeforeNormalize;
     private bool _applyingNormalize;
@@ -39,6 +40,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Language = details.Language;
         Body = details.Body;
         Mode = details.Mode;
+        _persistedMode = details.Mode;
         AllowHints = details.AllowHints;
         _suppress = false;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
@@ -67,6 +69,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Language = text.Language;
         Body = text.Body;
         Mode = TypingMode.Practice;
+        _persistedMode = TypingMode.Practice;
         AllowHints = true;
         _suppress = false;
         RefreshReadiness();
@@ -376,15 +379,16 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _dirty = true;
         _editVersion++;
-        if (syncTreeRow)
-        {
-            _workspace.SyncEditorRow(this);
-        }
         if (_integrityIssue is not null)
         {
             _save.CancelPending();
             _shell.MarkSaveFailed(_integrityIssue);
             return;
+        }
+
+        if (syncTreeRow)
+        {
+            _workspace.SyncEditorRow(this);
         }
 
         _ = _save.SaveDebouncedAsync(PersistNowAsync);
@@ -411,13 +415,18 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
             service.Update(Id, title, language, body, mode, allowHints, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
+        var modeChanged = mode != _persistedMode;
+        _persistedMode = mode;
         if (editVersion == _editVersion)
         {
             _dirty = false;
         }
 
         _workspace.MarkTextSaved(Id);
-        _workspace.AttemptsPanel.RefreshNow();
+        if (modeChanged)
+        {
+            _workspace.AttemptsPanel.RefreshNow();
+        }
     }
 
     private void RefreshReadiness()

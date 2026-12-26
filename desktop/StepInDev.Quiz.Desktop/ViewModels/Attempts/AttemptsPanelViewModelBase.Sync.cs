@@ -112,6 +112,7 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
 
         var ownerChanged = ownerId != OwnerId;
         var trackingChanged = trackingEnabled != TrackingEnabled;
+        var firstLoad = !HasLoadedTracking;
         OwnerId = ownerId;
         TrackingEnabled = trackingEnabled;
         HasLoadedTracking = true;
@@ -119,10 +120,9 @@ public abstract partial class AttemptsPanelViewModelBase<TEditor, TRow>
 
         if (!trackingEnabled)
         {
-            if (ownerChanged
-                || trackingChanged
-                || HasAttempts
-                || EmptyMessage != AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage)
+            var trackingStateChanged = ownerChanged || trackingChanged || firstLoad;
+            var needsEmptyMessage = EmptyMessage != AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage;
+            if (trackingStateChanged || HasAttempts || needsEmptyMessage)
             {
                 ClearAttemptsUnlocked(AttemptPanelRunStateHelper.CollectionDisabledEmptyMessage);
                 OnTrackingDisabledUnlocked();

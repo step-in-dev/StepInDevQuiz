@@ -122,7 +122,8 @@ public sealed class FakeTypingAttemptRepository : ITypingAttemptRepository
             return Task.FromResult(false);
         }
 
-        attempt.SaveProgress(typedChars, attempt.TotalChars ?? totalChars, timestamp, clientIpAddress);
+        var effectiveTotal = Math.Max(attempt.TotalChars ?? 0, totalChars);
+        attempt.SaveProgress(typedChars, effectiveTotal, timestamp, clientIpAddress);
         return Task.FromResult(true);
     }
 

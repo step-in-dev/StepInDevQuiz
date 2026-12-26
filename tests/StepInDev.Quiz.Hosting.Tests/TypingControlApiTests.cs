@@ -80,14 +80,14 @@ public sealed class TypingControlApiTests
 
         var submitResponse = await _client.PostAsJsonAsync(
             $"/api/typing/texts/{text.Code}/submit",
-            new TypingSubmitRequest(created.AttemptId, 15_000, 20, 19, 1, ["о"]),
+            new TypingSubmitRequest(created.AttemptId, 15_000, doc.Body.Length + 1, doc.Body.Length, 1, ["о"]),
             JsonOptions);
         Assert.That(submitResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var submitted = await submitResponse.Content.ReadFromJsonAsync<TypingSubmitResponse>(JsonOptions);
         Assert.Multiple(() =>
         {
-            Assert.That(submitted!.Cpm, Is.EqualTo(76));
-            Assert.That(submitted.Accuracy, Is.EqualTo(95.0));
+            Assert.That(submitted!.Cpm, Is.EqualTo(60));
+            Assert.That(submitted.Accuracy, Is.EqualTo(93.8));
             Assert.That(submitted.WeakChars, Is.EqualTo(["о"]));
         });
 

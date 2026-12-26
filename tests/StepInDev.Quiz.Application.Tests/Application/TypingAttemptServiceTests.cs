@@ -324,7 +324,57 @@ public sealed class TypingAttemptServiceTests
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 0, 0, 0)));
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 1, 0, 1)));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 15, 10, 2)));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(text.Code, new TypingSubmitRequest(created.AttemptId, 10_000, 4000, 4000, 0)));
+    }
+
+    [Test]
+    public async Task TextLengthenedAfterOpen_AllowsProgressAndSubmitPastOriginalLength()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+
+        const string longerBody = "Привет, мир! Это более длинный текст.";
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, longerBody, TypingMode.Control);
+
+        await attempts.SaveProgress(
+            text.Code,
+            new TypingProgressRequest(created.AttemptId, 20, longerBody.Length));
+        var progress = await attempts.ListByTextId(id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(progress[0].TypedChars, Is.EqualTo(20));
+            Assert.That(progress[0].TotalChars, Is.EqualTo(longerBody.Length));
+        });
+
+        await attempts.Submit(
+            text.Code,
+            new TypingSubmitRequest(created.AttemptId, 15_000, longerBody.Length, longerBody.Length, 0));
+        var submitted = await attempts.ListByTextId(id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(submitted[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+            Assert.That(submitted[0].TotalChars, Is.EqualTo(longerBody.Length));
+            Assert.That(submitted[0].TypedChars, Is.EqualTo(longerBody.Length));
+        });
+    }
+
+    [Test]
+    public async Task CreateAttempt_OnNotReadyControlText_ThrowsNotReady()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Короткий", TypingLanguage.Ru, "Мало", null);
+        await texts.Update(id, "Короткий", TypingLanguage.Ru, "Мало", TypingMode.Control);
+        var text = await texts.GetById(id);
+
+        Assert.ThrowsAsync<TypingTextNotReadyException>(() =>
+            attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван")));
     }
 
     private static (

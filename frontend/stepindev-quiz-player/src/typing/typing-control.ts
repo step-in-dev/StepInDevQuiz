@@ -50,6 +50,7 @@ export function createTypingControlController(
   let pendingPayload: PendingSubmitPayload | null = null;
   let progressAbort: AbortController | null = null;
   let stopped = false;
+  let submitInFlight = false;
 
   const clearTrailingTimer = (): void => {
     if (trailingTimer !== null) {
@@ -104,6 +105,7 @@ export function createTypingControlController(
   };
 
   const sendSubmit = async (payload: PendingSubmitPayload): Promise<SubmitOutcome> => {
+    submitInFlight = true;
     try {
       const response = await fetch(`${session.baseSrc}/submit`, {
         method: 'POST',
@@ -116,6 +118,7 @@ export function createTypingControlController(
       });
       if (response.status === 409) {
         stopped = true;
+        pendingPayload = null;
         storageSet(session.submittedStorageKey, '1');
         return { kind: 'already-submitted' };
       }
@@ -129,6 +132,7 @@ export function createTypingControlController(
       }
 
       stopped = true;
+      pendingPayload = null;
       const data = (await response.json()) as Partial<TypingSubmitResult>;
       storageSet(session.submittedStorageKey, '1');
       return {
@@ -148,6 +152,8 @@ export function createTypingControlController(
         kind: 'error',
         message: 'Не удалось отправить результат. Проверьте подключение и попробуйте ещё раз.',
       };
+    } finally {
+      submitInFlight = false;
     }
   };
 
@@ -178,6 +184,9 @@ export function createTypingControlController(
     },
 
     async submit(metrics, totalKeystrokes, correctKeystrokes, errorCount) {
+      if (submitInFlight) {
+        return { kind: 'error', message: 'Отправка уже выполняется.' };
+      }
       clearTrailingTimer();
       abortProgress();
       pendingProgress = null;
@@ -195,7 +204,7 @@ export function createTypingControlController(
     },
 
     async retrySubmit() {
-      if (!pendingPayload) {
+      if (!pendingPayload || submitInFlight) {
         return null;
       }
 

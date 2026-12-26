@@ -80,14 +80,12 @@ public partial class TypingTextEditorViewModel
         {
             await SaveQuietAsync();
         }
-        catch (OperationCanceledException)
-        {
-            // superseded or detached
-        }
         catch (QuizSaveException)
         {
             // Already reported by the editor save indicator/toast.
         }
+
+        _workspace.AttemptsPanel.RefreshNow();
     }
 
     [RelayCommand]
