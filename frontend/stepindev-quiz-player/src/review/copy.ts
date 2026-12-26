@@ -4,6 +4,6 @@ export function submittedAttemptsSample(count: number): string {
     : `По ${count} завершённым попыткам`;
 }
 
-export function isDativeSingular(count: number): boolean {
+function isDativeSingular(count: number): boolean {
   return count % 10 === 1 && count % 100 !== 11;
 }

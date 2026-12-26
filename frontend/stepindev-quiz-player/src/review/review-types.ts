@@ -2,13 +2,13 @@ import { type OpenTextInputKind, parseOpenTextInput, type QuestionType } from '.
 
 export type ReviewSort = 'order' | 'hardest';
 
-export interface ReviewImage {
+interface ReviewImage {
   id: string;
   width: number;
   height: number;
 }
 
-export interface ReviewChoiceFrequency {
+interface ReviewChoiceFrequency {
   choiceId: string;
   text: string;
   isCorrect: boolean;
@@ -16,19 +16,19 @@ export interface ReviewChoiceFrequency {
   percent: number;
 }
 
-export interface ReviewWrongText {
+interface ReviewWrongText {
   text: string;
   count: number;
 }
 
-export interface ReviewOpenText {
+interface ReviewOpenText {
   acceptedAnswer: string;
   wrongAnswers: ReviewWrongText[];
   otherWrongCount: number;
   input?: OpenTextInputKind;
 }
 
-export interface ReviewMatchingTerm {
+interface ReviewMatchingTerm {
   term: string;
   expectedMatch: string;
   correctCount: number;
@@ -36,16 +36,16 @@ export interface ReviewMatchingTerm {
   wrongMatches: ReviewWrongText[];
 }
 
-export interface ReviewMatching {
+interface ReviewMatching {
   terms: ReviewMatchingTerm[];
 }
 
-export interface ReviewWrongSequence {
+interface ReviewWrongSequence {
   sequence: string[];
   count: number;
 }
 
-export interface ReviewOrder {
+interface ReviewOrder {
   correctSequence: string[];
   wrongSequences: ReviewWrongSequence[];
 }

@@ -20,7 +20,7 @@ export interface Choice {
   text: string;
 }
 
-export interface QuestionImage {
+interface QuestionImage {
   src: string;
   width: number;
   height: number;

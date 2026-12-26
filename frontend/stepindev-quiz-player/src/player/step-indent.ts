@@ -1,5 +1,5 @@
-export const TAB_WIDTH = 4;
-export const MAX_STEP_INDENT_SPACES = 16;
+const TAB_WIDTH = 4;
+const MAX_STEP_INDENT_SPACES = 16;
 
 interface StepIndent {
   indent: number;

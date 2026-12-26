@@ -57,27 +57,27 @@ export function resolveFullName(element: PlayerHost, document: TestDocument): st
   return null;
 }
 
-export function readAttemptId(document: TestDocument): string | null {
+function readAttemptId(document: TestDocument): string | null {
   return storageGet(attemptStorageKey(document));
 }
 
-export function writeAttemptId(document: TestDocument, attemptId: string): void {
+function writeAttemptId(document: TestDocument, attemptId: string): void {
   storageSet(attemptStorageKey(document), attemptId);
 }
 
-export function clearAttemptId(document: TestDocument): void {
+function clearAttemptId(document: TestDocument): void {
   storageRemove(attemptStorageKey(document));
 }
 
-export function readFullName(document: TestDocument): string | null {
+function readFullName(document: TestDocument): string | null {
   return storageGet(fullNameStorageKey(document));
 }
 
-export function writeFullName(document: TestDocument, fullName: string): void {
+function writeFullName(document: TestDocument, fullName: string): void {
   storageSet(fullNameStorageKey(document), fullName);
 }
 
-export function clearFullName(document: TestDocument): void {
+function clearFullName(document: TestDocument): void {
   storageRemove(fullNameStorageKey(document));
 }
 
@@ -93,7 +93,7 @@ export function writeSubmitted(document: TestDocument, src: string | null): void
   }
 }
 
-export function clearSubmitted(document: TestDocument, src: string | null): void {
+function clearSubmitted(document: TestDocument, src: string | null): void {
   storageRemove(submittedStorageKey(document));
   const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
   if (code) {

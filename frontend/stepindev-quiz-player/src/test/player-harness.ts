@@ -162,7 +162,7 @@ export function stubStackedRects(player: HTMLElement): void {
   }
 }
 
-export function matchingBox(left: number, top: number, width: number, height: number): DOMRect {
+function matchingBox(left: number, top: number, width: number, height: number): DOMRect {
   return {
     x: left,
     y: top,

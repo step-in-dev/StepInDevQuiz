@@ -1,6 +1,6 @@
 export type CodeLanguage = 'python' | 'pascal';
 
-export type CodeTokenKind = 'keyword' | 'string' | 'comment' | 'text';
+type CodeTokenKind = 'keyword' | 'string' | 'comment' | 'text';
 
 export type CodeToken = {
   kind: CodeTokenKind;

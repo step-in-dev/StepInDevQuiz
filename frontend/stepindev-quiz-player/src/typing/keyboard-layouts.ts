@@ -150,11 +150,7 @@ export function findKeyForChar(language: TypingLanguage, char: string): KeyHit |
   return null;
 }
 
-export function charProducedByCode(
-  language: TypingLanguage,
-  code: string,
-  shift: boolean,
-): string | null {
+function charProducedByCode(language: TypingLanguage, code: string, shift: boolean): string | null {
   for (const row of KEYBOARD_LAYOUTS[language]) {
     for (const key of row) {
       if (key.code === code) {

@@ -1,6 +1,6 @@
 export const PROGRESS_DEBOUNCE_MS = 400;
 
-export type ProgressPostResult = 'ok' | 'conflict' | 'error';
+type ProgressPostResult = 'ok' | 'conflict' | 'error';
 
 export interface ProgressSync {
   schedule: () => void;

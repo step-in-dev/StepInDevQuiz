@@ -41,6 +41,15 @@ Two separate layers — do not mix them:
 - **Save integrity** (`Quiz.EnsureIntegrity` in `backend/StepInDev.Quiz.Domain/Quizzes/Quiz.cs`) runs when saving a quiz: non-empty GUIDs, max questions/choices, and valid field combinations per `QuestionType`. Incomplete quizzes are valid to save.
 - **Quiz readiness** (`QuizReadiness` in `backend/StepInDev.Quiz.Domain/Quizzes/QuizReadiness.cs`) decides whether a saved quiz can be taken by students: non-empty prompts, required choice/pair counts, selected correct answers, and so on. Do not put readiness rules into save validation.
 
+## Layer boundaries and minimal contracts
+
+Keep responsibilities on the right side of each boundary (enforced structurally by `ArchitectureGuardTests`):
+
+- **Backend owns domain logic (`Domain` / `Application`):** classification, grouping, sorting/ordering, readiness rules, and domain-derived labels/taxonomy belong in C#, not in TypeScript or Avalonia views.
+- **Student player is a thin view/interaction layer (`frontend/stepindev-quiz-player`):** render backend-shaped DTOs and manage client-only interaction state. Do not duplicate backend categories, grouping, or business rules in TS.
+- **Desktop ViewModels (`desktop/StepInDev.Quiz.Desktop/ViewModels/`):** depend on `Application` services/abstractions (and `Hosting` only for server lifecycle), never on `StepInDev.Quiz.Infrastructure` or EF Core directly.
+- **Minimal HTTP contracts:** every property serialized on a Hosting/Application DTO must have an active consumer in the student player. When changing a contract, delete orphaned DTO properties, TS parser fields, and stale test fixtures in the same change.
+
 ## Student player and .NET contract sync
 
 - `frontend/stepindev-quiz-player/src/attempt-limits.ts` is generated from `QuizAttemptLimits.cs` / `QuizLimits.cs` / `CrosswordLimits.cs`. After changing limits in C#, run `corepack npm run sync-limits` (or `corepack npm run build`, which runs it) in `frontend/stepindev-quiz-player`.
@@ -78,10 +87,12 @@ Automated limits (enforced in CI/local verification):
 
 - File length (`FileSizeGuardTests` + Biome `noExcessiveLinesPerFile`): **500 lines** for production files (`.cs`, `.axaml`, `.ts`, `.css`, `.py`, `.mjs`), **600 lines** for test files (`tests/**/*.cs`, `**/*.spec.ts`). Existing oversized files are capped at their current line counts in `tests/StepInDev.Quiz.Application.Tests/Hygiene/file-size-baseline.json` (and mirrored in `frontend/stepindev-quiz-player/biome.json` for player files).
 - Function/method complexity & size: C# methods `<= 100` LOC (`S138` via `SonarLint.xml`), cognitive complexity `<= 20` (`S3776` via `SonarLint.xml`), nesting depth `<= 3` (`S134`), `<= 3` conditional operators per expression (`S1067`), C# methods/constructors `<= 7` parameters (`S107`), frontend TS cognitive complexity `<= 25` (Biome `noExcessiveCognitiveComplexity`).
+- Dead code: C# unused-code diagnostics (`IDE0051`, `IDE0052`, `IDE0060`, `S1144`, `S1172`, `S1481`, `S1854` via `.editorconfig`) and TS unused files/exports/dependencies (`knip`, run by `corepack npm run lint`).
+- Layer boundaries: `ArchitectureGuardTests` in `tests/StepInDev.Quiz.Application.Tests/Hygiene/ArchitectureGuardTests.cs`.
 
 Non-bypass rule:
 
-- Never raise a ceiling, add a new file to `file-size-baseline.json` / `biome.json` overrides, or suppress `S138`, `S3776`, `S134`, `S1067`, `S107`, `noExcessiveLinesPerFile`, or `noExcessiveCognitiveComplexity` without explicit user approval.
+- Never raise a ceiling, add a new file to `file-size-baseline.json` / `biome.json` overrides, or suppress `S138`, `S3776`, `S134`, `S1067`, `S107`, `IDE0051`, `IDE0052`, `IDE0060`, `S1144`, `S1172`, `S1481`, `S1854`, `noExcessiveLinesPerFile`, or `noExcessiveCognitiveComplexity`, add broad `knip.json` ignores, or weaken `ArchitectureGuardTests` without explicit user approval.
 - When you shrink a baselined file below the default cap, remove it from `file-size-baseline.json` (and `biome.json` if frontend); when you significantly shrink one that remains above cap, lower its ceiling.
 
 How to split cleanly:
@@ -96,14 +107,19 @@ After implementing or changing code, leave the tree build-clean and warning-clea
 
 **Sandbox:** run `dotnet restore` / `dotnet build` / `dotnet test` (and Avalonia headless UITests) **outside the sandbox** (`required_permissions: ["all"]` on the Shell tool). The default sandbox cannot write `~/.local/share/NuGet/http-cache` or Avalonia build-service logs, which produces slow “Access … is denied / Failed to download package …” retry storms. Playwright E2E tests also need the host browser cache (`~/.cache/ms-playwright`) and Chromium launch permissions — run them outside the sandbox, and unset `PLAYWRIGHT_BROWSERS_PATH` if it points at a sandbox temp directory, instead of running `playwright.ps1 install chromium`. Prefer `--no-restore` when packages are already restored. The desktop project restores Avalonia developer tools only for Debug, and `project.assets.json` is shared across configurations — after `./desktop/publish.sh` or any `-c Release` build, run `dotnet restore` again so Debug builds get developer tools back.
 
-1. Build the solution successfully:
+1. Self-review `git diff` before the final build/test pass:
+   - Remove dead leftovers (unused DTO fields, interface members, parameters, helpers, exports, or test fixtures).
+   - Unify duplicated logic introduced or exposed across 2+ files (e.g., identical HTTP error parsing, retry loops, or mapping helpers) when a single shared helper is clearly simpler.
+   - Check that no backend-owned domain rules or derived taxonomy leaked into TypeScript or Desktop ViewModels.
+   - Trim speculative indirection, unused flags, or unnecessary abstractions not needed by current callers.
+2. Build the solution successfully:
    `dotnet build StepInDev.Quiz.sln`
-2. Run the solution tests when the change can affect covered behavior:
+3. Run the solution tests when the change can affect covered behavior:
    `dotnet test StepInDev.Quiz.sln`
-3. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
-4. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
-5. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
-6. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
+4. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
+5. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
+6. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
+7. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
 
 Prefer fixing warnings in files you changed or that your change caused. If a pre-existing warning blocks a clean build and is quick to fix in place, fix it; otherwise call it out rather than suppressing it.
 

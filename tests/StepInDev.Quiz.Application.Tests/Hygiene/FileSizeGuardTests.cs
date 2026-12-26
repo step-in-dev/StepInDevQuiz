@@ -44,7 +44,7 @@ public sealed class FileSizeGuardTests
     [Test]
     public void Source_files_do_not_exceed_line_budgets()
     {
-        var repoRoot = FindRepoRoot();
+        var repoRoot = HygieneRepoPaths.FindRepoRoot();
         var baseline = LoadBaselineMap(repoRoot);
         var violations = new List<string>();
         foreach (var file in EnumerateSourceFiles(repoRoot))
@@ -67,7 +67,7 @@ public sealed class FileSizeGuardTests
     [Test]
     public void Baseline_has_no_stale_or_redundant_entries()
     {
-        var repoRoot = FindRepoRoot();
+        var repoRoot = HygieneRepoPaths.FindRepoRoot();
         var entries = LoadBaselineEntries(repoRoot);
         var stale = new List<string>();
         foreach (var entry in entries)
@@ -100,7 +100,7 @@ public sealed class FileSizeGuardTests
     [Test]
     public void Baseline_entries_are_sorted_normalized_and_above_default_cap()
     {
-        var repoRoot = FindRepoRoot();
+        var repoRoot = HygieneRepoPaths.FindRepoRoot();
         var entries = LoadBaselineEntries(repoRoot);
         var problems = new List<string>();
         string? previous = null;
@@ -137,7 +137,7 @@ public sealed class FileSizeGuardTests
     [Test]
     public void Biome_file_size_overrides_match_baseline()
     {
-        var repoRoot = FindRepoRoot();
+        var repoRoot = HygieneRepoPaths.FindRepoRoot();
         var expected = LoadBaselineMap(repoRoot)
             .Where(pair => pair.Key.StartsWith(PlayerPrefix, StringComparison.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
@@ -176,24 +176,6 @@ public sealed class FileSizeGuardTests
 
     private static int DefaultLineCap(string relativePath) =>
         IsTestFile(relativePath) ? TestLineCap : ProductionLineCap;
-
-    private static string FindRepoRoot()
-    {
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-        {
-            for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
-            {
-                if (File.Exists(Path.Combine(dir.FullName, "StepInDev.Quiz.sln")))
-                {
-                    return dir.FullName;
-                }
-            }
-        }
-
-        Assert.Fail(
-            "Could not find StepInDev.Quiz.sln by walking up from AppContext.BaseDirectory or the current directory.");
-        return string.Empty;
-    }
 
     private static List<SourceFile> EnumerateSourceFiles(string repoRoot)
     {

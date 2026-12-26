@@ -5,7 +5,7 @@ import type {
   CrosswordPlacement,
 } from './crossword-document';
 
-export interface GridCell {
+interface GridCell {
   row: number;
   column: number;
   answer: string;
@@ -24,9 +24,9 @@ export interface CrosswordWord {
   cells: Array<{ row: number; column: number }>;
 }
 
-export type CellMark = 'correct' | 'wrong' | null;
+type CellMark = 'correct' | 'wrong' | null;
 
-export interface CrosswordCursor {
+interface CrosswordCursor {
   row: number;
   column: number;
 }
@@ -46,7 +46,7 @@ export function lettersStorageKey(id: string): string {
   return `stepindev-crossword:${id}`;
 }
 
-export function layoutFingerprint(document: CrosswordDocument): string {
+function layoutFingerprint(document: CrosswordDocument): string {
   const encode = (placement: CrosswordPlacement, direction: string): string =>
     `${direction}:${placement.number}:${placement.row}:${placement.column}:${placement.answer}`;
 
@@ -227,14 +227,14 @@ export function wordSolved(state: CrosswordPlayState, word: CrosswordWord): bool
   );
 }
 
-export function wordFilled(state: CrosswordPlayState, word: CrosswordWord): boolean {
+function wordFilled(state: CrosswordPlayState, word: CrosswordWord): boolean {
   return word.cells.every(({ row, column }) => {
     const cell = state.cells[row]![column]!;
     return cell.hyphen || state.letters[row]![column]!.length > 0;
   });
 }
 
-export function solvedCount(state: CrosswordPlayState): { solved: number; total: number } {
+function solvedCount(state: CrosswordPlayState): { solved: number; total: number } {
   let solved = 0;
   for (const word of state.words) {
     if (wordSolved(state, word)) {

@@ -25,9 +25,6 @@ import { createSteps } from './step-reorder';
 
 const playerSheet = themeStyles + promptStyles + playerStyles + openTextStyles;
 
-export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
-export type { ReviewOverlay } from './review-overlay';
-
 export interface RenderPlayerOptions {
   answers: AnswerMap;
   onAnswersChange: (answers: AnswerMap) => void;

@@ -74,7 +74,7 @@ export function clearStartedAt(
   storageRemove(startedAtStorageKey(document), storage);
 }
 
-export function effectiveQuestionShuffle(document: TestDocument): QuestionShuffle {
+function effectiveQuestionShuffle(document: TestDocument): QuestionShuffle {
   if (document.practice === true) {
     return 'none';
   }
@@ -195,10 +195,7 @@ export function isValidPresentation(document: TestDocument, presentation: Presen
  * Stored order must have been built for this document's shuffle mode.
  * For byPoints, also require that point slots still match after point edits.
  */
-export function matchesQuestionShuffle(
-  document: TestDocument,
-  presentation: Presentation,
-): boolean {
+function matchesQuestionShuffle(document: TestDocument, presentation: Presentation): boolean {
   const mode = effectiveQuestionShuffle(document);
   if (presentation.questionShuffle !== mode) {
     return false;
