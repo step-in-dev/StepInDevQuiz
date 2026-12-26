@@ -23,6 +23,16 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     public bool IsReady { get; private set; } = true;
 
+    public TypingMode Mode { get; private set; } = TypingMode.Practice;
+
+    public bool AllowHints { get; private set; }
+
+    public DateTimeOffset? LastAttemptAt { get; private set; }
+
+    public override bool IsPracticeMode => Mode == TypingMode.Practice;
+
+    public override DateTimeOffset? SortActivityAt => LastAttemptAt;
+
     public override bool IsNotReady => !IsReady;
 
     public override string BadgeText => _languageBadge;
@@ -37,6 +47,9 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         CharCount = entry.CharCount;
         WordCount = entry.WordCount;
         IsReady = entry.IsReady;
+        Mode = entry.Mode;
+        AllowHints = entry.AllowHints;
+        LastAttemptAt = entry.LastAttemptAt;
         SearchCode = entry.Code;
         CreatedAt = entry.CreatedAt;
         UpdatedAt = entry.UpdatedAt;
@@ -45,7 +58,20 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         TreeTitle = DisplayTitle;
         OnPropertyChanged(nameof(BadgeText));
         OnPropertyChanged(nameof(IsNotReady));
+        OnPropertyChanged(nameof(IsPracticeMode));
         RefreshToolTip();
+    }
+
+    public bool UpdateLastAttemptAt(DateTimeOffset? lastAttemptAt)
+    {
+        if (LastAttemptAt == lastAttemptAt)
+        {
+            return false;
+        }
+
+        LastAttemptAt = lastAttemptAt;
+        RefreshToolTip();
+        return true;
     }
 
     public void UpdateFromEditor(TypingTextEditorViewModel editor)
@@ -55,7 +81,8 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         Apply(new TypingTextLibraryEntry(
             editor.Id, editor.Title, editor.Language, editor.Code, FolderId,
             stats.CharCount, stats.WordCount, editor.IsReady,
-            CreatedAt ?? DateTimeOffset.UtcNow, UpdatedAt));
+            CreatedAt ?? DateTimeOffset.UtcNow, UpdatedAt,
+            editor.Mode, editor.AllowHints, LastAttemptAt));
     }
 
     public void UpdateCode(string code) => SearchCode = code;
@@ -64,14 +91,23 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 
     protected override void RefreshToolTip()
     {
-        ToolTipText = LibraryItemFormatting.FormatTypingToolTip(
-            DisplayTitle,
-            TypingUiCopy.FormatTextStats(CharCount, WordCount),
-            CreatedAt,
-            UpdatedAt,
-            ToolTipFolderName,
-            ToolTipDisplayOffset,
-            isReady: IsReady);
+        ToolTipText = IsReady
+            ? LibraryItemFormatting.FormatTypingToolTip(
+                DisplayTitle,
+                TypingUiCopy.FormatTextStats(CharCount, WordCount),
+                CreatedAt,
+                UpdatedAt,
+                LastAttemptAt,
+                ToolTipFolderName,
+                ToolTipDisplayOffset)
+            : LibraryItemFormatting.FormatTypingToolTip(
+                DisplayTitle,
+                TypingUiCopy.FormatTextStats(CharCount, WordCount),
+                CreatedAt,
+                UpdatedAt,
+                ToolTipFolderName,
+                ToolTipDisplayOffset,
+                isReady: false);
     }
 }
 

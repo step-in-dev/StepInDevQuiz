@@ -99,6 +99,7 @@ describe('typing-catalog-model backend-driven sections', () => {
       title: 'а о в л',
       language: 'ru',
       body: 'аа оо вал вол лава',
+      allowHints: true,
     });
     expect(doc).not.toHaveProperty('isBuiltIn');
     expect(doc).not.toHaveProperty('extraServerField');

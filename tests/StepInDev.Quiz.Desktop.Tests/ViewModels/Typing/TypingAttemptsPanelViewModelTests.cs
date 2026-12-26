@@ -1,0 +1,150 @@
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels.Typing;
+
+[TestFixture]
+public sealed class TypingAttemptsPanelViewModelTests
+{
+    [Test]
+    public async Task PracticeText_ShowsQuizDisabledMessageAndHidesToolbar()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Практика", TypingMode.Practice, allowHints: false);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        editor.SelectResultsTabCommand.Execute(null);
+        await WaitFor(() => host.Shell.TypingWorkspace.AttemptsPanel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.ShowToolbar, Is.False);
+            Assert.That(panel.HasAttempts, Is.False);
+            Assert.That(panel.EmptyMessage, Is.EqualTo("В режиме «Практика» результаты не собираются."));
+        });
+    }
+
+    [Test]
+    public async Task ControlText_LoadsAttemptsSummaryAndSupportsRunsSelectionAndClear()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+        var run1Id = Guid.NewGuid();
+        var run2Id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-5), IsActive: true, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddMinutes(-10), IsActive: false, 0, 0, null));
+
+        var att1 = new TypingAttemptSummary(
+            Guid.NewGuid(), "Иванов Иван", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-3), now.AddMinutes(-2), now.AddMinutes(-2),
+            100, 100, 30_000, 2, 200, 98.0, "о т", "10.0.0.1", "pc-01.local", run1Id);
+        var att2 = new TypingAttemptSummary(
+            Guid.NewGuid(), "Петрова Анна", QuizAttemptStatus.Opened,
+            now.AddMinutes(-1), null, now.AddSeconds(-20),
+            64, 100, null, null, null, null, null, "10.0.0.2", null, run1Id);
+        var att3 = new TypingAttemptSummary(
+            Guid.NewGuid(), "Сидоров Пётр", QuizAttemptStatus.Submitted,
+            now.AddMinutes(-8), now.AddMinutes(-7), now.AddMinutes(-7),
+            100, 100, 40_000, 4, 150, 96.0, null, "10.0.0.3", null, run2Id);
+        host.TypingAttempts.Items.AddRange([att1, att2, att3]);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        var panel = host.Shell.TypingWorkspace.AttemptsPanel;
+        await WaitFor(() => panel.HasAttempts && panel.Attempts.Count == 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.ShowToolbar, Is.True);
+            Assert.That(panel.TabHeader, Is.EqualTo("Результаты (3)"));
+            Assert.That(panel.SummaryText, Is.EqualTo("Завершили: 1 из 2 · Средняя: 200 зн/мин · 98%"));
+            Assert.That(panel.Attempts.Single(r => r.Id == att1.Id).SpeedText, Is.EqualTo("200 зн/мин"));
+            Assert.That(panel.Attempts.Single(r => r.Id == att1.Id).ErrorsTooltipText, Is.EqualTo("Чаще ошибались: о т"));
+            Assert.That(panel.Attempts.Single(r => r.Id == att2.Id).StatusText, Is.EqualTo("Печатает · 64%"));
+            Assert.That(panel.Attempts.Single(r => r.Id == att1.Id).ClientComputerText, Is.EqualTo("pc-01"));
+        });
+
+        panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
+        Assert.That(panel.ShowSelectionBar, Is.True);
+        await panel.MoveAttemptsToRunAsync([att1.Id], run2Id);
+        Assert.That(host.TypingAttempts.Items.Single(a => a.Id == att1.Id).RunId, Is.EqualTo(run2Id));
+
+        panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+        await panel.ClearAttemptsCommand.ExecuteAsync(null);
+        Assert.That(host.TypingAttempts.DeleteByTextCallCount, Is.EqualTo(1));
+        Assert.That(panel.HasAttempts, Is.False);
+    }
+
+    [Test]
+    public async Task TypingCatalogSettings_ExcludesControlTextsFromCounts()
+    {
+        using var host = new EditorTestHost();
+        SeedText(host, "Практика 1", TypingMode.Practice, allowHints: false);
+        SeedText(host, "Контроль 1", TypingMode.Control, allowHints: false);
+
+        var catalog = new TypingCatalogSettingsViewModel(host.Shell, host.Shell.TypingWorkspace);
+        await catalog.LoadAsync();
+
+        Assert.That(catalog.CustomOptionLabel, Is.EqualTo("Мои тексты (1)"));
+    }
+
+    [Test]
+    public async Task BuiltInEditor_DoesNotShowResultsTabOrControlMode()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01")!);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        editor.SelectResultsTabCommand.Execute(null);
+        editor.SetModeCommand.Execute(TypingMode.Control);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(editor.IsCustom, Is.False);
+            Assert.That(editor.IsResultsTabSelected, Is.False);
+            Assert.That(editor.Mode, Is.EqualTo(TypingMode.Practice));
+            Assert.That(editor.IsControlMode, Is.False);
+        });
+    }
+
+    private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
+    {
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            title,
+            TypingLanguage.Ru,
+            "Привет, мир! Это проверочный текст для печати.",
+            Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(),
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            mode,
+            allowHints);
+        host.TypingTexts.Seed(details);
+        return details;
+    }
+
+    private static async Task WaitFor(Func<bool> predicate)
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            if (predicate())
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.That(predicate(), Is.True, "Timed out waiting for async panel update.");
+    }
+}

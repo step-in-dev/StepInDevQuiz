@@ -33,9 +33,10 @@ internal static class AttemptRowListReconciler
         return next;
     }
 
-    public static bool ApplyDiff(
-        ObservableCollection<QuizAttemptRowViewModel> attempts,
-        List<QuizAttemptRowViewModel> next)
+    public static bool ApplyDiff<TRow>(
+        ObservableCollection<TRow> attempts,
+        List<TRow> next)
+        where TRow : class
     {
         // IsAlternateRow is owned by the panel (per-group parity in «Все группы» mode).
         if (attempts.Count == next.Count

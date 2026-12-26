@@ -18,7 +18,7 @@ internal sealed class LayoutWidthsController
             width => _shell.TreePaneWidth = width);
         _attemptsNameColumnWidth = new DeferredWidthState(
             NormalizeAttemptsNameColumnWidth,
-            width => _shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = width);
+            ApplyAttemptsNameColumnWidth);
     }
 
     public void ApplyLoadedIfUnset(UiPreferences preferences)
@@ -32,8 +32,26 @@ internal sealed class LayoutWidthsController
     public void HandleTreePaneWidthChanged(double value, Action<double> applyNormalized) =>
         _treePaneWidth.HandleChanged(value, applyNormalized);
 
-    public void HandleAttemptsNameColumnWidthChanged(double value, Action<double> applyNormalized) =>
+    public void HandleAttemptsNameColumnWidthChanged(double value, Action<double> applyNormalized)
+    {
         _attemptsNameColumnWidth.HandleChanged(value, applyNormalized);
+        var normalized = NormalizeAttemptsNameColumnWidth(value);
+        if (Math.Abs(_shell.QuizWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+        {
+            _shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = normalized;
+        }
+
+        if (Math.Abs(_shell.TypingWorkspace.AttemptsPanel.NameColumnWidth - normalized) > WidthTolerance)
+        {
+            _shell.TypingWorkspace.AttemptsPanel.NameColumnWidth = normalized;
+        }
+    }
+
+    private void ApplyAttemptsNameColumnWidth(double width)
+    {
+        _shell.QuizWorkspace.AttemptsPanel.NameColumnWidth = width;
+        _shell.TypingWorkspace.AttemptsPanel.NameColumnWidth = width;
+    }
 
     public async Task FlushAsync()
     {

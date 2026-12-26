@@ -21,7 +21,7 @@ public sealed class AttemptDragDropHandler
     private static readonly DataFormat<string> AttemptIdsFormat =
         DataFormat.CreateStringApplicationFormat("x-stepindev-attempt-ids");
 
-    private readonly QuizAttemptsPanelView _owner;
+    private readonly UserControl _owner;
     private readonly ItemsControl _attemptsList;
     private readonly Border _dropHost;
     private readonly Panel _dragOverlayHost;
@@ -30,7 +30,7 @@ public sealed class AttemptDragDropHandler
 
     private Point? _dragStart;
     private PointerPressedEventArgs? _dragPress;
-    private QuizAttemptRowViewModel? _pressedRow;
+    private IAttemptRowItem? _pressedRow;
     private IReadOnlyList<Guid>? _activeDraggedIds;
     private HashSet<Guid> _activeDraggedIdSet = [];
     private IReadOnlyList<Guid> _activeSourceRunIds = [];
@@ -40,7 +40,7 @@ public sealed class AttemptDragDropHandler
     private Guid? _highlightedGroupRunId;
     private int _highlightedItemCount;
 
-    public AttemptDragDropHandler(QuizAttemptsPanelView owner)
+    public AttemptDragDropHandler(UserControl owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
         _owner = owner;
@@ -67,7 +67,7 @@ public sealed class AttemptDragDropHandler
         _dropHost.AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
-    internal void BeginActiveDrag(IReadOnlyList<QuizAttemptRowViewModel> rows)
+    internal void BeginActiveDrag(IReadOnlyList<IAttemptRowItem> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
         _activeDraggedIds = rows.Select(row => row.Id).ToList();
@@ -81,7 +81,7 @@ public sealed class AttemptDragDropHandler
     internal bool TryResolveDropTarget(Visual hit, out AttemptDropTarget target)
     {
         target = default;
-        if (_activeDraggedIds is null || _owner.DataContext is not QuizAttemptsPanelViewModel panel)
+        if (_activeDraggedIds is null || _owner.DataContext is not IAttemptsPanelHost panel)
         {
             return false;
         }
@@ -102,7 +102,7 @@ public sealed class AttemptDragDropHandler
         var ids = _activeDraggedIds;
         var title = _activeDragTitle;
         EndActiveDrag();
-        if (ids is null || _owner.DataContext is not QuizAttemptsPanelViewModel panel)
+        if (ids is null || _owner.DataContext is not IAttemptsPanelHost panel)
         {
             return;
         }
@@ -125,12 +125,12 @@ public sealed class AttemptDragDropHandler
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         ClearDragState();
-        if (_owner.DataContext is not QuizAttemptsPanelViewModel || !IsDragStart(e))
+        if (_owner.DataContext is not IAttemptsPanelHost || !IsDragStart(e))
         {
             return;
         }
 
-        if (FindRow(e.Source as Visual) is not QuizAttemptRowViewModel row)
+        if (FindRow(e.Source as Visual) is not IAttemptRowItem row)
         {
             return;
         }
@@ -176,7 +176,7 @@ public sealed class AttemptDragDropHandler
             return;
         }
 
-        if (_owner.DataContext is not QuizAttemptsPanelViewModel panel)
+        if (_owner.DataContext is not IAttemptsPanelHost panel)
         {
             ClearDragState();
             return;
@@ -263,7 +263,7 @@ public sealed class AttemptDragDropHandler
 
     private bool TryResolveFromVisual(
         Visual visual,
-        QuizAttemptsPanelViewModel panel,
+        IAttemptsPanelHost panel,
         out AttemptDropTarget target)
     {
         if (visual is Button { Name: "NewRunButton" } newRunButton)
@@ -284,14 +284,14 @@ public sealed class AttemptDragDropHandler
 
         if (visual is Button divider
             && divider.Classes.Contains("run-group-divider")
-            && divider.DataContext is QuizAttemptRowViewModel { RunId: var dividerRunId }
+            && divider.DataContext is IAttemptRowItem { RunId: var dividerRunId }
             && dividerRunId != Guid.Empty)
         {
             target = DividerTarget(divider, panel, dividerRunId);
             return true;
         }
 
-        if (visual is Border { DataContext: QuizAttemptRowViewModel row } attemptBorder
+        if (visual is Border { DataContext: IAttemptRowItem row } attemptBorder
             && attemptBorder.Classes.Contains("attempt-item"))
         {
             return TryResolveAttemptRowTarget(attemptBorder, row, panel, out target);
@@ -301,8 +301,8 @@ public sealed class AttemptDragDropHandler
         return false;
     }
 
-    private bool TryResolveAttemptRowTarget(Border border, QuizAttemptRowViewModel row,
-        QuizAttemptsPanelViewModel panel, out AttemptDropTarget target)
+    private bool TryResolveAttemptRowTarget(Border border, IAttemptRowItem row,
+        IAttemptsPanelHost panel, out AttemptDropTarget target)
     {
         if (!panel.RunsController.IsAllRunsSelected
             || !IsAllowedFor(row.RunId)
@@ -326,7 +326,7 @@ public sealed class AttemptDragDropHandler
 
     private AttemptDropTarget DividerTarget(
         Button divider,
-        QuizAttemptsPanelViewModel panel,
+        IAttemptsPanelHost panel,
         Guid targetRunId)
     {
         var allowed = IsAllowedFor(targetRunId);
@@ -349,13 +349,13 @@ public sealed class AttemptDragDropHandler
         && dataTransfer is not null
         && dataTransfer.Contains(AttemptIdsFormat);
 
-    private static QuizAttemptRowViewModel? FindRow(Visual? source)
+    private static IAttemptRowItem? FindRow(Visual? source)
     {
         for (var visual = source; visual is not null; visual = visual.GetVisualParent())
         {
             if (visual is Border border
                 && border.Classes.Contains("attempt-item")
-                && border.DataContext is QuizAttemptRowViewModel row)
+                && border.DataContext is IAttemptRowItem row)
             {
                 return row;
             }
@@ -440,12 +440,12 @@ public sealed class AttemptDragDropHandler
     }
 
     private static bool IsGroupDividerFor(Visual visual, Guid runId) =>
-        visual is Button { IsVisible: true, DataContext: QuizAttemptRowViewModel row } divider
+        visual is Button { IsVisible: true, DataContext: IAttemptRowItem row } divider
         && row.RunId == runId
         && divider.Classes.Contains("run-group-divider");
 
     private static bool IsAttemptItemFor(Visual visual, Guid runId) =>
-        visual is Border { DataContext: QuizAttemptRowViewModel row } border
+        visual is Border { DataContext: IAttemptRowItem row } border
         && row.RunId == runId
         && border.Classes.Contains("attempt-item");
 

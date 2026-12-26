@@ -64,14 +64,20 @@ public sealed class ClientHostNameResolver : BackgroundService
         return trimmed;
     }
 
-    public void Enqueue(Guid attemptId, string? ipAddress, bool bypassMissCache = false)
+    public void Enqueue(Guid attemptId, string? ipAddress, bool bypassMissCache = false) =>
+        EnqueueCore(AttemptKind.Quiz, attemptId, ipAddress, bypassMissCache);
+
+    public void EnqueueTyping(Guid attemptId, string? ipAddress, bool bypassMissCache = false) =>
+        EnqueueCore(AttemptKind.Typing, attemptId, ipAddress, bypassMissCache);
+
+    private void EnqueueCore(AttemptKind kind, Guid attemptId, string? ipAddress, bool bypassMissCache)
     {
         if (attemptId == Guid.Empty || string.IsNullOrWhiteSpace(ipAddress))
         {
             return;
         }
 
-        _channel.Writer.TryWrite(new ResolveRequest(attemptId, ipAddress.Trim(), bypassMissCache));
+        _channel.Writer.TryWrite(new ResolveRequest(kind, attemptId, ipAddress.Trim(), bypassMissCache));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -119,6 +125,17 @@ public sealed class ClientHostNameResolver : BackgroundService
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();
+        if (request.Kind == AttemptKind.Typing)
+        {
+            var typingRepo = scope.ServiceProvider.GetRequiredService<ITypingAttemptRepository>();
+            await typingRepo.TryUpdateClientHostName(
+                request.AttemptId,
+                request.IpAddress,
+                hostName,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var repository = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
         await repository.TryUpdateClientHostName(
             request.AttemptId,
@@ -192,7 +209,13 @@ public sealed class ClientHostNameResolver : BackgroundService
         _ipCache[ipAddress] = new CacheEntry(hostName, now + ttl);
     }
 
-    private readonly record struct ResolveRequest(Guid AttemptId, string IpAddress, bool BypassMissCache);
+    private enum AttemptKind
+    {
+        Quiz,
+        Typing
+    }
+
+    private readonly record struct ResolveRequest(AttemptKind Kind, Guid AttemptId, string IpAddress, bool BypassMissCache);
 
     private readonly record struct CacheEntry(string? HostName, DateTimeOffset ExpiresAt);
 }

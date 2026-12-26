@@ -31,11 +31,28 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
         CancellationToken cancellationToken = default)
     {
         var items = await _db.TypingTexts.AsNoTracking().ToListAsync(cancellationToken);
+        // SQLite cannot translate MAX/ORDER BY over DateTimeOffset; aggregate attempts in memory.
+        var attempts = await _db.TypingAttempts
+            .AsNoTracking()
+            .Select(attempt => new AttemptActivityRow(attempt.TypingTextId, attempt.SubmittedAt ?? attempt.OpenedAt))
+            .ToListAsync(cancellationToken);
+
+        var lastAttemptByText = new Dictionary<Guid, DateTimeOffset>();
+        foreach (var attempt in attempts)
+        {
+            if (!lastAttemptByText.TryGetValue(attempt.TypingTextId, out var existing)
+                || attempt.ActivityAt > existing)
+            {
+                lastAttemptByText[attempt.TypingTextId] = attempt.ActivityAt;
+            }
+        }
+
         return items
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item =>
             {
                 var stats = TypingTextNormalizer.ComputeStats(item.Body);
+                var lastAt = lastAttemptByText.TryGetValue(item.Id, out var found) ? found : (DateTimeOffset?)null;
                 return new TypingTextLibraryEntry(
                     item.Id,
                     item.Title,
@@ -46,7 +63,10 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
                     stats.WordCount,
                     TypingReadiness.Check(item).IsReady,
                     item.CreatedAt,
-                    item.UpdatedAt);
+                    item.UpdatedAt,
+                    item.Mode,
+                    item.AllowHints,
+                    lastAt);
             })
             .ToList();
     }
@@ -82,6 +102,13 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
 
     public async Task Remove(TypingText text, CancellationToken cancellationToken = default)
     {
+        await _db.TypingAttempts
+            .Where(attempt => attempt.TypingTextId == text.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await _db.TypingRuns
+            .Where(run => run.TypingTextId == text.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        DetachDependents([text.Id]);
         _db.TypingTexts.Remove(text);
         await SaveChanges(cancellationToken);
     }
@@ -91,10 +118,40 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
         var items = await _db.TypingTexts
             .Where(item => item.FolderId == folderId)
             .ToListAsync(cancellationToken);
+        if (items.Count > 0)
+        {
+            var ids = items.Select(item => item.Id).ToList();
+            await _db.TypingAttempts
+                .Where(attempt => ids.Contains(attempt.TypingTextId))
+                .ExecuteDeleteAsync(cancellationToken);
+            await _db.TypingRuns
+                .Where(run => ids.Contains(run.TypingTextId))
+                .ExecuteDeleteAsync(cancellationToken);
+            DetachDependents(ids);
+        }
 
         _db.TypingTexts.RemoveRange(items);
         await SaveChanges(cancellationToken);
     }
+
+    private void DetachDependents(IReadOnlyCollection<Guid> textIds)
+    {
+        foreach (var entry in _db.ChangeTracker.Entries<TypingAttempt>()
+                     .Where(item => textIds.Contains(item.Entity.TypingTextId))
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        foreach (var entry in _db.ChangeTracker.Entries<TypingRun>()
+                     .Where(item => textIds.Contains(item.Entity.TypingTextId))
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
+
+    private sealed record AttemptActivityRow(Guid TypingTextId, DateTimeOffset ActivityAt);
 
     public async Task RemoveFolder(TypingFolder folder, CancellationToken cancellationToken = default)
     {

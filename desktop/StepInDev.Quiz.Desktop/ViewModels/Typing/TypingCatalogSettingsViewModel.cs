@@ -90,8 +90,9 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         var builtIn = await _shell.Services.For<IBuiltInTypingTexts>().UseAsync(source => Task.FromResult(source.All));
         var custom = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         _builtInCounts = LanguageCounts.From(builtIn.Select(text => text.Language));
-        _customTotalCount = custom.Count;
-        var readyCustom = custom.Where(entry => entry.IsReady).ToList();
+        var practiceCustom = custom.Where(entry => entry.Mode == TypingMode.Practice).ToList();
+        _customTotalCount = practiceCustom.Count;
+        var readyCustom = practiceCustom.Where(entry => entry.IsReady).ToList();
         _customReadyTotalCount = readyCustom.Count;
         _customReadyCounts = LanguageCounts.From(readyCustom.Select(entry => entry.Language));
     }

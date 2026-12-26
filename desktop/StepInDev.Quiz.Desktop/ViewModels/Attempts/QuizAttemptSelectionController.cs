@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Attempts;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -26,12 +26,12 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
 
     public string SelectionSummaryText => $"Выбрано: {SelectedCount}";
 
-    public IReadOnlyList<Guid> GetSelectedIds(IReadOnlyList<QuizAttemptRowViewModel> attempts) =>
+    public IReadOnlyList<Guid> GetSelectedIds(IReadOnlyList<IAttemptRowItem> attempts) =>
         attempts.Where(row => _selectedIds.Contains(row.Id)).Select(row => row.Id).ToList();
 
     public void ToggleRow(
-        QuizAttemptRowViewModel row,
-        IReadOnlyList<QuizAttemptRowViewModel> attempts,
+        IAttemptRowItem row,
+        IReadOnlyList<IAttemptRowItem> attempts,
         bool isShiftHeld)
     {
         ArgumentNullException.ThrowIfNull(row);
@@ -48,7 +48,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     }
 
     public void ToggleAll(
-        IReadOnlyList<QuizAttemptRowViewModel> attempts)
+        IReadOnlyList<IAttemptRowItem> attempts)
     {
         if (attempts.Count == 0)
         {
@@ -65,7 +65,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
         SyncState(attempts);
     }
 
-    public void Clear(IReadOnlyList<QuizAttemptRowViewModel> attempts)
+    public void Clear(IReadOnlyList<IAttemptRowItem> attempts)
     {
         _selectedIds.Clear();
         _anchorId = null;
@@ -80,7 +80,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
 
     public void Forget(
         IReadOnlyList<Guid> attemptIds,
-        IReadOnlyList<QuizAttemptRowViewModel> attempts)
+        IReadOnlyList<IAttemptRowItem> attempts)
     {
         foreach (var id in attemptIds)
         {
@@ -101,7 +101,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     }
 
     public void Reconcile(
-        IReadOnlyList<QuizAttemptRowViewModel> attempts)
+        IReadOnlyList<IAttemptRowItem> attempts)
     {
         var visibleIds = attempts.Select(row => row.Id).ToHashSet();
         _selectedIds.IntersectWith(visibleIds);
@@ -123,8 +123,8 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     /// already belong to it (e.g. a mixed selection in «Все» can go anywhere).
     /// </summary>
     public static IReadOnlyList<QuizRunOptionViewModel> BuildMoveTargetsFor(
-        IReadOnlyList<QuizAttemptRowViewModel> targets,
-        IReadOnlyList<QuizRunSummary> runs)
+        IReadOnlyList<IAttemptRowItem> targets,
+        IReadOnlyList<IAttemptRunSummary> runs)
     {
         if (targets.Count == 0)
         {
@@ -138,7 +138,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
             .ToList();
     }
 
-    private bool TryToggleRange(QuizAttemptRowViewModel row, IReadOnlyList<QuizAttemptRowViewModel> attempts)
+    private bool TryToggleRange(IAttemptRowItem row, IReadOnlyList<IAttemptRowItem> attempts)
     {
         if (_anchorId is not Guid anchorId)
         {
@@ -163,7 +163,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
         return true;
     }
 
-    private void SetRowSelected(QuizAttemptRowViewModel row, bool selected)
+    private void SetRowSelected(IAttemptRowItem row, bool selected)
     {
         if (selected)
         {
@@ -178,13 +178,13 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     }
 
     private void SyncState(
-        IReadOnlyList<QuizAttemptRowViewModel> attempts)
+        IReadOnlyList<IAttemptRowItem> attempts)
     {
         SelectedCount = _selectedIds.Count;
         SelectAllState = ComputeSelectAllState(attempts);
     }
 
-    private bool? ComputeSelectAllState(IReadOnlyList<QuizAttemptRowViewModel> attempts)
+    private bool? ComputeSelectAllState(IReadOnlyList<IAttemptRowItem> attempts)
     {
         if (attempts.Count == 0)
         {
@@ -200,7 +200,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
         return selectedVisible == attempts.Count ? true : null;
     }
 
-    private static int IndexOf(IReadOnlyList<QuizAttemptRowViewModel> attempts, Guid attemptId)
+    private static int IndexOf(IReadOnlyList<IAttemptRowItem> attempts, Guid attemptId)
     {
         for (var i = 0; i < attempts.Count; i++)
         {

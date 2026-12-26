@@ -38,6 +38,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Title = details.Title;
         Language = details.Language;
         Body = details.Body;
+        Mode = details.Mode;
+        AllowHints = details.AllowHints;
         _suppress = false;
         RefreshReadiness();
     }
@@ -62,6 +64,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         Title = text.Title;
         Language = text.Language;
         Body = text.Body;
+        Mode = TypingMode.Practice;
+        AllowHints = true;
         _suppress = false;
         RefreshReadiness();
     }
@@ -390,8 +394,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         var title = Title;
         var language = Language;
         var body = Body;
+        var mode = Mode;
+        var allowHints = AllowHints;
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
-            service.Update(Id, title, language, body, cancellationToken));
+            service.Update(Id, title, language, body, mode, allowHints, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         if (editVersion != _editVersion)
         {
@@ -400,6 +406,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _dirty = false;
         _workspace.MarkTextSaved(Id);
+        _workspace.AttemptsPanel.RefreshNow();
     }
 
     private void RefreshReadiness()

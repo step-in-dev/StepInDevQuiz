@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Application.Attempts;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record QuizRunSummary(
@@ -8,7 +10,7 @@ public sealed record QuizRunSummary(
     bool IsActive,
     int AttemptCount,
     int SubmittedCount,
-    DateTimeOffset? LatestActivityAt);
+    DateTimeOffset? LatestActivityAt) : IAttemptRunSummary;
 
 public sealed record QuizRunsOverview(
     IReadOnlyList<QuizRunSummary> Runs,

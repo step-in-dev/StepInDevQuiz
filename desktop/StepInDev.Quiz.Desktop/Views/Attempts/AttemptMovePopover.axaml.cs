@@ -14,7 +14,7 @@ namespace StepInDev.Quiz.Desktop.Views;
 /// </summary>
 public partial class AttemptMovePopover : UserControl
 {
-    private QuizAttemptsPanelViewModel? _panel;
+    private IAttemptsPanelHost? _panel;
     private IReadOnlyList<Guid> _attemptIds = [];
     private Action? _close;
 
@@ -25,8 +25,8 @@ public partial class AttemptMovePopover : UserControl
 
     public static void ShowAt(
         Control anchor,
-        QuizAttemptsPanelViewModel panel,
-        IReadOnlyList<QuizAttemptRowViewModel> rows)
+        IAttemptsPanelHost panel,
+        IReadOnlyList<IAttemptRowItem> rows)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(panel);
@@ -48,8 +48,8 @@ public partial class AttemptMovePopover : UserControl
     }
 
     public void Configure(
-        QuizAttemptsPanelViewModel panel,
-        IReadOnlyList<QuizAttemptRowViewModel> rows,
+        IAttemptsPanelHost panel,
+        IReadOnlyList<IAttemptRowItem> rows,
         Action close)
     {
         ArgumentNullException.ThrowIfNull(panel);

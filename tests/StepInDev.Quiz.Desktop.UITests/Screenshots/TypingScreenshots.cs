@@ -414,6 +414,65 @@ public sealed class TypingScreenshots
     }
 
 
+    [AvaloniaTest]
+    public async Task TypingWorkspace_ControlEditorAndResults()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Контроль скорости",
+            TypingLanguage.Ru,
+            "Кот сидит на тёплом окне и смотрит на осенний сад.",
+            "CTRL01",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            TypingMode.Control,
+            AllowHints: false);
+        host.TypingTexts.Seed(details);
+        var run1Id = Guid.NewGuid();
+        var run2Id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run1Id, details.Id, "8А", now.AddMinutes(-15), IsActive: true, 0, 0, null));
+        host.TypingRuns.Runs.Add(new TypingRunSummary(run2Id, details.Id, "8Б", now.AddDays(-1), IsActive: false, 0, 0, null));
+        host.TypingAttempts.Items.AddRange(
+        [
+            new TypingAttemptSummary(
+                Guid.NewGuid(), "Иванова Мария", Domain.Attempts.QuizAttemptStatus.Submitted,
+                now.AddMinutes(-8), now.AddMinutes(-7), now.AddMinutes(-7),
+                50, 50, 15_000, 1, 200, 98.0, "ё", "10.0.0.11", "lab-01.school", run1Id),
+            new TypingAttemptSummary(
+                Guid.NewGuid(), "Петров Алексей", Domain.Attempts.QuizAttemptStatus.Opened,
+                now.AddMinutes(-2), null, now.AddSeconds(-5),
+                32, 50, null, null, null, null, null, "10.0.0.12", "lab-02.school", run1Id),
+            new TypingAttemptSummary(
+                Guid.NewGuid(), "Сидорова Анна", Domain.Attempts.QuizAttemptStatus.Submitted,
+                now.AddDays(-1), now.AddDays(-1).AddMinutes(1), now.AddDays(-1).AddMinutes(1),
+                50, 50, 20_000, 3, 150, 94.3, "т ,", "10.0.0.14", null, run2Id)
+        ]);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.IsControlMode, Is.True);
+        Assert.That(editor.HintsText, Is.EqualTo("Без подсказок"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-control-editor"));
+
+        editor.SelectResultsTabCommand.Execute(null);
+        for (var i = 0; i < 40 && !host.Shell.TypingWorkspace.AttemptsPanel.HasAttempts; i++)
+        {
+            await Task.Delay(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.That(host.Shell.TypingWorkspace.AttemptsPanel.HasAttempts, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-control-results"));
+    }
+
     private static int TopLevelCount(TreeView tree) =>
         tree.ItemsPanelRoot?.Children.Count
         ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");

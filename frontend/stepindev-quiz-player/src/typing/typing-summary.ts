@@ -1,5 +1,7 @@
+import type { SubmitOutcome } from './typing-control';
 import { computeMetrics, type TypingState } from './typing-engine';
 import type { TypingCatalogNav } from './typing-render';
+import type { TypingControlSession } from './typing-session-element';
 
 export function showTypingSummary(
   summary: HTMLElement,
@@ -7,7 +9,7 @@ export function showTypingSummary(
   nav: TypingCatalogNav,
   restart: () => void,
 ): void {
-  const metrics = computeMetrics(state, Date.now());
+  const metrics = computeMetrics(state, state.finishedAtMs ?? Date.now());
   summary.hidden = false;
   summary.replaceChildren();
   const title = summary.ownerDocument.createElement('h2');
@@ -28,6 +30,99 @@ export function showTypingSummary(
     actions.append(actionButton(summary.ownerDocument, 'К списку текстов', nav.onBack));
   }
   summary.append(actions);
+}
+
+export function showControlSendingSummary(
+  summary: HTMLElement,
+  session: TypingControlSession,
+): void {
+  summary.hidden = false;
+  summary.replaceChildren();
+  const doc = summary.ownerDocument;
+  const title = doc.createElement('h2');
+  title.textContent = 'Отправка результата…';
+  summary.append(title);
+  if (session.fullName) {
+    const student = doc.createElement('p');
+    student.className = 'summary-student';
+    student.textContent = session.fullName;
+    summary.append(student);
+  }
+}
+
+export function showControlSubmitOutcome(
+  summary: HTMLElement,
+  session: TypingControlSession,
+  outcome: SubmitOutcome,
+  onRetry: () => void,
+): void {
+  summary.hidden = false;
+  summary.replaceChildren();
+  const doc = summary.ownerDocument;
+
+  if (outcome.kind === 'already-submitted') {
+    const title = doc.createElement('h2');
+    title.textContent = 'Результат уже отправлен';
+    const note = doc.createElement('p');
+    note.className = 'weak-chars';
+    note.textContent = 'Чтобы пройти ещё раз, откройте текст в новой вкладке.';
+    summary.append(title, note);
+    return;
+  }
+
+  if (outcome.kind === 'error') {
+    const title = doc.createElement('h2');
+    title.textContent = 'Ошибка отправки';
+    const message = doc.createElement('p');
+    message.className = 'typing-error-inline';
+    message.textContent = outcome.message;
+    const actions = doc.createElement('div');
+    actions.className = 'summary-actions';
+    actions.append(actionButton(doc, 'Отправить ещё раз', onRetry, true));
+    summary.append(title, message, actions);
+    return;
+  }
+
+  const { result } = outcome;
+  const title = doc.createElement('h2');
+  title.textContent = 'Результат отправлен';
+  summary.append(title);
+  if (session.fullName) {
+    const student = doc.createElement('p');
+    student.className = 'summary-student';
+    student.textContent = session.fullName;
+    summary.append(student);
+  }
+
+  const cards = doc.createElement('div');
+  cards.className = 'summary-metrics';
+  cards.append(
+    metricCard(doc, 'Скорость', `${result.cpm} зн/мин`),
+    metricCard(doc, 'Точность', `${result.accuracy}%`),
+  );
+  const secondary = doc.createElement('p');
+  secondary.className = 'summary-secondary';
+  secondary.textContent = `Ошибки: ${result.errorCount} · Время: ${formatElapsed(result.elapsedMs)}`;
+  summary.append(cards, secondary);
+  if (result.weakChars.length > 0) {
+    const weak = doc.createElement('p');
+    weak.className = 'weak-chars';
+    weak.textContent = `Чаще ошибались: ${result.weakChars.join(' ')}`;
+    summary.append(weak);
+  }
+}
+
+function metricCard(doc: Document, label: string, value: string): HTMLElement {
+  const card = doc.createElement('div');
+  card.className = 'summary-metric-card';
+  const labelEl = doc.createElement('span');
+  labelEl.className = 'summary-metric-label';
+  labelEl.textContent = label;
+  const valueEl = doc.createElement('strong');
+  valueEl.className = 'summary-metric-value';
+  valueEl.textContent = value;
+  card.append(labelEl, valueEl);
+  return card;
 }
 
 function actionButton(

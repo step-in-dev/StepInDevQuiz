@@ -6,7 +6,7 @@ using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class QuizAttemptRowViewModel : ViewModelBase
+public partial class QuizAttemptRowViewModel : ViewModelBase, IAttemptRowItem
 {
     private readonly Func<MarkScaleContent?>? _markScale;
 
@@ -235,55 +235,17 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ? count.ToString(CultureInfo.CurrentCulture)
             : "—";
 
-    public string ClientComputerText
-    {
-        get
-        {
-            if (!string.IsNullOrWhiteSpace(ClientHostName))
-            {
-                return FormatShortHostName(ClientHostName);
-            }
+    public string ClientComputerText =>
+        AttemptStatusFormat.FormatClientComputer(ClientHostName, ClientIpAddress);
 
-            return string.IsNullOrWhiteSpace(ClientIpAddress) ? "—" : ClientIpAddress;
-        }
-    }
-
-    public string? ClientComputerTooltipText
-    {
-        get
-        {
-            var hasHost = !string.IsNullOrWhiteSpace(ClientHostName);
-            var hasIp = !string.IsNullOrWhiteSpace(ClientIpAddress);
-            if (hasHost && hasIp)
-            {
-                return $"{ClientHostName}{Environment.NewLine}{ClientIpAddress}";
-            }
-
-            if (hasHost)
-            {
-                return ClientHostName;
-            }
-
-            return hasIp ? ClientIpAddress : null;
-        }
-    }
+    public string? ClientComputerTooltipText =>
+        AttemptStatusFormat.FormatClientComputerTooltip(ClientHostName, ClientIpAddress);
 
     public string DisplayTimeText =>
-        (SubmittedAt ?? OpenedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        AttemptStatusFormat.FormatDisplayTime(OpenedAt, SubmittedAt);
 
-    public string TimeTooltipText
-    {
-        get
-        {
-            var opened = $"Открыт: {OpenedAtText}";
-            var text = SubmittedAt is null
-                ? opened
-                : $"{opened}{Environment.NewLine}Отправлен: {SubmittedAtText}";
-            return string.IsNullOrWhiteSpace(RunLabel)
-                ? text
-                : $"{text}{Environment.NewLine}Группа: {RunLabel}";
-        }
-    }
+    public string TimeTooltipText =>
+        AttemptStatusFormat.FormatTimeTooltip(OpenedAt, SubmittedAt, RunLabel);
 
     public bool CanViewAnswers => Correct is not null && Total is not null;
 
@@ -303,12 +265,6 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             QuestionCount,
             RunId,
             ClientHostName);
-
-    private static string FormatShortHostName(string hostName)
-    {
-        var dot = hostName.IndexOf('.');
-        return dot > 0 ? hostName[..dot] : hostName;
-    }
 
     private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
         (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt, RunId)

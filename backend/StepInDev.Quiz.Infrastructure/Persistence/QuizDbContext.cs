@@ -20,6 +20,8 @@ public class QuizDbContext : DbContext
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Crossword))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(CrosswordFolder))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingText))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingRun))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingAttempt))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingFolder))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingCatalogConfig))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(JoinCodeRecord))]
@@ -49,6 +51,10 @@ public class QuizDbContext : DbContext
     public DbSet<CrosswordFolder> CrosswordFolders => Set<CrosswordFolder>();
 
     public DbSet<TypingText> TypingTexts => Set<TypingText>();
+
+    public DbSet<TypingRun> TypingRuns => Set<TypingRun>();
+
+    public DbSet<TypingAttempt> TypingAttempts => Set<TypingAttempt>();
 
     public DbSet<TypingFolder> TypingFolders => Set<TypingFolder>();
 
@@ -80,6 +86,8 @@ public class QuizDbContext : DbContext
         modelBuilder.ApplyConfiguration(new CrosswordConfiguration());
         modelBuilder.ApplyConfiguration(new TypingFolderConfiguration());
         modelBuilder.ApplyConfiguration(new TypingTextConfiguration());
+        modelBuilder.ApplyConfiguration(new TypingRunConfiguration());
+        modelBuilder.ApplyConfiguration(new TypingAttemptConfiguration());
         modelBuilder.ApplyConfiguration(new TypingCatalogConfigConfiguration());
         modelBuilder.ApplyConfiguration(new JoinCodeConfiguration());
         base.OnModelCreating(modelBuilder);

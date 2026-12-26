@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -9,7 +10,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 /// state machine lives in <see cref="QuizAttemptSelectionController"/>; this
 /// partial only wires it to services, toasts, and view-change clearing.
 /// </summary>
-public sealed partial class QuizAttemptsPanelViewModel
+public sealed partial class QuizAttemptsPanelViewModel : IAttemptsPanelHost
 {
     public QuizAttemptSelectionController Selection { get; } = new();
 
@@ -62,6 +63,35 @@ public sealed partial class QuizAttemptsPanelViewModel
     internal IReadOnlyList<QuizRunOptionViewModel> GetMoveTargetsFor(
         IReadOnlyList<QuizAttemptRowViewModel> rows) =>
         QuizAttemptSelectionController.BuildMoveTargetsFor(rows, RunsController.Summaries);
+
+    ICommand IAttemptsPanelHost.SelectRunByIdCommand => SelectRunByIdCommand;
+
+    ICommand IAttemptsPanelHost.SelectActiveRunCommand => SelectActiveRunCommand;
+
+    ICommand IAttemptsPanelHost.StartNewRunCommand => StartNewRunCommand;
+
+    ICommand IAttemptsPanelHost.RenameRunCommand => RenameRunCommand;
+
+    ICommand IAttemptsPanelHost.SetActiveRunCommand => SetActiveRunCommand;
+
+    ICommand IAttemptsPanelHost.DeleteRunCommand => DeleteRunCommand;
+
+    ICommand IAttemptsPanelHost.ClearSelectionCommand => ClearSelectionCommand;
+
+    ICommand IAttemptsPanelHost.DeleteSelectedAttemptsCommand => DeleteSelectedAttemptsCommand;
+
+    IReadOnlyList<IAttemptRowItem> IAttemptsPanelHost.ResolveActionRows(IAttemptRowItem? pivot) =>
+        ResolveActionRows(pivot as QuizAttemptRowViewModel);
+
+    IReadOnlyList<QuizRunOptionViewModel> IAttemptsPanelHost.GetMoveTargetsFor(
+        IReadOnlyList<IAttemptRowItem> rows) =>
+        QuizAttemptSelectionController.BuildMoveTargetsFor(rows, RunsController.Summaries);
+
+    Task IAttemptsPanelHost.MoveAttemptsToRunAsync(IReadOnlyList<Guid> attemptIds, Guid targetRunId) =>
+        MoveAttemptsToRunAsync(attemptIds, targetRunId);
+
+    Task IAttemptsPanelHost.MoveAttemptsToNewRunAsync(IReadOnlyList<Guid> attemptIds, string? name) =>
+        MoveAttemptsToNewRunAsync(attemptIds, name);
 
     [RelayCommand]
     private async Task DeleteSelectedAttemptsAsync()
@@ -151,7 +181,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             ? $"Не удалось перенести результат: {FormatExceptionDetail(ex)}"
             : $"Не удалось перенести результаты: {FormatExceptionDetail(ex)}";
 
-    private static string FormatMoveToast(
+    internal static string FormatMoveToast(
         string? singleName,
         int requestedCount,
         int moved,

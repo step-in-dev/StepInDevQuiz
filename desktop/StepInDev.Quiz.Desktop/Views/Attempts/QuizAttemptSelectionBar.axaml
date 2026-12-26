@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptSelectionBar"
-             x:DataType="vm:QuizAttemptsPanelViewModel"
+             x:DataType="vm:IAttemptsPanelHost"
              x:Name="Root">
     <Border Classes="selection-bar">
         <Grid ColumnDefinitions="Auto,*"

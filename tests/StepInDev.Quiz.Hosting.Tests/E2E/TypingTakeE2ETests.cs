@@ -248,6 +248,43 @@ public sealed class TypingTakeE2ETests
         await AssertHintsVisible(root.Locator("stepindev-typing"));
     }
 
+    [Test]
+    public async Task ControlText_NameGateHidesHintsSubmitsAndLocksReload()
+    {
+        const string body = "кот сидит дома.";
+        var text = await SeedControlText(body, allowHints: false);
+
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{text.Code}");
+        var session = _page.Locator("stepindev-typing-session");
+        await Assertions.Expect(session.Locator("input[name='fullName']")).ToBeVisibleAsync();
+        await session.Locator("input[name='fullName']").FillAsync("Иванов Иван");
+        await session.Locator("button[type='submit']").ClickAsync();
+
+        var typing = _page.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator(".typing-input")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".hud-toggles")).ToBeHiddenAsync();
+        await Assertions.Expect(typing.Locator(".control-badge")).ToContainTextAsync("Иванов Иван");
+
+        await TypeBody(_page, body);
+        var summary = typing.Locator(".summary");
+        await Assertions.Expect(summary.Locator("h2")).ToHaveTextAsync("Результат отправлен");
+        await Assertions.Expect(summary).ToContainTextAsync("зн/мин");
+        await Assertions.Expect(summary.GetByRole(AriaRole.Button, new() { Name = "Повторить" })).ToHaveCountAsync(0);
+
+        await _page.ReloadAsync();
+        await Assertions.Expect(session).ToContainTextAsync(
+            "Вы уже отправили результат по этой попытке. Чтобы пройти ещё раз, откройте текст в новой вкладке.");
+    }
+
+    private async Task<TypingTextDetails> SeedControlText(string body, bool allowHints)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ITypingTextService>();
+        var id = await service.Create("Контроль", TypingLanguage.Ru, body, folderId: null);
+        await service.Update(id, "Контроль", TypingLanguage.Ru, body, TypingMode.Control, allowHints);
+        return await service.GetById(id);
+    }
+
     private static async Task TypeBody(IPage page, string body)
     {
         foreach (var ch in body)

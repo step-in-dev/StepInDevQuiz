@@ -1,5 +1,7 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Application.Typing;
@@ -7,18 +9,22 @@ namespace StepInDev.Quiz.Application.Typing;
 public sealed class TypingTakingService : ITypingTakingService
 {
     private readonly ITypingTextRepository _repository;
+    private readonly ITypingAttemptRepository _attempts;
     private readonly IBuiltInTypingTexts _builtIn;
 
     public TypingTakingService(
         ITypingTextRepository repository,
+        ITypingAttemptRepository attempts,
         IBuiltInTypingTexts builtIn)
     {
         _repository = repository;
+        _attempts = attempts;
         _builtIn = builtIn;
     }
 
     public async Task<StudentTypingTextDocument> GetStudentText(
         string code,
+        Guid? attemptId = null,
         CancellationToken cancellationToken = default)
     {
         var normalized = JoinCode.TryNormalize(code)
@@ -32,13 +38,18 @@ public sealed class TypingTakingService : ITypingTakingService
         }
 
         var custom = await _repository.GetByCode(normalized, cancellationToken);
-        if (custom is not null)
+        if (custom is null)
         {
-            EnsureReady(custom);
-            return ToCustomDocument(custom);
+            throw TypingTextNotFoundException.ForCode(normalized);
         }
 
-        throw TypingTextNotFoundException.ForCode(normalized);
+        EnsureReady(custom);
+        if (custom.Mode == TypingMode.Control)
+        {
+            await EnsureOpenAttempt(custom, attemptId, cancellationToken);
+        }
+
+        return ToCustomDocument(custom);
     }
 
     public async Task<StudentTypingCatalogDocument> GetStudentCatalog(
@@ -74,6 +85,7 @@ public sealed class TypingTakingService : ITypingTakingService
         {
             var custom = await _repository.GetById(customId, cancellationToken);
             if (custom is not null
+                && custom.Mode == TypingMode.Practice
                 && IsLanguageEnabled(config, custom.Language)
                 && TypingReadiness.Check(custom).IsReady)
             {
@@ -126,7 +138,10 @@ public sealed class TypingTakingService : ITypingTakingService
     {
         var allCustom = await _repository.ListAllCustom(cancellationToken);
         return allCustom
-            .Where(text => IsLanguageEnabled(config, text.Language) && TypingReadiness.Check(text).IsReady)
+            .Where(text =>
+                text.Mode == TypingMode.Practice
+                && IsLanguageEnabled(config, text.Language)
+                && TypingReadiness.Check(text).IsReady)
             .OrderBy(text => TypingText.DisplayTitle(text.Title), StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(text => text.Id)
             .GroupBy(text => text.Language)
@@ -168,6 +183,29 @@ public sealed class TypingTakingService : ITypingTakingService
         }
     }
 
+    private async Task EnsureOpenAttempt(
+        TypingText text,
+        Guid? attemptId,
+        CancellationToken cancellationToken)
+    {
+        if (attemptId is not Guid id || id == Guid.Empty)
+        {
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+        }
+
+        var attempt = await _attempts.GetById(id, cancellationToken)
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+        if (attempt.TypingTextId != text.Id)
+        {
+            throw new QuizAttemptInvalidException("Попытка относится к другому тексту.");
+        }
+
+        if (attempt.Status == QuizAttemptStatus.Submitted)
+        {
+            throw new QuizAttemptConflictException("Попытка уже отправлена.");
+        }
+    }
+
     private static void EnsureReady(TypingText text)
     {
         var readiness = TypingReadiness.Check(text);
@@ -184,14 +222,16 @@ public sealed class TypingTakingService : ITypingTakingService
             text.Id.ToString(),
             TypingText.DisplayTitle(text.Title),
             TypingCopy.LanguageCode(text.Language),
-            TypingTextNormalizer.NormalizeSpaces(text.Body));
+            TypingTextNormalizer.NormalizeSpaces(text.Body),
+            AllowHints: text.Mode == TypingMode.Practice || text.AllowHints);
 
     private static StudentTypingTextDocument ToBuiltInDocument(BuiltInTypingText text) =>
         new(
             text.Id,
             text.Title,
             TypingCopy.LanguageCode(text.Language),
-            text.Body);
+            text.Body,
+            AllowHints: true);
 
     private static StudentTypingCatalogItem ToBuiltInItem(BuiltInTypingText text) =>
         new(

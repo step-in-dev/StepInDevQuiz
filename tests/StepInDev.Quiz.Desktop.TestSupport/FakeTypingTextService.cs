@@ -60,7 +60,9 @@ public sealed class FakeTypingTextService : ITypingTextService
             text.Code,
             text.FolderId,
             text.CreatedAt,
-            text.UpdatedAt);
+            text.UpdatedAt,
+            text.Mode,
+            text.AllowHints);
         return Task.FromResult(text.Id);
     }
 
@@ -69,6 +71,8 @@ public sealed class FakeTypingTextService : ITypingTextService
         string title,
         TypingLanguage language,
         string body,
+        TypingMode mode = TypingMode.Practice,
+        bool allowHints = false,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -92,12 +96,14 @@ public sealed class FakeTypingTextService : ITypingTextService
             existing.FolderId,
             TimeProvider.System,
             existing.Code);
-        text.Update(title, language, body, DateTimeOffset.UtcNow);
+        text.Update(title, language, body, DateTimeOffset.UtcNow, mode, allowHints);
         _items[id] = existing with
         {
             Title = text.Title,
             Language = text.Language,
             Body = text.Body,
+            Mode = text.Mode,
+            AllowHints = text.AllowHints,
             UpdatedAt = text.UpdatedAt
         };
     }
@@ -156,7 +162,9 @@ public sealed class FakeTypingTextService : ITypingTextService
                     stats.WordCount,
                     TypingReadiness.Check(item.Body, item.Language).IsReady,
                     item.CreatedAt,
-                    item.UpdatedAt);
+                    item.UpdatedAt,
+                    item.Mode,
+                    item.AllowHints);
             })
             .ToList();
         return Task.FromResult(entries);

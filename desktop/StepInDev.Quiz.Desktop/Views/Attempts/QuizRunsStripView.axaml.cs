@@ -97,7 +97,7 @@ public partial class QuizRunsStripView : UserControl
         var pendingMoveIds = _pendingMoveAttemptIds;
         _pendingMoveAttemptIds = null;
         HideNewRunFlyout();
-        if (DataContext is not QuizAttemptsPanelViewModel panel)
+        if (DataContext is not IAttemptsPanelHost panel)
         {
             return;
         }
@@ -114,7 +114,7 @@ public partial class QuizRunsStripView : UserControl
 
     private void SyncChipsSubscription()
     {
-        var targetChips = (DataContext as QuizAttemptsPanelViewModel)?.RunsController.VisibleChips;
+        var targetChips = (DataContext as IAttemptsPanelHost)?.RunsController.VisibleChips;
         if (ReferenceEquals(targetChips, _subscribedChips))
         {
             return;

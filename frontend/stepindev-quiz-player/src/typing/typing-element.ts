@@ -10,6 +10,7 @@ import {
   renderTypingError,
   type TypingCatalogNav,
 } from './typing-render';
+import type { TypingControlSession } from './typing-session-element';
 
 export class StepindevTypingElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
@@ -42,6 +43,14 @@ export class StepindevTypingElement extends HTMLElement {
     this.#bootId += 1;
     this.#disposeRender();
     this.#renderHandle = renderTyping(this.#shadow, doc, nav);
+    this.#renderHandle.focus();
+  }
+
+  loadControlSession(doc: StudentTypingTextDocument, session: TypingControlSession): void {
+    this.#bootId += 1;
+    this.#syncedSrc = session.baseSrc;
+    this.#disposeRender();
+    this.#renderHandle = renderTyping(this.#shadow, doc, {}, session);
     this.#renderHandle.focus();
   }
 

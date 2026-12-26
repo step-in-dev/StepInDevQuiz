@@ -1,4 +1,4 @@
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Attempts;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -32,6 +32,6 @@ public sealed class QuizRunOptionViewModel
 
     public string CountText => $"({AttemptCount})";
 
-    public static QuizRunOptionViewModel FromRun(QuizRunSummary run) =>
+    public static QuizRunOptionViewModel FromRun(IAttemptRunSummary run) =>
         new(run.Id, QuizRunsController.FormatLabel(run), run.AttemptCount, run.IsActive);
 }

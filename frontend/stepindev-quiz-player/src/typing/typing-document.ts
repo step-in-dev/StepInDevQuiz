@@ -5,6 +5,7 @@ export interface StudentTypingTextDocument {
   title: string;
   language: TypingLanguage;
   body: string;
+  allowHints?: boolean;
 }
 
 export interface StudentTypingCatalogItem {
@@ -35,6 +36,7 @@ export function parseTypingTextDocument(raw: unknown): StudentTypingTextDocument
     title: requiredString(raw.title, 'Нужно название текста.'),
     language: parseLanguage(raw.language),
     body: requiredString(raw.body, 'Нужен текст для печати.'),
+    allowHints: typeof raw.allowHints === 'boolean' ? raw.allowHints : true,
   };
 }
 

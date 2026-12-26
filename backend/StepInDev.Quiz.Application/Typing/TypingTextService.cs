@@ -41,10 +41,12 @@ public sealed class TypingTextService : ITypingTextService
         string title,
         TypingLanguage language,
         string body,
+        TypingMode mode = TypingMode.Practice,
+        bool allowHints = false,
         CancellationToken cancellationToken = default)
     {
         var text = await RequireText(id, cancellationToken);
-        text.Update(title, language, body, _timeProvider.GetUtcNow());
+        text.Update(title, language, body, _timeProvider.GetUtcNow(), mode, allowHints);
         await _repository.SaveChanges(cancellationToken);
     }
 
@@ -128,5 +130,7 @@ public sealed class TypingTextService : ITypingTextService
             text.Code,
             text.FolderId,
             text.CreatedAt,
-            text.UpdatedAt);
+            text.UpdatedAt,
+            text.Mode,
+            text.AllowHints);
 }

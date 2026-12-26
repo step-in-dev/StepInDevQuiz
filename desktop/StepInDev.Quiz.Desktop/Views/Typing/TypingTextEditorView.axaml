@@ -96,6 +96,109 @@
             </controls:PairWrapPanel>
         </Border>
 
+        <Grid DockPanel.Dock="Top"
+              Margin="0,4,0,12"
+              ColumnDefinitions="Auto,Auto,*"
+              ColumnSpacing="8"
+              IsVisible="{Binding IsCustom}">
+            <Button Grid.Column="0"
+                    Classes="tab"
+                    Classes.active="{Binding IsTextTabSelected}"
+                    Content="Текст"
+                    Command="{Binding SelectTextTabCommand}" />
+            <Button Grid.Column="1"
+                    Classes="tab"
+                    Classes.active="{Binding IsResultsTabSelected}"
+                    Content="{Binding AttemptsPanel.TabHeader}"
+                    Command="{Binding SelectResultsTabCommand}" />
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Margin="0,0,4,0">
+                <Button x:Name="ModeBadge"
+                        Classes="setting-badge">
+                    <ToolTip.Tip>
+                        <StackPanel MaxWidth="320" Spacing="12">
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Контроль»</Bold>: сбор скорости и точности по попыткам учеников. Текст скрывается из «Каталога для учеников» и доступен только по своему коду
+                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Практика»</Bold>: свободная тренировка без сбора результатов; готовый текст может попадать в «Каталог для учеников»
+                            </TextBlock>
+                        </StackPanel>
+                    </ToolTip.Tip>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Практика"
+                                      Command="{Binding SetModeCommand}"
+                                      CommandParameter="{x:Static typing:TypingMode.Practice}"
+                                      ToggleType="Radio"
+                                      GroupName="TypingMode"
+                                      IsChecked="{Binding IsPracticeMode, Mode=OneWay}" />
+                            <MenuItem Header="Контроль"
+                                      Command="{Binding SetModeCommand}"
+                                      CommandParameter="{x:Static typing:TypingMode.Control}"
+                                      ToggleType="Radio"
+                                      GroupName="TypingMode"
+                                      IsChecked="{Binding IsControlMode, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
+                        <PathIcon Data="{StaticResource BookOpenIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding ModeText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Border Width="1"
+                        Height="22"
+                        Background="{StaticResource AppBorderBrush}"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding IsControlMode}" />
+                <Button x:Name="HintsBadge"
+                        Classes="setting-badge"
+                        IsVisible="{Binding IsControlMode}"
+                        ToolTip.Tip="Показывать ли ученику подсказки клавиатуры и зон пальцев во время контрольной печати">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Без подсказок"
+                                      Command="{Binding SetAllowHintsCommand}"
+                                      CommandParameter="{x:False}"
+                                      ToggleType="Radio"
+                                      GroupName="TypingHints"
+                                      IsChecked="{Binding !AllowHints, Mode=OneWay}" />
+                            <MenuItem Header="С подсказками"
+                                      Command="{Binding SetAllowHintsCommand}"
+                                      CommandParameter="{x:True}"
+                                      ToggleType="Radio"
+                                      GroupName="TypingHints"
+                                      IsChecked="{Binding AllowHints, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
+                        <PathIcon Data="{StaticResource KeyboardIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding HintsText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Panel>
+        <DockPanel IsVisible="{Binding IsTextTabSelected}">
         <Border DockPanel.Dock="Top"
                 IsVisible="{Binding IsBuiltIn}"
                 Background="{StaticResource AppStripeBrush}"
@@ -181,5 +284,9 @@
                      IsReadOnly="{Binding IsBuiltIn}"
                      PlaceholderText="Текст для печати" />
         </Border>
+        </DockPanel>
+        <ContentControl Content="{Binding AttemptsPanel}"
+                        IsVisible="{Binding IsResultsTabSelected}" />
+        </Panel>
     </DockPanel>
 </UserControl>

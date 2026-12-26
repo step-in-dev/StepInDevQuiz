@@ -18,6 +18,8 @@ public sealed class EditorTestHost : IDisposable
         CrosswordFolders = new FakeCrosswordFolderService();
         CrosswordPackage = new FakeCrosswordPackageService();
         TypingTexts = new FakeTypingTextService();
+        TypingAttempts = new FakeTypingAttemptService(TypingTexts);
+        TypingRuns = new FakeTypingRunService(TypingAttempts);
         TypingFolders = new FakeTypingFolderService(TypingTexts);
         TypingCatalog = new FakeTypingCatalogService();
         BuiltInTypingTexts = new BuiltInTypingTexts();
@@ -36,6 +38,8 @@ public sealed class EditorTestHost : IDisposable
         services.AddScoped<ICrosswordFolderService>(_ => CrosswordFolders);
         services.AddScoped<ICrosswordPackageService>(_ => CrosswordPackage);
         services.AddScoped<ITypingTextService>(_ => TypingTexts);
+        services.AddScoped<ITypingAttemptService>(_ => TypingAttempts);
+        services.AddScoped<ITypingRunService>(_ => TypingRuns);
         services.AddScoped<ITypingFolderService>(_ => TypingFolders);
         services.AddScoped<ITypingCatalogService>(_ => TypingCatalog);
         services.AddSingleton<IBuiltInTypingTexts>(_ => BuiltInTypingTexts);
@@ -68,6 +72,10 @@ public sealed class EditorTestHost : IDisposable
 
     public FakeTypingTextService TypingTexts { get; }
 
+    public FakeTypingAttemptService TypingAttempts { get; }
+
+    public FakeTypingRunService TypingRuns { get; }
+
     public FakeTypingFolderService TypingFolders { get; }
 
     public FakeTypingCatalogService TypingCatalog { get; }
@@ -95,6 +103,7 @@ public sealed class EditorTestHost : IDisposable
     public void Dispose()
     {
         Workspace.AttemptsPanel.Dispose();
+        Shell.TypingWorkspace.AttemptsPanel.Dispose();
         _provider.Dispose();
     }
 }

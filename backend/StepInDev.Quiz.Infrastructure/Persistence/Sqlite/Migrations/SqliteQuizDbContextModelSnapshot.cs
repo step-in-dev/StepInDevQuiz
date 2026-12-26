@@ -404,6 +404,84 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("QuizImages", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Accuracy")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ClientHostName")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClientIpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CorrectKeystrokes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Cpm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ElapsedMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ErrorCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ProgressUpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TotalChars")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TotalKeystrokes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TypedChars")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TypingTextId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WeakChars")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("TypingTextId");
+
+                    b.HasIndex("TypingTextId", "OpenedAt");
+
+                    b.HasIndex("TypingTextId", "RunId");
+
+                    b.ToTable("TypingAttempts", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingCatalogConfig", b =>
                 {
                     b.Property<int>("Id")
@@ -463,11 +541,51 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("TypingFolders", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<Guid>("TypingTextId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TypingTextId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TypingRuns_TypingTextId_Active")
+                        .HasFilter("\"IsActive\" = 1");
+
+                    b.HasIndex("TypingTextId", "CreatedAt")
+                        .HasDatabaseName("IX_TypingRuns_TypingTextId_CreatedAt");
+
+                    b.ToTable("TypingRuns", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingText", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("AllowHints")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Body")
                         .IsRequired()
@@ -485,6 +603,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
 
                     b.Property<int>("Language")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("Mode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -589,6 +712,30 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .WithMany()
                         .HasForeignKey("MarkScaleId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingAttempt", b =>
+                {
+                    b.HasOne("StepInDev.Quiz.Domain.Typing.TypingRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StepInDev.Quiz.Domain.Typing.TypingText", null)
+                        .WithMany()
+                        .HasForeignKey("TypingTextId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingRun", b =>
+                {
+                    b.HasOne("StepInDev.Quiz.Domain.Typing.TypingText", null)
+                        .WithMany()
+                        .HasForeignKey("TypingTextId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingText", b =>

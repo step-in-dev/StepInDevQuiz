@@ -40,6 +40,10 @@ public static class QuizEndpoints
 
         var typing = endpoints.MapGroup("/api/typing").AddEndpointFilter(filter);
         typing.MapGet("/texts/{code}", GetStudentTypingText);
+        typing.MapGet("/texts/{code}/taking", GetTypingTakingSettings);
+        typing.MapPost("/texts/{code}/attempts", CreateTypingAttempt);
+        typing.MapPost("/texts/{code}/progress", SaveTypingProgress);
+        typing.MapPost("/texts/{code}/submit", SubmitTypingAttempt);
         typing.MapGet("/catalog/{code}", GetStudentTypingCatalog);
         typing.MapGet("/catalog/{code}/texts/{itemId}", GetStudentTypingCatalogText);
 
@@ -48,12 +52,65 @@ public static class QuizEndpoints
 
     private static async Task<IResult> GetStudentTypingText(
         string code,
+        Guid? attemptId,
         HttpContext httpContext,
         ITypingTakingService taking,
         CancellationToken cancellationToken)
     {
         httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
-        return Results.Ok(await taking.GetStudentText(code, cancellationToken));
+        return Results.Ok(await taking.GetStudentText(code, attemptId, cancellationToken));
+    }
+
+    private static async Task<IResult> GetTypingTakingSettings(
+        string code,
+        HttpContext httpContext,
+        ITypingAttemptService attempts,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
+        return Results.Ok(await attempts.GetTakingSettings(code, cancellationToken));
+    }
+
+    private static async Task<IResult> CreateTypingAttempt(
+        string code,
+        CreateAttemptRequest request,
+        HttpContext httpContext,
+        ITypingAttemptService attempts,
+        ClientHostNameResolver hostNames,
+        CancellationToken cancellationToken)
+    {
+        var ip = ClientIp.From(httpContext);
+        var created = await attempts.CreateAttempt(code, request, ip, cancellationToken);
+        hostNames.EnqueueTyping(created.AttemptId, ip);
+        return Results.Ok(created);
+    }
+
+    private static async Task<IResult> SaveTypingProgress(
+        string code,
+        TypingProgressRequest request,
+        HttpContext httpContext,
+        ITypingAttemptService attempts,
+        ClientHostNameResolver hostNames,
+        CancellationToken cancellationToken)
+    {
+        var ip = ClientIp.From(httpContext);
+        await attempts.SaveProgress(code, request, ip, cancellationToken);
+        hostNames.EnqueueTyping(request.AttemptId, ip);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> SubmitTypingAttempt(
+        string code,
+        TypingSubmitRequest request,
+        HttpContext httpContext,
+        ITypingAttemptService attempts,
+        ClientHostNameResolver hostNames,
+        CancellationToken cancellationToken)
+    {
+        var ip = ClientIp.From(httpContext);
+        var response = await attempts.Submit(code, request, ip, cancellationToken);
+        hostNames.EnqueueTyping(request.AttemptId, ip, bypassMissCache: true);
+        return Results.Ok(response);
     }
 
     private static async Task<IResult> GetStudentTypingCatalog(

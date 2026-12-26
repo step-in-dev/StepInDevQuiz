@@ -18,6 +18,10 @@ public sealed class TypingText
 
     public Guid? FolderId { get; private set; }
 
+    public TypingMode Mode { get; private set; } = TypingMode.Practice;
+
+    public bool AllowHints { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -43,18 +47,29 @@ public sealed class TypingText
             Language = language,
             Body = body ?? string.Empty,
             FolderId = folderId,
+            Mode = TypingMode.Practice,
+            AllowHints = false,
             CreatedAt = now,
             UpdatedAt = now
         };
     }
 
-    public void Update(string title, TypingLanguage language, string body, DateTimeOffset now)
+    public void Update(
+        string title,
+        TypingLanguage language,
+        string body,
+        DateTimeOffset now,
+        TypingMode mode = TypingMode.Practice,
+        bool allowHints = false)
     {
         EnsureLanguage(language);
+        EnsureMode(mode);
         EnsureBodyLength(body);
         Title = NormalizeTitle(title);
         Language = language;
         Body = body ?? string.Empty;
+        Mode = mode;
+        AllowHints = allowHints;
         UpdatedAt = now;
     }
 
@@ -106,6 +121,14 @@ public sealed class TypingText
         if (!Enum.IsDefined(language))
         {
             throw new InvalidTypingTextException("Некорректный язык текста.");
+        }
+    }
+
+    private static void EnsureMode(TypingMode mode)
+    {
+        if (!Enum.IsDefined(mode))
+        {
+            throw new InvalidTypingTextException("Некорректный режим текста.");
         }
     }
 

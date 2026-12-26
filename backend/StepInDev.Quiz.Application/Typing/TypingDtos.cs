@@ -12,7 +12,10 @@ public sealed record TypingTextLibraryEntry(
     int WordCount,
     bool IsReady,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    TypingMode Mode = TypingMode.Practice,
+    bool AllowHints = false,
+    DateTimeOffset? LastAttemptAt = null);
 
 public sealed record TypingTextDetails(
     Guid Id,
@@ -22,7 +25,9 @@ public sealed record TypingTextDetails(
     string Code,
     Guid? FolderId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    TypingMode Mode = TypingMode.Practice,
+    bool AllowHints = false);
 
 public sealed record TypingFolderSummary(Guid Id, string Name, DateTimeOffset UpdatedAt);
 
@@ -45,7 +50,8 @@ public sealed record StudentTypingTextDocument(
     string Id,
     string Title,
     string Language,
-    string Body);
+    string Body,
+    bool AllowHints = true);
 
 public sealed record StudentTypingCatalogItem(
     string Id,

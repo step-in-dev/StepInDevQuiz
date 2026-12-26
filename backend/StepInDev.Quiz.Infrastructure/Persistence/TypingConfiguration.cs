@@ -28,6 +28,8 @@ public sealed class TypingTextConfiguration : IEntityTypeConfiguration<TypingTex
         builder.Property(text => text.Language).HasConversion<int>().IsRequired();
         builder.Property(text => text.Body).IsRequired();
         builder.Property(text => text.FolderId);
+        builder.Property(text => text.Mode).HasConversion<int>().HasDefaultValue(TypingMode.Practice).IsRequired();
+        builder.Property(text => text.AllowHints).HasDefaultValue(false).IsRequired();
         builder.Property(text => text.CreatedAt).IsRequired();
         builder.Property(text => text.UpdatedAt).IsRequired();
         builder.HasIndex(text => text.Code).IsUnique();

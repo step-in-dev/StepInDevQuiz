@@ -4,6 +4,7 @@ public interface ITypingTakingService
 {
     Task<StudentTypingTextDocument> GetStudentText(
         string code,
+        Guid? attemptId = null,
         CancellationToken cancellationToken = default);
 
     Task<StudentTypingCatalogDocument> GetStudentCatalog(

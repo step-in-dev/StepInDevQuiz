@@ -21,6 +21,7 @@ public class ViewLocator : IDataTemplate
         TypingTextEditorViewModel => new TypingTextEditorView(),
         TypingCatalogSettingsViewModel => new TypingCatalogSettingsView(),
         QuizAttemptsPanelViewModel => new QuizAttemptsPanelView(),
+        TypingAttemptsPanelViewModel => new TypingAttemptsPanelView(),
         _ => new TextBlock { Text = "Не найдено: " + param.GetType().Name }
     };
 
@@ -34,6 +35,7 @@ public class ViewLocator : IDataTemplate
         TypingTextEditorViewModel => true,
         TypingCatalogSettingsViewModel => true,
         QuizAttemptsPanelViewModel => true,
+        TypingAttemptsPanelViewModel => true,
         _ => false
     };
 }

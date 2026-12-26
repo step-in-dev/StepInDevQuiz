@@ -13,7 +13,7 @@ public partial class QuizAttemptSelectionBar : UserControl
 
     private void OnMoveClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not QuizAttemptsPanelViewModel panel)
+        if (DataContext is not IAttemptsPanelHost panel)
         {
             return;
         }

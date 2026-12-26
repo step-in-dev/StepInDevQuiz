@@ -16,6 +16,9 @@ export const REVIEW_TAG = 'stepindev-quiz-review';
 /** Classroom typing tutor: strict inline practice for one text. */
 export const TYPING_TAG = 'stepindev-typing';
 
+/** Classroom typing session host: practice direct mount or control-mode name gate. */
+export const TYPING_SESSION_TAG = 'stepindev-typing-session';
+
 /** Classroom free-practice catalog: students pick a language and text. */
 export const TYPING_CATALOG_TAG = 'stepindev-typing-catalog';
 

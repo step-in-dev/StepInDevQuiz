@@ -1,0 +1,307 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Views.TypingAttemptsPanelView"
+             x:DataType="vm:TypingAttemptsPanelViewModel"
+             x:Name="Root">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
+    </UserControl.Styles>
+    <Panel x:Name="DragOverlayHost">
+        <Border x:Name="DropHost"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12"
+                DragDrop.AllowDrop="True">
+            <DockPanel>
+                <views:QuizRunsStripView x:Name="RunsStrip"
+                                         DockPanel.Dock="Top"
+                                         IsVisible="{Binding ShowToolbar}" />
+                <Panel x:Name="ResultsToolbarSlot"
+                       DockPanel.Dock="Top"
+                       Height="42"
+                       Margin="0,0,0,8"
+                       IsVisible="{Binding ShowToolbar}">
+                    <Border Padding="0,0,0,4"
+                            BorderBrush="{StaticResource AppBorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            IsVisible="{Binding !ShowSelectionBar}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding SummaryText}"
+                                       FontSize="13"
+                                       Opacity="0.8"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Classes="icon quiet"
+                                    ToolTip.Tip="Ещё"
+                                    IsVisible="{Binding ShowOverflow}">
+                                <PathIcon Data="{StaticResource MoreHorizontalIcon}"
+                                          Width="16"
+                                          Height="16" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuItem Header="{Binding RunsController.ClearAttemptsHeader}"
+                                                  Command="{Binding ClearAttemptsCommand}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <views:QuizAttemptSelectionBar x:Name="SelectionBar"
+                                                   IsVisible="{Binding ShowSelectionBar}" />
+                </Panel>
+                <Panel>
+                    <TextBlock Text="{Binding EmptyMessage}"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding ShowEmptyMessage}" />
+                    <DockPanel IsVisible="{Binding HasAttempts}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top"
+                                        Padding="8,0,8,8"
+                                        BorderBrush="{StaticResource AppBorderBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding NameColumnWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                                              MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
+                                                              MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*"
+                                                              MinWidth="720" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid ColumnDefinitions="26,*">
+                                            <CheckBox Classes="attempt-select-header"
+                                                      IsThreeState="True"
+                                                      IsChecked="{Binding Selection.SelectAllState, Mode=OneWay}"
+                                                      Click="OnSelectAllCheckBoxClick"
+                                                      ToolTip.Tip="Выбрать все" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="ФИО"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       Margin="0,0,4,0"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                        <GridSplitter Grid.Column="1"
+                                                      Classes="pane"
+                                                      Background="{StaticResource AppCardBrush}"
+                                                      ToolTip.Tip="Перетащите, чтобы изменить ширину колонки" />
+                                        <Grid Grid.Column="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="135" />
+                                                <ColumnDefinition Width="105" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="65" />
+                                                <ColumnDefinition Width="65" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="150" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Статус"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="Скорость"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="Точность"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="3"
+                                                       Text="Ошибки"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="4"
+                                                       Text="Время"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="5"
+                                                       Text="Компьютер"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                            <TextBlock Grid.Column="6"
+                                                       Text="Завершено"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Opacity="0.65"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="AttemptsList"
+                                                  Classes.selecting="{Binding Selection.HasSelection}"
+                                                  ItemsSource="{Binding Attempts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TypingAttemptRowViewModel">
+                                                <StackPanel HorizontalAlignment="Stretch">
+                                                    <Button Classes="run-group-divider"
+                                                            IsVisible="{Binding ShowRunGroupHeader}"
+                                                            ToolTip.Tip="Показать только эту группу"
+                                                            Command="{Binding #Root.((vm:TypingAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}"
+                                                            CommandParameter="{Binding RunId}">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="6"
+                                                                    VerticalAlignment="Center">
+                                                            <Ellipse Width="7"
+                                                                     Height="7"
+                                                                     Fill="{StaticResource AppSuccessBrush}"
+                                                                     IsVisible="{Binding IsRunGroupActive}"
+                                                                     VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding RunGroupHeaderText}"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Border Classes="attempt-item"
+                                                            Classes.alternate="{Binding IsAlternateRow}"
+                                                            Classes.selected="{Binding IsSelected}">
+                                                        <Border.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="Переименовать…"
+                                                                          Command="{Binding #Root.((vm:TypingAttemptsPanelViewModel)DataContext).RenameAttemptCommand}"
+                                                                          CommandParameter="{Binding}" />
+                                                                <MenuItem Header="Удалить…"
+                                                                          Command="{Binding #Root.((vm:TypingAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
+                                                                          CommandParameter="{Binding}" />
+                                                            </ContextMenu>
+                                                        </Border.ContextMenu>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="{Binding #Root.((vm:TypingAttemptsPanelViewModel)DataContext).NameColumnWidth, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                                                                  MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
+                                                                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
+                                                                <ColumnDefinition Width="12" />
+                                                                <ColumnDefinition Width="*"
+                                                                                  MinWidth="720" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Classes="attempt-row"
+                                                                    Margin="0,0,4,0">
+                                                                <Grid ColumnDefinitions="26,*"
+                                                                      ColumnSpacing="6">
+                                                                    <CheckBox Classes="attempt-select-box"
+                                                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                                              Click="OnRowCheckBoxClick"
+                                                                              ToolTip.Tip="Выбрать" />
+                                                                    <TextBlock Grid.Column="1"
+                                                                               Text="{Binding FullName}"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <Grid Grid.Column="2">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="135" />
+                                                                    <ColumnDefinition Width="105" />
+                                                                    <ColumnDefinition Width="80" />
+                                                                    <ColumnDefinition Width="65" />
+                                                                    <ColumnDefinition Width="65" />
+                                                                    <ColumnDefinition Width="120" />
+                                                                    <ColumnDefinition Width="150" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border Classes="attempt-status"
+                                                                        Classes.submitted="{Binding IsSubmitted}"
+                                                                        Padding="0"
+                                                                        ClipToBounds="True"
+                                                                        ToolTip.Tip="{Binding StatusTooltipText}"
+                                                                        Margin="0,0,12,0">
+                                                                    <StackPanel>
+                                                                        <TextBlock Text="{Binding StatusText}"
+                                                                                   Margin="8,2"
+                                                                                   VerticalAlignment="Center" />
+                                                                        <Grid Height="2"
+                                                                              IsVisible="{Binding HasTypingProgress}">
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="{Binding TypingProgressFill}" />
+                                                                                <ColumnDefinition Width="{Binding TypingProgressRemainder}" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <Border Background="{StaticResource AppWarningBrush}"
+                                                                                    Opacity="0.65"
+                                                                                    CornerRadius="0,0,4,4" />
+                                                                        </Grid>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding SpeedText}"
+                                                                           VerticalAlignment="Center"
+                                                                           FontWeight="SemiBold"
+                                                                           Margin="0,0,12,0" />
+                                                                <TextBlock Grid.Column="2"
+                                                                           Text="{Binding AccuracyText}"
+                                                                           VerticalAlignment="Center"
+                                                                           FontWeight="SemiBold"
+                                                                           Margin="0,0,12,0" />
+                                                                <TextBlock Grid.Column="3"
+                                                                           Text="{Binding ErrorsText}"
+                                                                           VerticalAlignment="Center"
+                                                                           Opacity="0.8"
+                                                                           Margin="0,0,12,0"
+                                                                           ToolTip.Tip="{Binding ErrorsTooltipText}" />
+                                                                <TextBlock Grid.Column="4"
+                                                                           Text="{Binding DurationText}"
+                                                                           VerticalAlignment="Center"
+                                                                           Opacity="0.8"
+                                                                           Margin="0,0,12,0" />
+                                                                <TextBlock Grid.Column="5"
+                                                                           Text="{Binding ClientComputerText}"
+                                                                           VerticalAlignment="Center"
+                                                                           Opacity="0.8"
+                                                                           Margin="0,0,12,0"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding ClientComputerTooltipText}" />
+                                                                <TextBlock Grid.Column="6"
+                                                                           Text="{Binding DisplayTimeText}"
+                                                                           VerticalAlignment="Center"
+                                                                           Opacity="0.75"
+                                                                           Margin="0,0,12,0"
+                                                                           ToolTip.Tip="{Binding TimeTooltipText}" />
+                                                            </Grid>
+                                                        </Grid>
+                                                    </Border>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <controls:DragTooltipOverlay x:Name="DragTooltipOverlay" IsHitTestVisible="False" />
+    </Panel>
+</UserControl>

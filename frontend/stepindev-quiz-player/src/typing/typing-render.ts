@@ -6,6 +6,7 @@ import keyboardStyles from './keyboard.css';
 import { flashWrongKey, renderKeyboard } from './keyboard-render';
 import { layoutBannerText } from './layout-detect';
 import typingStyles from './typing.css';
+import { createTypingControlController, type TypingControlController } from './typing-control';
 import type { StudentTypingTextDocument } from './typing-document';
 import {
   applyKeyInput,
@@ -21,7 +22,12 @@ import {
   writeHandsVisible,
   writeKeyboardVisible,
 } from './typing-progress';
-import { showTypingSummary } from './typing-summary';
+import type { TypingControlSession } from './typing-session-element';
+import {
+  showControlSendingSummary,
+  showControlSubmitOutcome,
+  showTypingSummary,
+} from './typing-summary';
 
 const sheet = themeStyles + typingStyles + keyZoneStyles + keyboardStyles + handsStyles;
 
@@ -38,6 +44,7 @@ export function renderTyping(
   root: ShadowRoot,
   documentModel: StudentTypingTextDocument,
   nav: TypingCatalogNav = {},
+  control?: TypingControlSession,
 ): RenderTypingHandle {
   root.innerHTML = '';
   const ownerDocument = root.ownerDocument;
@@ -49,14 +56,18 @@ export function renderTyping(
   wrap.className = 'typing';
   root.append(wrap);
 
+  const hintsAllowed = documentModel.allowHints !== false;
+  const controlController: TypingControlController | null = control
+    ? createTypingControlController(control)
+    : null;
   let state = createTypingState(documentModel);
-  let keyboardOn = readKeyboardVisible();
-  let handsOn = readHandsVisible();
+  let keyboardOn = hintsAllowed && readKeyboardVisible();
+  let handsOn = hintsAllowed && readHandsVisible();
   let timer: number | null = null;
   let completionRecorded = false;
   const chars: HTMLSpanElement[] = [];
 
-  const hud = buildTypingHud(ownerDocument, documentModel, nav);
+  const hud = buildTypingHud(ownerDocument, documentModel, nav, control);
   const banner = ownerDocument.createElement('div');
   banner.className = 'layout-banner';
   banner.setAttribute('role', 'status');
@@ -109,6 +120,9 @@ export function renderTyping(
   };
 
   const toggleKeyboard = (): void => {
+    if (!hintsAllowed) {
+      return;
+    }
     keyboardOn = !keyboardOn;
     writeKeyboardVisible(keyboardOn);
     syncToggleButtons();
@@ -116,10 +130,36 @@ export function renderTyping(
   };
 
   const toggleHands = (): void => {
+    if (!hintsAllowed) {
+      return;
+    }
     handsOn = !handsOn;
     writeHandsVisible(handsOn);
     syncToggleButtons();
     sync();
+  };
+
+  const finishControlAttempt = (): void => {
+    if (!control || !controlController || state.finishedAtMs === null) {
+      return;
+    }
+    const metrics = computeMetrics(state, state.finishedAtMs);
+    showControlSendingSummary(summary, control);
+    const retry = (): void => {
+      showControlSendingSummary(summary, control);
+      void controlController.retrySubmit().then((outcome) => {
+        if (!disposed && outcome) {
+          showControlSubmitOutcome(summary, control, outcome, retry);
+        }
+      });
+    };
+    void controlController
+      .submit(metrics, state.totalKeystrokes, state.correctKeystrokes, state.errorCount)
+      .then((outcome) => {
+        if (!disposed) {
+          showControlSubmitOutcome(summary, control, outcome, retry);
+        }
+      });
   };
 
   const sync = (): void => {
@@ -149,11 +189,17 @@ export function renderTyping(
     if (state.finishedAtMs !== null) {
       if (!completionRecorded) {
         completionRecorded = true;
-        const metrics = computeMetrics(state, state.finishedAtMs);
-        recordTypingCompletion(documentModel.id, metrics.cpm, metrics.accuracy);
+        if (controlController) {
+          finishControlAttempt();
+        } else {
+          const metrics = computeMetrics(state, state.finishedAtMs);
+          recordTypingCompletion(documentModel.id, metrics.cpm, metrics.accuracy);
+          showTypingSummary(summary, state, nav, restart);
+        }
       }
-      showTypingSummary(summary, state, nav, restart);
       stopTimer();
+    } else if (controlController && state.index > 0) {
+      controlController.notifyProgress(state.index, documentModel.body.length);
     }
     positionTape(text, chars, state.index);
   };

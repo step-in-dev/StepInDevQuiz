@@ -94,7 +94,7 @@ public sealed class TypingTakingServiceTests
     public async Task GetStudentCatalog_WrongCode_DoesNotCreateConfig()
     {
         var repository = new FakeTypingTextRepository();
-        var taking = new TypingTakingService(repository, new BuiltInTypingTexts());
+        var taking = new TypingTakingService(repository, new FakeTypingAttemptRepository(), new BuiltInTypingTexts());
 
         var ex = Assert.ThrowsAsync<TypingTextNotFoundException>(() => taking.GetStudentCatalog("ABCDEF"));
         Assert.That(ex!.Message, Does.Contain("ABCDEF"));
@@ -221,7 +221,7 @@ public sealed class TypingTakingServiceTests
             builtIn);
         var texts = new TypingTextService(repository, builtIn, time, joinCodes);
         var catalog = new TypingCatalogService(repository, joinCodes, time);
-        var taking = new TypingTakingService(repository, builtIn);
+        var taking = new TypingTakingService(repository, new FakeTypingAttemptRepository(), builtIn);
         return (taking, texts, builtIn, catalog);
     }
 }

@@ -16,6 +16,8 @@ public interface ITypingTextService
         string title,
         TypingLanguage language,
         string body,
+        TypingMode mode = TypingMode.Practice,
+        bool allowHints = false,
         CancellationToken cancellationToken = default);
 
     Task<Guid> DuplicateBuiltIn(

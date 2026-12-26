@@ -54,6 +54,27 @@ public static class LibraryItemFormatting
         return text.ToString();
     }
 
+    public static string FormatTypingToolTip(
+        string displayTitle,
+        string stats,
+        DateTimeOffset? createdAt,
+        DateTimeOffset updatedAt,
+        DateTimeOffset? lastAttemptAt,
+        string? folderName,
+        TimeSpan? displayOffset)
+    {
+        var text = new StringBuilder(displayTitle);
+        AppendFolder(text, folderName);
+        text.Append('\n').Append(stats);
+        if (lastAttemptAt is DateTimeOffset lastAt)
+        {
+            text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt, displayOffset));
+        }
+
+        AppendDates(text, createdAt, updatedAt, displayOffset);
+        return text.ToString();
+    }
+
     public static string FormatCrosswordToolTip(
         string displayTitle,
         DateTimeOffset? createdAt,

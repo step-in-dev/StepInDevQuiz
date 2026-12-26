@@ -1,4 +1,4 @@
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Attempts;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -43,7 +43,7 @@ public sealed class QuizRunChipViewModel
         : $"{Label} — прошлая группа ({AttemptCount}). ПКМ для действий.";
 
     public static QuizRunChipViewModel ForRun(
-        QuizRunSummary run,
+        IAttemptRunSummary run,
         bool isSelected) =>
         new(
             run.Id,

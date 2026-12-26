@@ -2,6 +2,7 @@ import { languageBadge, type StudentTypingTextDocument } from './typing-document
 import { computeMetrics, type TypingState } from './typing-engine';
 import { createHandsIcon, createKeyboardIcon } from './typing-icons';
 import type { TypingCatalogNav } from './typing-render';
+import type { TypingControlSession } from './typing-session-element';
 
 export interface TypingHudNodes {
   root: HTMLElement;
@@ -17,12 +18,13 @@ export function buildTypingHud(
   ownerDocument: Document,
   documentModel: StudentTypingTextDocument,
   nav: TypingCatalogNav,
+  control?: TypingControlSession,
 ): TypingHudNodes {
   const root = ownerDocument.createElement('section');
   root.className = 'hud';
   root.setAttribute('aria-label', 'Сведения о тексте и статистика');
 
-  const header = buildHeader(ownerDocument, documentModel, nav);
+  const header = buildHeader(ownerDocument, documentModel, nav, control);
   const stats = buildStats(ownerDocument);
   root.append(header.root, stats.root);
   return {
@@ -53,6 +55,7 @@ function buildHeader(
   ownerDocument: Document,
   documentModel: StudentTypingTextDocument,
   nav: TypingCatalogNav,
+  control?: TypingControlSession,
 ): { root: HTMLElement; keyboardBtn: HTMLButtonElement; handsBtn: HTMLButtonElement } {
   const root = ownerDocument.createElement('header');
   root.className = 'typing-header';
@@ -78,9 +81,17 @@ function buildHeader(
   badge.className = 'lang-badge';
   badge.textContent = languageBadge(documentModel.language);
   heading.append(title, badge);
+  if (control) {
+    const modePill = ownerDocument.createElement('span');
+    modePill.className = 'control-badge';
+    modePill.textContent = control.fullName ? `Контроль · ${control.fullName}` : 'Контроль';
+    heading.append(modePill);
+  }
 
+  const hintsAllowed = documentModel.allowHints !== false;
   const toggles = ownerDocument.createElement('div');
   toggles.className = 'hud-toggles';
+  toggles.hidden = !hintsAllowed;
   const keyboardBtn = createToggleButton(
     ownerDocument,
     'keyboard-toggle',

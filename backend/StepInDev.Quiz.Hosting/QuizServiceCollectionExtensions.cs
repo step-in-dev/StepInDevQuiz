@@ -44,10 +44,14 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<ICrosswordTakingService, CrosswordTakingService>();
         services.AddSingleton<IBuiltInTypingTexts, BuiltInTypingTexts>();
         services.AddScoped<ITypingTextRepository, EfTypingTextRepository>();
+        services.AddScoped<ITypingAttemptRepository, EfTypingAttemptRepository>();
+        services.AddScoped<ITypingRunRepository, EfTypingRunRepository>();
         services.AddScoped<ITypingTextService, TypingTextService>();
         services.AddScoped<ITypingFolderService, TypingFolderService>();
         services.AddScoped<ITypingCatalogService, TypingCatalogService>();
         services.AddScoped<ITypingTakingService, TypingTakingService>();
+        services.AddScoped<ITypingAttemptService, TypingAttemptService>();
+        services.AddScoped<ITypingRunService, TypingRunService>();
         services.AddScoped<IMarkScaleService, MarkScaleService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
         services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();

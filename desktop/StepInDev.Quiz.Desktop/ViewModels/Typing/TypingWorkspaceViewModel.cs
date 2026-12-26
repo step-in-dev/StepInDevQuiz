@@ -14,7 +14,15 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     private TypingCatalogSettingsViewModel? _catalog;
     private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
 
-    public TypingWorkspaceViewModel(MainViewModel shell) : base(shell) { }
+    public TypingWorkspaceViewModel(MainViewModel shell) : base(shell)
+    {
+        AttemptsPanel = new TypingAttemptsPanelViewModel(shell, () => _editor);
+    }
+
+    public TypingAttemptsPanelViewModel AttemptsPanel { get; }
+
+    public override bool SupportsLastAttemptSort => true;
+
     internal TypingTextEditorViewModel? Editor => _editor;
 
     internal Func<Task<string?>>? PickOpenTxtPathAsync { get; set; }
@@ -123,6 +131,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         DetachEditor();
         _editor = new TypingTextEditorViewModel(Shell, this, details);
         SelectedRightPane = _editor;
+        AttemptsPanel.NotifySelectedEditorChanged();
     }
 
     protected override Task OpenBuiltInItemAsync(string builtInId, int navigationVersion)
@@ -142,6 +151,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         DetachEditor();
         _editor = new TypingTextEditorViewModel(Shell, this, text);
         SelectedRightPane = _editor;
+        AttemptsPanel.NotifySelectedEditorChanged();
         return Task.CompletedTask;
     }
 
@@ -161,6 +171,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
         DetachEditor();
         SelectedRightPane = _catalog;
+        AttemptsPanel.NotifySelectedEditorChanged();
     }
 
     protected override void OnActiveTargetChanged() => OnPropertyChanged(nameof(IsCatalogSelected));
@@ -170,6 +181,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         DetachEditor();
         _catalog?.Detach();
         SelectedRightPane = null;
+        AttemptsPanel.NotifySelectedEditorChanged();
         Shell.ResetSaveStatus();
     }
 
@@ -193,6 +205,20 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         bool isSearching,
         string searchText) =>
         TypingBuiltInProjection.Build(_builtInTexts, searchText, groupExpanded, isSearching);
+
+    internal void SyncTextLastAttemptAt(Guid textId, DateTimeOffset? lastAttemptAt)
+    {
+        if (FindItemNode(textId) is not TypingTextNodeViewModel node
+            || !node.UpdateLastAttemptAt(lastAttemptAt))
+        {
+            return;
+        }
+
+        if (SortOrder == LibrarySortOrder.LastAttemptNewest)
+        {
+            ReorderItemNode(node);
+        }
+    }
 
     internal void MarkTextSaved(Guid textId)
     {

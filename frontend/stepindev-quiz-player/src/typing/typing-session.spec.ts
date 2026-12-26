@@ -1,0 +1,219 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TYPING_SESSION_TAG, TYPING_TAG } from '../constants';
+import { defineTypingElement } from './typing-element';
+import { defineTypingSessionElement } from './typing-session-element';
+
+defineTypingElement();
+defineTypingSessionElement();
+
+function keyEvent(key: string, code = 'KeyA'): KeyboardEvent {
+  return new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+}
+
+describe('stepindev-typing-session', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    document.body.replaceChildren();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('mounts practice typing directly without showing name form', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: true, allowHints: true }), {
+            status: 200,
+          });
+        }
+        return new Response(
+          JSON.stringify({ id: 't1', title: 'Практика', language: 'en', body: 'hi' }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/ABCDE1');
+    document.body.append(host);
+    await vi.waitFor(() => {
+      expect(host.querySelector(TYPING_TAG)).not.toBeNull();
+    });
+    expect(host.shadowRoot?.querySelector('form')).toBeNull();
+  });
+
+  it('completes control attempt, hides hints without mutating localStorage, and locks reload', async () => {
+    localStorage.setItem('stepindev.typing.keyboard', '1');
+    localStorage.setItem('stepindev.typing.hands', '1');
+    const calls: string[] = [];
+    let submitCount = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${input}`);
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: false, allowHints: false }), {
+            status: 200,
+          });
+        }
+        if (input.endsWith('/attempts')) {
+          return new Response(
+            JSON.stringify({ attemptId: 'att-1', openedAt: '2026-12-26T09:00:00Z' }),
+            {
+              status: 200,
+            },
+          );
+        }
+        if (input.includes('?attemptId=att-1')) {
+          return new Response(
+            JSON.stringify({
+              id: 't2',
+              title: 'Контроль',
+              language: 'en',
+              body: 'ok',
+              allowHints: false,
+            }),
+            { status: 200 },
+          );
+        }
+        if (input.endsWith('/progress')) {
+          return new Response(null, { status: 204 });
+        }
+        if (input.endsWith('/submit')) {
+          submitCount += 1;
+          if (submitCount === 1) {
+            return new Response(JSON.stringify({ error: 'Сеть недоступна' }), { status: 500 });
+          }
+          return new Response(
+            JSON.stringify({
+              cpm: 180,
+              accuracy: 100,
+              errorCount: 0,
+              elapsedMs: 1000,
+              weakChars: [],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/CTRL12');
+    document.body.append(host);
+
+    await vi.waitFor(() => {
+      expect(host.shadowRoot?.querySelector('form')).not.toBeNull();
+    });
+    const input = host.shadowRoot!.querySelector('input[name="fullName"]') as HTMLInputElement;
+    input.value = 'Иванов Иван';
+    host.shadowRoot!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true }));
+
+    let typing: HTMLElement | null = null;
+    await vi.waitFor(() => {
+      typing = host.querySelector(TYPING_TAG);
+      expect(typing?.shadowRoot?.querySelector('.typing-input')).toBeTruthy();
+    });
+
+    const toggles = typing!.shadowRoot!.querySelector('.hud-toggles') as HTMLElement;
+    expect(toggles.hidden).toBe(true);
+    expect(localStorage.getItem('stepindev.typing.keyboard')).toBe('1');
+    expect(localStorage.getItem('stepindev.typing.hands')).toBe('1');
+
+    const typingInput = typing!.shadowRoot!.querySelector('.typing-input') as HTMLInputElement;
+    typingInput.dispatchEvent(keyEvent('o', 'KeyO'));
+    typingInput.dispatchEvent(keyEvent('k', 'KeyK'));
+
+    await vi.waitFor(() => {
+      expect(typing!.shadowRoot?.textContent).toContain('Ошибка отправки');
+    });
+    const retryBtn = typing!.shadowRoot!.querySelector('.summary button') as HTMLButtonElement;
+    expect(retryBtn.textContent).toBe('Отправить ещё раз');
+    retryBtn.click();
+
+    await vi.waitFor(() => {
+      expect(typing!.shadowRoot?.textContent).toContain('Результат отправлен');
+    });
+    expect(typing!.shadowRoot?.textContent).toContain('180 зн/мин');
+    expect(typing!.shadowRoot?.textContent).not.toContain('Повторить');
+    expect(calls.some((call) => call.endsWith('/progress'))).toBe(true);
+
+    // Reloading the same tab shows the plain lock screen.
+    document.body.replaceChildren();
+    const reloaded = document.createElement(TYPING_SESSION_TAG);
+    reloaded.setAttribute('src', '/api/typing/texts/CTRL12');
+    document.body.append(reloaded);
+    await vi.waitFor(() => {
+      expect(reloaded.shadowRoot?.textContent).toContain(
+        'Вы уже отправили результат по этой попытке. Чтобы пройти ещё раз, откройте текст в новой вкладке.',
+      );
+    });
+  });
+
+  it('shows lock screen when server returns 409 for an existing attempt', async () => {
+    sessionStorage.setItem('stepindev.typing.attempt:LOCK12', 'att-99');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: false, allowHints: false }), {
+            status: 200,
+          });
+        }
+        return new Response(JSON.stringify({ error: 'already submitted' }), { status: 409 });
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/LOCK12');
+    document.body.append(host);
+    await vi.waitFor(() => {
+      expect(host.shadowRoot?.textContent).toContain('Вы уже отправили результат по этой попытке.');
+    });
+  });
+
+  it('recovers when a saved attempt was deleted by the teacher', async () => {
+    sessionStorage.setItem('stepindev.typing.attempt:REC123', 'deleted-att');
+    sessionStorage.setItem('stepindev.typing.fullName:REC123', 'Сидоров Пётр');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input.endsWith('/taking')) {
+          return new Response(JSON.stringify({ practice: false, allowHints: true }), {
+            status: 200,
+          });
+        }
+        if (input.includes('?attemptId=deleted-att')) {
+          return new Response(JSON.stringify({ error: 'not found' }), { status: 400 });
+        }
+        if (input.endsWith('/attempts')) {
+          return new Response(JSON.stringify({ attemptId: 'fresh-att' }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            id: 't3',
+            title: 'Восстановление',
+            language: 'en',
+            body: 'abc',
+            allowHints: true,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    const host = document.createElement(TYPING_SESSION_TAG);
+    host.setAttribute('src', '/api/typing/texts/REC123');
+    document.body.append(host);
+    await vi.waitFor(() => {
+      expect(sessionStorage.getItem('stepindev.typing.attempt:REC123')).toBe('fresh-att');
+      expect(host.querySelector(TYPING_TAG)).not.toBeNull();
+    });
+  });
+});

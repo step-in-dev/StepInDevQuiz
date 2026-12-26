@@ -53,6 +53,7 @@ export function renderNameForm(
   errorText: string | null,
   onSubmit: (fullName: string) => void,
   initialFullName: string | null = null,
+  hintText = 'Перед тестом укажите свои данные.',
 ): void {
   clearGate(shadow);
   const style = document.createElement('style');
@@ -67,7 +68,7 @@ export function renderNameForm(
   title.textContent = 'StepInDev Quiz';
   const hint = document.createElement('p');
   hint.className = 'hint';
-  hint.textContent = 'Перед тестом укажите свои данные.';
+  hint.textContent = hintText;
   const form = document.createElement('form');
   const label = document.createElement('label');
   label.htmlFor = 'fullName';
@@ -102,7 +103,7 @@ export function renderNameForm(
     event.preventDefault();
     const fullName = (input.value || '').trim();
     if (!fullName) {
-      renderNameForm(shadow, 'Укажите ФИО.', onSubmit, input.value || null);
+      renderNameForm(shadow, 'Укажите ФИО.', onSubmit, input.value || null, hintText);
       return;
     }
 
