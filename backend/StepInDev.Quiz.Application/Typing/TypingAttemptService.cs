@@ -121,6 +121,11 @@ public sealed class TypingAttemptService : ITypingAttemptService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.AttemptId == Guid.Empty)
+        {
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+        }
+
         var text = await RequireControlText(code, cancellationToken);
         ValidateSubmitRequest(request);
         var submittedAt = _timeProvider.GetUtcNow();
@@ -135,9 +140,7 @@ public sealed class TypingAttemptService : ITypingAttemptService
             submittedAt,
             normalizedIp);
 
-        var attempt = request.AttemptId == Guid.Empty
-            ? null
-            : await _attempts.GetById(request.AttemptId, cancellationToken);
+        var attempt = await _attempts.GetById(request.AttemptId, cancellationToken);
         if (attempt is not null)
         {
             if (attempt.TypingTextId != text.Id)
@@ -164,12 +167,13 @@ public sealed class TypingAttemptService : ITypingAttemptService
         // with the same id when FullName is available so the result is not lost.
         var fullName = QuizAttemptService.NormalizeFullName(request.FullName)
             ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
+        var bodyLength = TypingTextNormalizer.NormalizeSpaces(text.Body).Length;
         var recreated = TypingAttempt.Open(
             text.Id,
             fullName,
             submittedAt,
-            totalChars: TypingTextNormalizer.NormalizeSpaces(text.Body).Length,
-            id: request.AttemptId == Guid.Empty ? null : request.AttemptId,
+            totalChars: bodyLength > 0 ? bodyLength : null,
+            id: request.AttemptId,
             clientIpAddress: normalizedIp);
         recreated.AssignRun((await _runs.EnsureActiveRun(text.Id, submittedAt, cancellationToken)).Id);
         var recreatedWeakChars = recreated.Submit(submissionData);

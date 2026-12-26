@@ -181,6 +181,53 @@ public sealed class TypingAttemptsPanelViewModelTests
         Assert.That(secondEditor.IsResultsTabSelected, Is.True);
     }
 
+    [Test]
+    public async Task OpeningBuiltInFromResultsTab_KeepsTextTabVisible()
+    {
+        using var host = new EditorTestHost();
+        var custom = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(custom.Id));
+        var customEditor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        customEditor.SelectResultsTabCommand.Execute(null);
+        Assert.That(customEditor.IsResultsTabSelected, Is.True);
+
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01")!);
+        var builtInEditor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(builtInEditor.IsResultsTabSelected, Is.False);
+            Assert.That(builtInEditor.IsTextTabSelected, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task CancelingDeleteOnOpenText_KeepsTabSwitchingWorking()
+    {
+        using var host = new EditorTestHost();
+        var custom = SeedText(host, "Контроль", TypingMode.Control, allowHints: false);
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+        var node = host.Shell.TypingWorkspace.FindCustomNode(custom.Id)!;
+        await host.Shell.TypingWorkspace.SelectNodeAsync(node);
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+
+        host.Shell.TypingWorkspace.ConfirmAsync = (_, _) => Task.FromResult(false);
+        await host.Shell.TypingWorkspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        var changed = new List<string?>();
+        editor.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        editor.SelectResultsTabCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(editor.IsResultsTabSelected, Is.True);
+            Assert.That(editor.IsTextTabSelected, Is.False);
+            Assert.That(changed, Does.Contain(nameof(TypingTextEditorViewModel.IsResultsTabSelected)));
+            Assert.That(changed, Does.Contain(nameof(TypingTextEditorViewModel.IsTextTabSelected)));
+        });
+    }
+
     private static TypingTextDetails SeedText(EditorTestHost host, string title, TypingMode mode, bool allowHints)
     {
         var details = new TypingTextDetails(

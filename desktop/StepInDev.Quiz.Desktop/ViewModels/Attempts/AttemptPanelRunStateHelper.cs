@@ -36,7 +36,7 @@ internal static class AttemptPanelRunStateHelper
         ObservableCollection<TRow> attempts,
         QuizRunsController runsController,
         QuizAttemptSelectionController selection)
-        where TRow : IAttemptRowItem
+        where TRow : class, IAttemptRowItem
     {
         var allRuns = runsController.IsAllRunsSelected;
         Guid? previousRunId = null;
@@ -70,7 +70,7 @@ internal static class AttemptPanelRunStateHelper
             previousRunId = row.RunId;
         }
 
-        selection.Reconcile(attempts.Cast<IAttemptRowItem>().ToList());
+        selection.Reconcile(attempts);
     }
 
     public static async Task RunPollLoopAsync(

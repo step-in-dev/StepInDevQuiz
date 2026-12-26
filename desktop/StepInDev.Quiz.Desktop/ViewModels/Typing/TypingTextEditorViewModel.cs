@@ -209,6 +209,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         await _save.SaveNowAsync(PersistNowAsync);
     }
 
+    public void CancelPendingSave() => _save.CancelPending();
+
     public void Detach()
     {
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;

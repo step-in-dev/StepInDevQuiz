@@ -171,6 +171,47 @@ public sealed class TypingAttemptServiceTests
     }
 
     [Test]
+    public async Task Submit_EmptyGuidAttemptId_ThrowsAttemptNotFoundEvenWithFullName()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attempts.Submit(
+                text.Code,
+                new TypingSubmitRequest(Guid.Empty, 10_000, 12, 12, 0, FullName: "Иванов Иван")));
+        Assert.That(ex!.Message, Is.EqualTo(AttemptIdList.AttemptNotFoundMessage));
+        Assert.That(await attempts.ListByTextId(id), Is.Empty);
+    }
+
+    [Test]
+    public async Task Submit_DeletedAttemptWithEmptyBody_RecreatesWithNullTotalChars()
+    {
+        var (texts, _, attempts, _, _, _) = Create();
+        var id = await texts.Create("Контрольная", TypingLanguage.Ru, "Привет, мир!", null);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, "Привет, мир!", TypingMode.Control);
+        var text = await texts.GetById(id);
+        var created = await attempts.CreateAttempt(text.Code, new CreateAttemptRequest("Иванов Иван"));
+        await attempts.DeleteAttempt(created.AttemptId);
+        await texts.Update(id, "Контрольная", TypingLanguage.Ru, string.Empty, TypingMode.Control);
+
+        var submit = await attempts.Submit(
+            text.Code,
+            new TypingSubmitRequest(created.AttemptId, 10_000, 12, 12, 0, FullName: "Иванов Иван"));
+
+        Assert.That(submit.Cpm, Is.EqualTo(72));
+        var stored = await attempts.ListByTextId(id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored, Has.Count.EqualTo(1));
+            Assert.That(stored[0].TotalChars, Is.Null);
+            Assert.That(stored[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        });
+    }
+
+    [Test]
     public async Task Submit_ConcurrentSubmitConflict_ThrowsQuizAttemptConflict()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));

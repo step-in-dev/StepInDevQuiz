@@ -9,7 +9,7 @@ public partial class TypingTextEditorViewModel
 {
     public TypingAttemptsPanelViewModel AttemptsPanel => _workspace.AttemptsPanel;
 
-    public bool IsTextTabSelected => !_workspace.IsResultsTabSelected;
+    public bool IsTextTabSelected => !IsResultsTabSelected;
 
     public bool IsResultsTabSelected => IsCustom && _workspace.IsResultsTabSelected;
 

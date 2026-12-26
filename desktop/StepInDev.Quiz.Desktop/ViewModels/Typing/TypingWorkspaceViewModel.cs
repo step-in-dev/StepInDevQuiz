@@ -188,7 +188,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         Shell.ResetSaveStatus();
     }
 
-    protected override void CancelOpenedItemPendingSave() => _editor?.Detach();
+    protected override void CancelOpenedItemPendingSave() => _editor?.CancelPendingSave();
 
     protected override void ResumeOpenedItemPendingSave() => _editor?.ResumeAutosave();
 
@@ -410,6 +410,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private async Task OpenCreatedCustomAsync(Guid id)
     {
+        IsResultsTabSelected = false;
         var version = await RebuildTreeAsync(
             selectTarget: LibraryTarget.CustomItem(id),
             expandSelectedParent: true);
