@@ -320,7 +320,7 @@ public sealed class CrosswordScreenshots
     }
 
     [AvaloniaTest]
-    public async Task CrosswordDetails_BuiltInMoreMenu_ExcludesExportDocx()
+    public async Task CrosswordDetails_BuiltInMoreMenu_ShowsOnlyCopyUrl()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.CrosswordWorkspace;
@@ -356,7 +356,7 @@ public sealed class CrosswordScreenshots
             .Select(item => item.Header?.ToString())
             .ToList();
 
-        Assert.That(headers, Is.EqualTo(["Копировать адрес", "Дублировать в мои кроссворды"]));
+        Assert.That(headers, Is.EqualTo(["Копировать адрес"]));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-more-menu"));
     }
 }

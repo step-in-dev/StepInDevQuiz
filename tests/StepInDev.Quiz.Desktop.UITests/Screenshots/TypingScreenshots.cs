@@ -473,6 +473,42 @@ public sealed class TypingScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-control-results"));
     }
 
+    [AvaloniaTest]
+    public async Task TypingTextEditor_BuiltInMoreMenu_ShowsOnlyCopyUrl()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01")!);
+        await WaitForEditor(host);
+
+        var window = new Window
+        {
+            Width = 800,
+            Height = 480,
+            Content = new TypingTextEditorView { DataContext = host.Shell.TypingWorkspace.SelectedRightPane }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var moreButton = window.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => string.Equals(ToolTip.GetTip(button) as string, "Ещё", StringComparison.Ordinal));
+        var flyout = moreButton.Flyout as MenuFlyout
+            ?? throw new AssertionException("More button should use MenuFlyout");
+
+        flyout.ShowAt(moreButton);
+        Dispatcher.UIThread.RunJobs();
+
+        var headers = flyout.Items
+            .OfType<MenuItem>()
+            .Where(item => item.IsVisible)
+            .Select(item => item.Header?.ToString())
+            .ToList();
+
+        Assert.That(headers, Is.EqualTo(["Копировать адрес"]));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-text-editor-more-menu"));
+    }
+
     private static int TopLevelCount(TreeView tree) =>
         tree.ItemsPanelRoot?.Children.Count
         ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");

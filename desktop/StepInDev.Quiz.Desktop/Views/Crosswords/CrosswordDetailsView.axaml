@@ -72,9 +72,6 @@
                                 <MenuItem Header="Сменить код"
                                           Command="{Binding RegenerateCodeCommand}"
                                           IsVisible="{Binding IsCustom}" />
-                                <MenuItem Header="Дублировать в мои кроссворды"
-                                          Command="{Binding DuplicateToMyCrosswordsCommand}"
-                                          IsVisible="{Binding IsBuiltIn}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
