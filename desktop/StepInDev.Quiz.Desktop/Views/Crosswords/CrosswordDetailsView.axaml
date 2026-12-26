@@ -69,8 +69,6 @@
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                                 <MenuItem Header="Копировать адрес"
                                           Command="{Binding CopyCrosswordUrlCommand}" />
-                                <MenuItem Header="Экспорт в Word…"
-                                          Command="{Binding ExportDocxCommand}" />
                                 <MenuItem Header="Сменить код"
                                           Command="{Binding RegenerateCodeCommand}"
                                           IsVisible="{Binding IsCustom}" />

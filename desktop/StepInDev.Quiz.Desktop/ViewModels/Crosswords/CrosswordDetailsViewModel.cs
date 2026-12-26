@@ -164,10 +164,6 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
             OpenUriAsync);
 
     [RelayCommand]
-    private async Task ExportDocxAsync() =>
-        await _workspace.ExportDocxCoreAsync(Title, Layout);
-
-    [RelayCommand]
     private async Task DuplicateToMyCrosswordsAsync()
     {
         if (!IsBuiltIn)

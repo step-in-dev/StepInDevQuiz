@@ -318,4 +318,45 @@ public sealed class CrosswordScreenshots
         Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-workspace-builtin"));
     }
+
+    [AvaloniaTest]
+    public async Task CrosswordDetails_BuiltInMoreMenu_ExcludesExportDocx()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var firstItem = workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
+            .First()
+            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
+            .First();
+        await workspace.SelectBuiltInNodeAsync(firstItem);
+
+        var window = new Window
+        {
+            Width = 800,
+            Height = 480,
+            Content = new CrosswordDetailsView { DataContext = workspace.SelectedDetails }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var moreButton = window.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => string.Equals(ToolTip.GetTip(button) as string, "Ещё", StringComparison.Ordinal));
+        var flyout = moreButton.Flyout as MenuFlyout
+            ?? throw new AssertionException("More button should use MenuFlyout");
+
+        flyout.ShowAt(moreButton);
+        Dispatcher.UIThread.RunJobs();
+
+        var headers = flyout.Items
+            .OfType<MenuItem>()
+            .Where(item => item.IsVisible)
+            .Select(item => item.Header?.ToString())
+            .ToList();
+
+        Assert.That(headers, Is.EqualTo(["Копировать адрес", "Дублировать в мои кроссворды"]));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-more-menu"));
+    }
 }
