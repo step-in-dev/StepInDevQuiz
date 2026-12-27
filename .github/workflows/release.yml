@@ -67,7 +67,7 @@ jobs:
   build-linux:
     name: Test & publish (linux-x64)
     needs: frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 

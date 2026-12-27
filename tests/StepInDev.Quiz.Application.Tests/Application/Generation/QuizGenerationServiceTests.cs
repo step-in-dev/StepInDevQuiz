@@ -294,7 +294,7 @@ public sealed class QuizGenerationServiceTests
 
         await service.Generate(Request("Equivalent fractions", 8), Settings);
 
-        Assert.That(client.UserPrompts[0], Does.Contain("""
+        Assert.That(client.UserPrompts[0].ReplaceLineEndings("\n"), Does.Contain("""
             Question plan (assign a distinct focus to each slot):
             1. Predict, open-text, target: apply (2 pts)
             2. Order, order, target: apply (2 pts)
@@ -304,7 +304,7 @@ public sealed class QuizGenerationServiceTests
             6. Disagree, single-choice, target: multi-step (3 pts)
             7. Matching, matching, target: recall (1 pt)
             8. Choose the one that works, multiple-choice, target: multi-step (3 pts)
-            """));
+            """.ReplaceLineEndings("\n")));
         Assert.That(client.UserPrompts[0], Does.Contain("6. Disagree, single-choice"));
         Assert.That(client.UserPrompts[0].Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.UserPrompts[0].Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
@@ -336,12 +336,12 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.OpenText),
             Settings);
 
-        Assert.That(client.UserPrompts[0], Does.Contain("""
+        Assert.That(client.UserPrompts[0].ReplaceLineEndings("\n"), Does.Contain("""
             1. Predict, open-text, target: apply (2 pts)
             2. Diagnose, open-text, target: apply (2 pts)
             3. Next step, open-text, target: apply (2 pts)
             4. Apply, open-text, target: apply (2 pts)
-            """));
+            """.ReplaceLineEndings("\n")));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Order"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Disagree"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
@@ -359,11 +359,11 @@ public sealed class QuizGenerationServiceTests
             Request("Equivalent fractions", 3, QuizGenerationQuestionTypes.MultipleChoice),
             Settings);
 
-        Assert.That(client.UserPrompts[0], Does.Contain("""
+        Assert.That(client.UserPrompts[0].ReplaceLineEndings("\n"), Does.Contain("""
             1. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             2. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             3. Choose the one that works, multiple-choice, target: multi-step (3 pts)
-            """));
+            """.ReplaceLineEndings("\n")));
     }
 
     [TestCase(QuizGenerationDifficulty.Easy, "at most 3 lines, with no nesting", "Do not use edge cases", "Target tiers: 1 (recall) and 2 (apply) only")]
@@ -529,11 +529,11 @@ public sealed class QuizGenerationServiceTests
             Settings);
 
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Matching, matching"));
-        Assert.That(client.UserPrompts[0], Does.Contain("""
+        Assert.That(client.UserPrompts[0].ReplaceLineEndings("\n"), Does.Contain("""
             6. Disagree, single-choice, target: multi-step (3 pts)
             7. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             8. Define, single-choice, target: recall (1 pt)
-            """));
+            """.ReplaceLineEndings("\n")));
     }
 
     [Test]
@@ -544,7 +544,7 @@ public sealed class QuizGenerationServiceTests
 
         await service.Generate(Request("Equivalent fractions", 12), Settings);
 
-        Assert.That(client.UserPrompts[0], Does.Contain("""
+        Assert.That(client.UserPrompts[0].ReplaceLineEndings("\n"), Does.Contain("""
             1. Predict, open-text, target: apply (2 pts)
             2. Order, order, target: apply (2 pts)
             3. Diagnose, single-choice, target: apply (2 pts)
@@ -557,7 +557,7 @@ public sealed class QuizGenerationServiceTests
             10. What changed, single-choice, target: multi-step (3 pts)
             11. Predict, open-text, target: apply (2 pts)
             12. Order, order, target: apply (2 pts)
-            """));
+            """.ReplaceLineEndings("\n")));
         Assert.That(client.UserPrompts[0].Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.UserPrompts[0].Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));

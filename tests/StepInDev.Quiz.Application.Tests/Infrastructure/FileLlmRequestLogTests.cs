@@ -30,7 +30,7 @@ public sealed class FileLlmRequestLogTests
                 usage: new LlmTurnUsage { InputTokens = 10, OutputTokens = 2, TotalTokens = 12 },
                 reasoningEffort: LlmReasoningEffort.Medium);
 
-            var text = File.ReadAllText(path);
+            var text = File.ReadAllText(path).ReplaceLineEndings("\n");
             Assert.That(text, Does.Contain("Model: deepseek-flash"));
             Assert.That(text, Does.Contain("URL: https://api.deepseek.com"));
             Assert.That(text, Does.Contain("Tools: list_files, grep, read_file\nUsage:"));
@@ -460,7 +460,7 @@ public sealed class FileLlmRequestLogTests
                     });
             });
 
-            var text = File.ReadAllText(path);
+            var text = File.ReadAllText(path).ReplaceLineEndings("\n");
             Assert.That(text, Does.Contain("Label: Draft 1–4\n"));
             Assert.That(text, Does.Contain("Label: Draft 5–7\n"));
             Assert.That(text, Does.Not.Contain("Draft 1–4Usage:"));

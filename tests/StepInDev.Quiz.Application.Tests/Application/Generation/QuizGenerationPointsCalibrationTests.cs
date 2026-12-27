@@ -96,7 +96,7 @@ public sealed class QuizGenerationPointsCalibrationTests
             difficulty: QuizGenerationDifficulty.OnLevel,
             assignPoints: true);
 
-        Assert.That(plan, Is.EqualTo("""
+        Assert.That(plan.ReplaceLineEndings("\n"), Is.EqualTo("""
             1. Predict, open-text, target: apply (2 pts)
             2. Order, order, target: apply (2 pts)
             3. Diagnose, single-choice, target: apply (2 pts)
@@ -107,7 +107,7 @@ public sealed class QuizGenerationPointsCalibrationTests
             8. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             9. Fill the gap, open-text, target: recall (1 pt)
             10. What changed, single-choice, target: multi-step (3 pts)
-            """));
+            """.ReplaceLineEndings("\n")));
         Assert.That(plan, Does.Not.Contain("complex"));
     }
 

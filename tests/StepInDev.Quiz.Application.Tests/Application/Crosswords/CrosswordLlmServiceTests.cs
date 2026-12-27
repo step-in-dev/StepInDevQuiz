@@ -519,10 +519,11 @@ public sealed class CrosswordLlmServiceTests
             WordsRequest("Информатика", 2, [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("Files in materials folder"));
-        Assert.That(client.LastUserPrompt, Does.Contain("entries.\n\nMaterials folder:"));
-        Assert.That(client.LastUserPrompt, Does.Contain("notes.md (1 lines)\n\nTopic and focus:"));
-        Assert.That(client.LastUserPrompt, Does.Contain("notes.md"));
+        var userPrompt = client.LastUserPrompt.ReplaceLineEndings("\n");
+        Assert.That(userPrompt, Does.Contain("Files in materials folder"));
+        Assert.That(userPrompt, Does.Contain("entries.\n\nMaterials folder:"));
+        Assert.That(userPrompt, Does.Contain("notes.md (1 lines)\n\nTopic and focus:"));
+        Assert.That(userPrompt, Does.Contain("notes.md"));
         Assert.That(client.LastSystemPrompt, Does.Contain("batch independent read_file calls in parallel"));
         Assert.That(client.LastSystemPrompt, Does.Contain("up to 400 lines"));
         Assert.That(
