@@ -48,6 +48,18 @@ public sealed class CrosswordDocxWriterTests
         Assert.That(answerLetters, Does.Contain("Т"));
 
         Assert.That(body.Descendants<Break>().Any(b => b.Type?.Value == BreakValues.Page), Is.True);
+
+        var clueParagraphs = body.Elements<Paragraph>()
+            .Where(paragraph =>
+                paragraph.InnerText.Contains("домашнее животное", StringComparison.Ordinal)
+                || paragraph.InnerText.Contains("движение зарядов", StringComparison.Ordinal))
+            .ToList();
+        Assert.That(clueParagraphs, Has.Count.EqualTo(2));
+        foreach (var clue in clueParagraphs)
+        {
+            Assert.That(clue.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
+            Assert.That(clue.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+        }
     }
 
     [Test]

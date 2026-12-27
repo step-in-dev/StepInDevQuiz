@@ -14,6 +14,8 @@ public static class CrosswordDocxWriter
     private const string ClueNumberFontSize = "20";
     private const string LetterFontSize = "20";
     private const string DocumentLanguage = "ru-RU";
+    // Override Word/LibreOffice Normal “space after” so clue lines sit tightly.
+    private const string TightSpacingTwips = "0";
     // ~0.85 cm square cells in twips (1 cm ≈ 567 twips).
     private const int CellSizeTwips = 482;
     // A4 portrait content width with typical margins (~15.87 cm).
@@ -260,6 +262,13 @@ public static class CrosswordDocxWriter
     private static Paragraph CreateTextParagraph(string text, bool bold, string fontSize)
     {
         var paragraph = new Paragraph();
+        var properties = new ParagraphProperties();
+        properties.AppendChild(new SpacingBetweenLines
+        {
+            Before = TightSpacingTwips,
+            After = TightSpacingTwips
+        });
+        paragraph.AppendChild(properties);
         paragraph.AppendChild(CreateRun(text, fontSize, bold));
         return paragraph;
     }
