@@ -33,6 +33,22 @@ public sealed class TypingScreenshots
     }
 
     [AvaloniaTest]
+    public async Task Shell_TypingSectionTabLabel()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var labels = window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.That(labels, Does.Contain("Клавиат-ый"));
+        Assert.That(labels, Does.Contain("тренажёр"));
+        Assert.That(host.Shell.IsTypingSection, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-typing-section-tab"));
+    }
+
+    [AvaloniaTest]
     public async Task TypingWorkspace_CustomFoldersAndDrafts()
     {
         using var host = new EditorTestHost();
