@@ -359,4 +359,34 @@ public sealed class CrosswordScreenshots
         Assert.That(headers, Is.EqualTo(["Копировать адрес"]));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-more-menu"));
     }
+
+    [AvaloniaTest]
+    public async Task CrosswordDetails_BuiltInNarrowPane()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var grade8 = workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
+            .Single(group => group.Title == "8 класс");
+        grade8.IsExpanded = true;
+        var item = grade8.Items
+            .OfType<CrosswordBuiltInItemNodeViewModel>()
+            .Single(node => node.Crossword.Id == "g8-01-algorithms");
+        await workspace.SelectBuiltInNodeAsync(item);
+
+        var window = new Window
+        {
+            Width = 420,
+            Height = 520,
+            Content = new CrosswordDetailsView { DataContext = workspace.SelectedDetails }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
+        Assert.That(workspace.SelectedDetails.Title, Is.EqualTo("Алгоритмы, условия и циклы"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-builtin-narrow"));
+    }
 }

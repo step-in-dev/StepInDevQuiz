@@ -15,7 +15,7 @@ public sealed class CrosswordTakingServiceTests
         var repository = new FakeCrosswordRepository();
         var crossword = Crossword.Create("  ", folderId: null, SampleLayouts.CatAndCurrent(), time, "ABCDEF");
         await repository.Add(crossword);
-        var taking = new CrosswordTakingService(repository);
+        var taking = new CrosswordTakingService(repository, new BuiltInCrosswords());
 
         var document = await taking.GetStudentDocument("abcdef");
 
@@ -34,7 +34,7 @@ public sealed class CrosswordTakingServiceTests
     [Test]
     public void GetStudentDocument_UnknownCode_ThrowsNotFound()
     {
-        var taking = new CrosswordTakingService(new FakeCrosswordRepository());
+        var taking = new CrosswordTakingService(new FakeCrosswordRepository(), new BuiltInCrosswords());
 
         var ex = Assert.ThrowsAsync<CrosswordNotFoundException>(() => taking.GetStudentDocument("ZZZZZZ"));
 

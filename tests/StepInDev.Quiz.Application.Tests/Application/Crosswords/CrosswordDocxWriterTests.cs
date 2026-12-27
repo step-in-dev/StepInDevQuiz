@@ -125,6 +125,69 @@ public sealed class CrosswordDocxWriterTests
     }
 
     [Test]
+    public void Write_PrefillsHyphenInBlankAndAnswerGrids()
+    {
+        var generated = CrosswordGenerator.Generate(
+            [new CrosswordEntry("ЧАТ-БОТ", "виртуальный помощник")],
+            new Random(1));
+        Assert.That(generated.Layout.PlacedCount, Is.EqualTo(1));
+
+        var bytes = CrosswordDocxWriter.Write(generated, "Чат-бот");
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var tables = word.MainDocumentPart!.Document!.Body!.Elements<Table>().ToList();
+        Assert.That(tables, Has.Count.EqualTo(2));
+
+        var blankHyphens = ExtractHyphenCells(tables[0]);
+        var answerHyphens = ExtractHyphenCells(tables[1]);
+        Assert.That(blankHyphens, Has.Count.EqualTo(1));
+        Assert.That(answerHyphens, Has.Count.EqualTo(1));
+        Assert.That(ExtractLetterRuns(tables[0]), Is.Empty);
+        Assert.That(ExtractLetterRuns(tables[1]), Does.Contain("Ч"));
+        Assert.That(ExtractLetterRuns(tables[1]), Does.Contain("А"));
+        Assert.That(ExtractLetterRuns(tables[1]), Does.Contain("Т"));
+        Assert.That(ExtractLetterRuns(tables[1]), Does.Contain("Б"));
+        Assert.That(ExtractLetterRuns(tables[1]), Does.Contain("О"));
+    }
+
+    [Test]
+    public void Write_ScalesTwentyColumnGridToFitPortraitWidth()
+    {
+        var catalog = new BuiltInCrosswords();
+        Assert.That(catalog.TryGetById("g6-08-final", out var wide), Is.True);
+        Assert.That(wide.Layout.Columns, Is.EqualTo(20));
+
+        var wideBytes = CrosswordDocxWriter.Write(wide.Layout, wide.Title);
+        using (var stream = new MemoryStream(wideBytes))
+        using (var word = WordprocessingDocument.Open(stream, false))
+        {
+            foreach (var table in word.MainDocumentPart!.Document!.Body!.Elements<Table>())
+            {
+                var width = int.Parse(
+                    table.GetFirstChild<TableProperties>()!.TableWidth!.Width!.Value!,
+                    System.Globalization.CultureInfo.InvariantCulture);
+                Assert.That(width, Is.LessThanOrEqualTo(9000));
+                Assert.That(
+                    table.GetFirstChild<TableGrid>()!.Elements<GridColumn>().Select(column => column.Width?.Value),
+                    Has.All.EqualTo("450"));
+            }
+        }
+
+        var generated = CrosswordGenerator.Generate(
+            [new CrosswordEntry("КОТ", "животное")],
+            new Random(1));
+        var smallBytes = CrosswordDocxWriter.Write(generated, "Кот");
+        using var smallStream = new MemoryStream(smallBytes);
+        using var smallWord = WordprocessingDocument.Open(smallStream, false);
+        foreach (var table in smallWord.MainDocumentPart!.Document!.Body!.Elements<Table>())
+        {
+            Assert.That(
+                table.GetFirstChild<TableGrid>()!.Elements<GridColumn>().Select(column => column.Width?.Value),
+                Has.All.EqualTo("482"));
+        }
+    }
+
+    [Test]
     public void Write_ReservesNumberLineInEveryAnswerLetterCell()
     {
         var generated = CrosswordGenerator.Generate(
@@ -208,4 +271,10 @@ public sealed class CrosswordDocxWriterTests
 
         return letters;
     }
+
+    private static List<TableCell> ExtractHyphenCells(Table table) =>
+        table.Elements<TableRow>()
+            .SelectMany(row => row.Elements<TableCell>())
+            .Where(cell => cell.Elements<Paragraph>().Skip(1).FirstOrDefault()?.InnerText.Trim() == "-")
+            .ToList();
 }

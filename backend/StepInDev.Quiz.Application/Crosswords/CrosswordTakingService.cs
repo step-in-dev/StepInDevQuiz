@@ -7,12 +7,14 @@ namespace StepInDev.Quiz.Application.Crosswords;
 public sealed class CrosswordTakingService : ICrosswordTakingService
 {
     private readonly ICrosswordRepository _repository;
-    private readonly IBuiltInCrosswords? _builtIn;
+    private readonly IBuiltInCrosswords _builtIn;
 
     public CrosswordTakingService(
         ICrosswordRepository repository,
-        IBuiltInCrosswords? builtIn = null)
+        IBuiltInCrosswords builtIn)
     {
+        ArgumentNullException.ThrowIfNull(repository);
+        ArgumentNullException.ThrowIfNull(builtIn);
         _repository = repository;
         _builtIn = builtIn;
     }
@@ -26,7 +28,7 @@ public sealed class CrosswordTakingService : ICrosswordTakingService
 
         if (normalized.Length == JoinCode.BuiltInLength)
         {
-            if (_builtIn is null || !_builtIn.TryGetByCode(normalized, out var builtIn))
+            if (!_builtIn.TryGetByCode(normalized, out var builtIn))
             {
                 throw CrosswordNotFoundException.ForCode(normalized);
             }

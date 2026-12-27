@@ -26,6 +26,7 @@
                              VerticalAlignment="Center" />
                     <Grid ColumnDefinitions="*,Auto"
                           ColumnSpacing="10"
+                          MinWidth="220"
                           HorizontalAlignment="Left"
                           IsVisible="{Binding IsBuiltIn}"
                           VerticalAlignment="Center">
@@ -34,6 +35,7 @@
                                    FontSize="17"
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
+                                   controls:TrimmedToolTipAssist.IsEnabled="True"
                                    VerticalAlignment="Center" />
                         <Border Grid.Column="1"
                                 Classes="builtin-badge">
@@ -86,9 +88,15 @@
                 CornerRadius="8"
                 Padding="12,6"
                 Margin="0,0,0,8">
-            <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Classes="builtin-secondary"
+            <controls:PairWrapPanel Spacing="12"
+                                    StretchFirstChild="True">
+                <TextBlock Text="{Binding BuiltInBannerText}"
+                           MinWidth="200"
+                           Foreground="#4A5568"
+                           TextTrimming="CharacterEllipsis"
+                           controls:TrimmedToolTipAssist.IsEnabled="True"
+                           VerticalAlignment="Center" />
+                <Button Classes="builtin-secondary"
                         Command="{Binding DuplicateToMyCrosswordsCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <PathIcon Data="{StaticResource CopyIcon}"
@@ -99,11 +107,7 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock Text="{Binding BuiltInBannerText}"
-                           Foreground="#4A5568"
-                           TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" />
-            </DockPanel>
+            </controls:PairWrapPanel>
         </Border>
         <controls:CrosswordPreview DataContext="{Binding Preview}" />
     </DockPanel>

@@ -373,4 +373,36 @@ public sealed class CrosswordWorkspaceViewModelTests
             }
         }
     }
+
+    [Test]
+    public async Task Search_FiltersBuiltInCrosswordsByTitleCodeGradeAndSource()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var sample = BuiltInItems(workspace).Single(item => item.Crossword.Id == "g8-03-ai").Crossword;
+
+        workspace.SearchText = sample.Title;
+        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Is.EqualTo(new[] { sample.Id }));
+
+        workspace.SearchText = sample.Code.ToLowerInvariant();
+        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Is.EqualTo(new[] { sample.Id }));
+
+        workspace.SearchText = "8 класс";
+        Assert.That(BuiltInItems(workspace), Has.Count.EqualTo(8));
+        Assert.That(BuiltInItems(workspace).All(item => item.Crossword.Grade == 8), Is.True);
+
+        workspace.SearchText = sample.Source;
+        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Does.Contain(sample.Id));
+        Assert.That(BuiltInItems(workspace).All(item => item.Crossword.Source.Contains(sample.Source, StringComparison.CurrentCultureIgnoreCase)), Is.True);
+
+        workspace.SearchText = string.Empty;
+        Assert.That(BuiltInItems(workspace), Has.Count.EqualTo(24));
+    }
+
+    private static List<CrosswordBuiltInItemNodeViewModel> BuiltInItems(CrosswordWorkspaceViewModel workspace) =>
+        workspace.BuiltInRoots
+            .OfType<LibraryBuiltInGroupNodeViewModel>()
+            .SelectMany(group => group.Items.OfType<CrosswordBuiltInItemNodeViewModel>())
+            .ToList();
 }

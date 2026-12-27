@@ -16,7 +16,8 @@ public static class CrosswordDocxWriter
     private const string DocumentLanguage = "ru-RU";
     // ~0.85 cm square cells in twips (1 cm ≈ 567 twips).
     private const int CellSizeTwips = 482;
-    private const string CellSizeTwipsText = "482";
+    // A4 portrait content width with typical margins (~15.87 cm).
+    private const int MaxTableWidthTwips = 9000;
 
     public static byte[] Write(CrosswordGenerationResult result, string title)
     {
@@ -94,11 +95,13 @@ public static class CrosswordDocxWriter
     private static Table CreateGridTable(CrosswordLayout layout, bool fillLetters)
     {
         var startNumbers = BuildStartNumbers(layout);
+        var cellSizeTwips = Math.Min(CellSizeTwips, MaxTableWidthTwips / layout.Columns);
+        var cellSizeTwipsText = cellSizeTwips.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var table = new Table();
         var properties = new TableProperties();
         properties.AppendChild(new TableWidth
         {
-            Width = (layout.Columns * CellSizeTwips).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Width = (layout.Columns * cellSizeTwips).ToString(System.Globalization.CultureInfo.InvariantCulture),
             Type = TableWidthUnitValues.Dxa
         });
         properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
@@ -115,7 +118,7 @@ public static class CrosswordDocxWriter
         var grid = new TableGrid();
         for (var column = 0; column < layout.Columns; column++)
         {
-            grid.AppendChild(new GridColumn { Width = CellSizeTwipsText });
+            grid.AppendChild(new GridColumn { Width = cellSizeTwipsText });
         }
 
         table.AppendChild(grid);
@@ -126,7 +129,7 @@ public static class CrosswordDocxWriter
             var rowProperties = new TableRowProperties();
             rowProperties.AppendChild(new TableRowHeight
             {
-                Val = (uint)CellSizeTwips,
+                Val = (uint)cellSizeTwips,
                 HeightType = HeightRuleValues.Exact
             });
             tableRow.AppendChild(rowProperties);
@@ -135,7 +138,7 @@ public static class CrosswordDocxWriter
             {
                 var letter = layout.GetCell(row, column);
                 startNumbers.TryGetValue((row, column), out var number);
-                tableRow.AppendChild(CreateCell(letter, number, fillLetters));
+                tableRow.AppendChild(CreateCell(letter, number, fillLetters, cellSizeTwipsText));
             }
 
             table.AppendChild(tableRow);
@@ -155,14 +158,14 @@ public static class CrosswordDocxWriter
         return numbers;
     }
 
-    private static TableCell CreateCell(char? letter, int number, bool fillLetters)
+    private static TableCell CreateCell(char? letter, int number, bool fillLetters, string cellSizeTwipsText)
     {
         var cell = new TableCell();
         var properties = new TableCellProperties();
         properties.AppendChild(new TableCellWidth
         {
             Type = TableWidthUnitValues.Dxa,
-            Width = CellSizeTwipsText
+            Width = cellSizeTwipsText
         });
         properties.AppendChild(new TableCellVerticalAlignment
         {
@@ -198,9 +201,9 @@ public static class CrosswordDocxWriter
         properties.AppendChild(letterBorders);
         cell.AppendChild(properties);
 
-        if (fillLetters)
+        if (fillLetters || letter.Value == '-')
         {
-            // Reserve the number strip in every letter cell so answers share a baseline.
+            // Reserve the number strip in every filled cell so characters share a baseline.
             var numberText = number > 0
                 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 : " ";

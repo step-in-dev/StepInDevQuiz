@@ -73,7 +73,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         // Code only changes on «Сменить код», which the service saves with a new UpdatedAt.
         if (e.PropertyName == nameof(CrosswordDetailsViewModel.Code)
-            && sender is CrosswordDetailsViewModel details
+            && sender is CrosswordDetailsViewModel { IsCustom: true } details
             && FindItemNode(details.Id) is CrosswordNodeViewModel node)
         {
             node.UpdateCode(details.Code);
@@ -373,29 +373,21 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    internal async Task ExportDocxCoreAsync(string title, Domain.Crosswords.CrosswordLayout layout)
+    private async Task ExportDocxCoreAsync(string title, Domain.Crosswords.CrosswordLayout layout)
     {
-        try
+        var displayTitle = Domain.Crosswords.CrosswordText.DisplayTitle(title);
+        var suggestedName = SanitizeFileName(displayTitle, "crossword") + ".docx";
+        var path = PickSaveDocxPathAsync is not null
+            ? await PickSaveDocxPathAsync(suggestedName)
+            : await ShellDialogs.PickSaveDocxPathAsync(suggestedName);
+        if (path is null)
         {
-            await EnsureCurrentSavedAsync();
-            var displayTitle = Domain.Crosswords.CrosswordText.DisplayTitle(title);
-            var suggestedName = SanitizeFileName(displayTitle, "crossword") + ".docx";
-            var path = PickSaveDocxPathAsync is not null
-                ? await PickSaveDocxPathAsync(suggestedName)
-                : await ShellDialogs.PickSaveDocxPathAsync(suggestedName);
-            if (path is null)
-            {
-                return;
-            }
+            return;
+        }
 
-            var bytes = CrosswordDocxWriter.Write(layout, title);
-            await File.WriteAllBytesAsync(path, bytes);
-            NotifySuccess($"Экспортировано в Word: «{displayTitle}»");
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
+        var bytes = CrosswordDocxWriter.Write(layout, title);
+        await File.WriteAllBytesAsync(path, bytes);
+        NotifySuccess($"Экспортировано в Word: «{displayTitle}»");
     }
 
     [RelayCommand(CanExecute = nameof(CanEditCrossword))]

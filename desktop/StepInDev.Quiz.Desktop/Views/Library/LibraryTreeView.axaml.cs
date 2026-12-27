@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -49,6 +50,7 @@ public partial class LibraryTreeView : UserControl
         BuiltInTree.SelectionChanged += OnBuiltInTreeSelectionChanged;
         BuiltInTree.AddHandler(InputElement.PointerPressedEvent, OnBuiltInTreePointerPressed, handledEventsToo: true);
         BuiltInTree.AddHandler(InputElement.DoubleTappedEvent, OnBuiltInTreeDoubleTapped);
+        BuiltInTree.ContextRequested += OnBuiltInTreeContextRequested;
         SearchBox.KeyDown += OnSearchBoxKeyDown;
         DataContextChanged += OnDataContextChanged;
     }
@@ -342,6 +344,25 @@ public partial class LibraryTreeView : UserControl
         TreeViewInteractionHelper.TryToggleOnDoubleTap(
             e,
             node => node is LibraryBuiltInGroupNodeViewModel { HasChildren: true });
+
+    private void OnBuiltInTreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.TryGetPosition(BuiltInTree, out var position))
+        {
+            if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(BuiltInTree, position)
+                is not LibraryBuiltInItemNodeViewModel)
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        if (BuiltInTree.SelectedItem is not LibraryBuiltInItemNodeViewModel)
+        {
+            e.Handled = true;
+        }
+    }
 
     private void OnBuiltInTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {

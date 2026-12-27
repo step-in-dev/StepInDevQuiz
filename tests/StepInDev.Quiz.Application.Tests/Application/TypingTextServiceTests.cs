@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Application.Typing;
@@ -60,7 +61,8 @@ public sealed class TypingTextServiceTests
                 new FakeQuizRepository(),
                 new FakeCrosswordRepository(),
                 repository),
-            builtIn);
+            builtIn,
+            new BuiltInCrosswords());
         return (
             new TypingTextService(repository, builtIn, time, joinCodes),
             new TypingFolderService(repository, time),

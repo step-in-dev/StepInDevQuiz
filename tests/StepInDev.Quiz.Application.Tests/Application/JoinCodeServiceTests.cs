@@ -60,7 +60,8 @@ public sealed class JoinCodeServiceTests
         var builtIn = new BuiltInTypingTexts();
         var joinCodes = new JoinCodeService(
             new FakeJoinCodeRepository(quizzes, crosswords, typing),
-            builtIn);
+            builtIn,
+            new BuiltInCrosswords());
         await quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
         await crosswords.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "BBBBBB"));
         await typing.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, time, "CCCCCC"));

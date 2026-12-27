@@ -47,57 +47,21 @@
         <Setter Property="FontSize" Value="13" />
     </Style>
 
-    <Style Selector="Button.typing-secondary">
-        <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="10,5" />
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button.typing-secondary /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
-    </Style>
-    <Style Selector="Button.typing-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
-    </Style>
-    <Style Selector="Button.typing-secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource AppTextSelectionBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
-    </Style>
-    <Style Selector="Button.typing-secondary.warning">
+    <Style Selector="Button.builtin-secondary.warning">
         <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.builtin-secondary.warning /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     Button.typing-secondary.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.builtin-secondary.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.builtin-secondary.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="#FDECC8" />
         <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
     </Style>
 
-    <Style Selector="Border.typing-lang-badge">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="8,3" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.typing-lang-badge > TextBlock">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
-    </Style>
     <Style Selector="Border.typing-editor-card">
         <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
@@ -133,16 +97,16 @@
         <Setter Property="Background" Value="#FDECEC" />
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning.error">
+    <Style Selector="Button.builtin-secondary.warning.error">
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning.error /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.builtin-secondary.warning.error /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
     </Style>
-    <Style Selector="Button.typing-secondary.warning.error:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     Button.typing-secondary.warning.error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.builtin-secondary.warning.error:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.builtin-secondary.warning.error:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="#FAD7D7" />
         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />

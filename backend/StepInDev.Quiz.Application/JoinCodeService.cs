@@ -9,13 +9,16 @@ public sealed class JoinCodeService : IJoinCodeService
 {
     private readonly IJoinCodeRepository _joinCodes;
     private readonly IBuiltInTypingTexts _builtInTypingTexts;
-    private readonly IBuiltInCrosswords? _builtInCrosswords;
+    private readonly IBuiltInCrosswords _builtInCrosswords;
 
     public JoinCodeService(
         IJoinCodeRepository joinCodes,
         IBuiltInTypingTexts builtInTypingTexts,
-        IBuiltInCrosswords? builtInCrosswords = null)
+        IBuiltInCrosswords builtInCrosswords)
     {
+        ArgumentNullException.ThrowIfNull(joinCodes);
+        ArgumentNullException.ThrowIfNull(builtInTypingTexts);
+        ArgumentNullException.ThrowIfNull(builtInCrosswords);
         _joinCodes = joinCodes;
         _builtInTypingTexts = builtInTypingTexts;
         _builtInCrosswords = builtInCrosswords;
@@ -36,7 +39,7 @@ public sealed class JoinCodeService : IJoinCodeService
                 return JoinCodeTarget.TypingText;
             }
 
-            return _builtInCrosswords?.IsCodeTaken(normalized) == true
+            return _builtInCrosswords.IsCodeTaken(normalized)
                 ? JoinCodeTarget.Crossword
                 : JoinCodeTarget.None;
         }

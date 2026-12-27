@@ -73,7 +73,7 @@ internal static class CrosswordBuiltInProjection
         }
 
         var query = searchText.Trim();
-        return item.Source.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || BuiltInCrosswords.GradeLabel(item.Grade).Contains(query, StringComparison.OrdinalIgnoreCase);
+        return item.Source.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || BuiltInCrosswords.GradeLabel(item.Grade).Contains(query, StringComparison.CurrentCultureIgnoreCase);
     }
 }

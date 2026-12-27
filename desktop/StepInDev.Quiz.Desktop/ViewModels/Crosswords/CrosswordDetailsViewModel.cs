@@ -10,7 +10,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly CrosswordWorkspaceViewModel _workspace;
-    private readonly DebouncedSaveController _save;
+    private readonly DebouncedSaveController? _save;
     private bool _suppressTitle;
     private bool _dirty;
     private int _editVersion;
@@ -30,6 +30,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         Id = details.Id;
         Layout = details.Layout;
+        BuiltInBannerText = string.Empty;
         _savedTitle = details.Title;
         _suppressTitle = true;
         Title = details.Title;
@@ -50,11 +51,10 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
         _shell = shell;
         _workspace = workspace;
-        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         IsBuiltIn = true;
         BuiltInId = builtIn.Id;
         GradeLabel = BuiltInCrosswords.GradeLabel(builtIn.Grade);
-        Source = builtIn.Source;
+        BuiltInBannerText = $"Встроенный кроссворд (только чтение) · {builtIn.Source}";
         Layout = builtIn.Layout;
         _savedTitle = builtIn.Title;
         _suppressTitle = true;
@@ -81,11 +81,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     public string GradeLabel { get; } = string.Empty;
 
-    public string Source { get; } = string.Empty;
-
-    public string BuiltInBannerText => IsBuiltIn
-        ? $"Встроенный кроссворд (только чтение) · {Source}"
-        : string.Empty;
+    public string BuiltInBannerText { get; }
 
     public CrosswordLayout Layout { get; }
 
@@ -107,12 +103,12 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _editVersion++;
         _dirty = true;
         _workspace.UpdateItemTitleAndReorder(Id, value);
-        _ = _save.SaveDebouncedAsync(PersistNowAsync);
+        _ = _save?.SaveDebouncedAsync(PersistNowAsync);
     }
 
     public async Task SaveQuietAsync()
     {
-        if (IsBuiltIn || !_dirty)
+        if (IsBuiltIn || !_dirty || _save is null)
         {
             return;
         }
@@ -122,12 +118,12 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     public void Detach()
     {
-        _save.CancelPending();
+        _save?.CancelPending();
     }
 
     internal void ResumeAutosave()
     {
-        if (!_dirty)
+        if (!_dirty || _save is null)
         {
             return;
         }

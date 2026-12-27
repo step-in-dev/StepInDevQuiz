@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Application.Typing;
@@ -218,7 +219,8 @@ public sealed class TypingTakingServiceTests
                 new FakeQuizRepository(),
                 new FakeCrosswordRepository(),
                 repository),
-            builtIn);
+            builtIn,
+            new BuiltInCrosswords());
         var texts = new TypingTextService(repository, builtIn, time, joinCodes);
         var catalog = new TypingCatalogService(repository, joinCodes, time);
         var taking = new TypingTakingService(repository, new FakeTypingAttemptRepository(), builtIn);

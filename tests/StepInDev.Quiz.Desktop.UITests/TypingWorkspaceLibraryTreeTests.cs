@@ -47,6 +47,25 @@ public sealed class TypingWorkspaceLibraryTreeTests
     }
 
     [AvaloniaTest]
+    public async Task BuiltInContextMenu_SuppressedOnGroupHeaderEvenWhenItemSelected()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var workspace = host.Shell.TypingWorkspace;
+
+        ClickRow(window, "а о в л");
+        await WaitForEditor(workspace, builtIn: true);
+        Assert.That(treeView.BuiltInTree.SelectedItem, Is.InstanceOf<LibraryBuiltInItemNodeViewModel>());
+
+        Assert.That(ContextMenuOpens(window, treeView, FindRow(window, "Русский")), Is.False);
+        Assert.That(ContextMenuOpens(window, treeView, FindRow(window, "а о в л")), Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task Drag_MovesCustomTextIntoFolder_AndRejectsBuiltInTree()
     {
         using var host = new EditorTestHost();
@@ -260,6 +279,21 @@ public sealed class TypingWorkspaceLibraryTreeTests
     private static List<string> MenuHeaders(ContextMenu? menu) =>
         menu?.Items.OfType<MenuItem>().Select(item => item.Header?.ToString() ?? string.Empty).ToList()
         ?? [];
+
+    private static bool ContextMenuOpens(Window window, LibraryTreeView treeView, Visual target)
+    {
+        treeView.BuiltInTree.ContextMenu?.Close();
+        Dispatcher.UIThread.RunJobs();
+        var point = CenterOnWindow(window, target);
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Right);
+        window.MouseUp(point, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        var opened = treeView.BuiltInTree.ContextMenu?.IsOpen == true;
+        treeView.BuiltInTree.ContextMenu?.Close();
+        Dispatcher.UIThread.RunJobs();
+        return opened;
+    }
 
     private static void AssertRejectedBuiltInDrop(
         Window window,
