@@ -1,24 +1,26 @@
 # Student player
 
-Vanilla TypeScript runtime for **taking** a test. It is the only student UI.
+Vanilla TypeScript runtime for the student browser experience (quizzes, crosswords, touch-typing, and teacher class discussion). It is the only student UI.
 
-The teacher editor is the Avalonia desktop app. It does not render questions for students.
+The teacher editor is the Avalonia desktop app. It does not render student-facing tests or exercises.
 
-Product modes and overall design: [root README](../../README.md).
+Product overview and setup: [root README](../../README.md).
 
 ## Why this package exists
 
-The same program has to run behind the desktop app’s in-process Kestrel host when students join a classroom session.
+The player runs behind the desktop app's in-process Kestrel host when students join a classroom session over LAN.
 
-A second framework would duplicate the question UI. This player is TypeScript compiled to **one classic IIFE** so the Take page can load it with a classic `<script>` tag.
+To avoid duplicating UI across frameworks or needing a separate frontend server, the player is vanilla TypeScript compiled to **one classic IIFE** so every host page loads it with a single `<script>` tag.
 
 ## Hosts
 
-| Host | How the player gets the test |
+| Host | Custom element & purpose |
 | --- | --- |
-| Classroom Take page | `<stepindev-quiz-session src="/api/quizzes/{code}">` plus `player.iife.js`. The session element collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
-| Classroom crossword page | `<stepindev-crossword src="/api/crosswords/{code}">` plus the same `player.iife.js`. |
-| Loopback class-discussion host | `<stepindev-quiz-review src="..." token="...">` plus the same `player.iife.js`. Served by `ReviewWebHost` on loopback for the teacher. |
+| Classroom quiz page (`/take/{code}`) | `<stepindev-quiz-session src="/api/quizzes/{code}">` collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
+| Classroom crossword page (`/take/{code}`) | `<stepindev-crossword src="/api/crosswords/{code}">` renders the interactive crossword grid and clues. |
+| Classroom typing page (`/take/{code}`) | `<stepindev-typing-session src="/api/typing/texts/{code}">` mounts `<stepindev-typing>` directly in Practice mode or collects ФИО / submits attempts in Control mode. |
+| Classroom typing catalog (`/take/{code}`) | `<stepindev-typing-catalog src="/api/typing/catalog/{code}">` lets students browse languages/categories and launch `<stepindev-typing>` for free practice. |
+| Loopback class-discussion host (`/review/{quizId}`) | `<stepindev-quiz-review src="..." token="...">` served by `ReviewWebHost` on loopback for projector error review. |
 
 ## Commands
 
@@ -33,20 +35,21 @@ corepack npm run build
 
 `packageManager` is `npm@11.16.0`. Use Corepack so installs match.
 
-`npm run build` writes:
+`npm run build` syncs limit constants from C# (`src/attempt-limits.ts`) and writes:
 
 - `dist/player.iife.js` — browser bundle (`format: iife`, no `import`)
-- `dist/shell.css` — join page + session gate shell (copied into host `wwwroot`)
-- `dist/page-chrome.css` — cream page chrome for the Take and crossword pages
+- `dist/shell.css` — join page and session gate styles (copied into host `wwwroot`)
+- `dist/page-chrome.css` — page chrome for Take, crossword, typing, and review pages
 
-Start reading at `src/main.ts` (registers `<stepindev-player>`, `<stepindev-quiz-session>`, `<stepindev-crossword>`, then `<stepindev-quiz-review>`).
+Start reading at `src/main.ts`, which registers all seven custom elements: `<stepindev-player>`, `<stepindev-quiz-session>`, `<stepindev-crossword>`, `<stepindev-quiz-review>`, `<stepindev-typing>`, `<stepindev-typing-session>`, and `<stepindev-typing-catalog>`.
 
 `src/` layout:
 
 | Directory | Role |
 | --- | --- |
-| `player/` | `<stepindev-player>`: render, answers, practice check, storage |
+| `player/` | `<stepindev-player>`: render, answers, practice check, timer, recovery storage |
 | `session/` | `<stepindev-quiz-session>` gate and join-page CSS |
 | `crossword/` | `<stepindev-crossword>` document, state, render |
+| `typing/` | `<stepindev-typing>`, `<stepindev-typing-session>`, `<stepindev-typing-catalog>`, visual keyboard, and finger-zone guides |
 | `review/` | `<stepindev-quiz-review>` class-discussion overlay |
 | `test/` | Vitest harness (`mountEmbedded` and helpers) |

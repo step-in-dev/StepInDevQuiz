@@ -1,152 +1,190 @@
 # StepInDev Quiz
 
-Cross-platform school knowledge-testing application.
+Offline-first classroom assessment, crossword, and touch-typing desktop app for schools.
 
-- Product: **StepInDev Quiz**
-- Code token: `StepInDev.Quiz`
-- Application: **StepInDev Quiz Desktop**
+The teacher runs a single cross-platform desktop application that embeds a local HTTP server. Students open the LAN address in any browser, enter a short join code, and complete quizzes, crosswords, or typing exercises — with no student accounts, cloud services, or internet connection required.
 
-Classroom mode (desktop teacher editor + in-process student host) is implemented.
+> **UI language:** Both the teacher desktop app and the student web UI are currently in **Russian**. The built-in typing tutor includes courses and passages in **Russian (RU)**, **English (EN)**, and **Belarusian (BE)**.
 
-## Modes
+---
 
-**Classroom mode:** The teacher runs the Avalonia desktop app, which hosts a local HTTP server in-process. Students open the URL shown in the desktop window and take the test in the vanilla TypeScript player.
+## Screenshots
 
-The teacher editor is Avalonia on desktop. The student interface is the TypeScript player.
+### Teacher Quiz Editor & Student Player
 
-## Core features
+![Teacher Quiz Editor](docs/screenshots/desktop-quiz-editor.webp)
+*Desktop quiz editor with folders, variant badges, Markdown code blocks, and Control-mode settings.*
 
-- Visual quiz editor (desktop; five question types: single choice, multiple choice, open text, order, matching)
-- Crossword editor and student crossword player
-- Folder organization for quizzes and crosswords
-- Classroom sessions: practice and control modes, attempt collection, results
-- Error analysis with a loopback class-discussion host (`ReviewWebHost`)
-- Quiz variants
-- Mark scales
-- Prompt images, fenced code, and markdown tables
-- Quiz and crossword package import/export and printable `.docx` export
-- Optional LLM-assisted quiz/crossword generation from a materials folder (`AGENTS.md` tools)
-- Automatic answer recovery after disconnections
+![Student Quiz Player](docs/screenshots/student-quiz-player.webp)
+*Student browser view served over the classroom LAN — syntax-highlighted code, timer, and automatic answer recovery.*
 
-## Later
+### Crosswords & Touch-Typing Tutor
 
-Optional cloud storage so a teacher can sync tests between their own devices. Optional online LLM service: a signed-in account can generate quizzes without bringing their own API keys. Neither has schema, API, or UI yet.
+![Built-in Informatics Crosswords](docs/screenshots/desktop-crossword.webp)
+*Crossword library with 24 built-in Grade 6–8 informatics crosswords and interactive grid preview.*
 
-## Technologies
+![Student Typing Tutor](docs/screenshots/student-typing-tutor.webp)
+*Strict inline typing tutor with live speed (chars/min), accuracy, wrong-layout detection, finger-zone keyboard, and hand guides.*
 
-| Layer | Stack |
-| --- | --- |
-| Student player | Vanilla TypeScript, custom elements, esbuild classic IIFE. Vitest for unit tests. |
-| Backend | Shared domain and application logic used in-process by desktop. Student HTTP is ASP.NET Core (.NET 10) hosted inside the desktop app. |
-| Desktop | Avalonia 12 teacher editor and in-process Kestrel host for students. |
-| Persistence | EF Core 10 SQLite (`Infrastructure`). |
-| .NET tests | NUnit 4.6 |
+![Control-Mode Typing Results](docs/screenshots/desktop-typing-results.webp)
+*Live Control-mode results grouped by class, showing real-time student progress alongside completed speed and accuracy.*
 
-## Architecture
+---
 
-```text
-Local classroom (one process)
-────────────────────────────
-Avalonia desktop
-  teacher UI → Application services (in-process)
-Kestrel
-  student API + TypeScript player
-  loopback teacher review host
-        │
-        ▼
-      SQLite
-```
+## Features
 
-The player registers four custom elements: `<stepindev-player>`, `<stepindev-quiz-session>`, `<stepindev-crossword>`, and `<stepindev-quiz-review>`. An HTTP `src` is used when the app hosts a session.
+### Quizzes
+- **Five question types:** single choice, multiple choice (with integer partial credit on multi-point questions), ordering, matching, and open text.
+- **Flexible open-text grading:** text, numeric (with tolerance), and multi-line program output modes, plus additional accepted answers, manual per-attempt score overrides, and one-click *promote to key* with automatic regrading.
+- **Rich question prompts:** inline code, syntax-highlighted fenced code blocks, Markdown tables (with a visual table editor and spreadsheet paste), attached images, and student-style preview.
+- **Practice & Control modes:** untimed repeatable practice vs. timed Control mode with question shuffling, custom mark scales, live question progress, focus-loss tracking, and automatic answer recovery after disconnects.
+- **Class groups & error analysis:** organize attempts by class or subgroup, review per-question accuracy, and open a projector-ready class-discussion view on loopback.
+- **Variants, packages & printing:** generate parallel quiz variants, import/export lossless `.sidquiz` packages, and export printable `.docx` sheets with answer keys.
 
-## Repository layout
+### Crosswords
+- **Visual crossword builder:** enter `WORD - clue` lines, auto-generate compact grids, and share via join code for browser solving.
+- **Built-in library:** 24 ready-to-use Grade 6–8 informatics crosswords (can be duplicated and customized).
+- **Import/export:** `.sidcross` packages and printable `.docx` export.
 
-```text
-/
-├── backend/
-│   ├── StepInDev.Quiz.Application/
-│   ├── StepInDev.Quiz.Domain/
-│   ├── StepInDev.Quiz.Hosting/
-│   └── StepInDev.Quiz.Infrastructure/
-│
-├── frontend/
-│   └── stepindev-quiz-player/    student player (TypeScript → IIFE)
-│
-├── desktop/
-│   ├── StepInDev.Quiz.Desktop/
-│   └── publish.sh
-│
-├── tests/
-│   ├── StepInDev.Quiz.Application.Tests/
-│   ├── StepInDev.Quiz.Hosting.Tests/
-│   ├── StepInDev.Quiz.Desktop.Tests/
-│   ├── StepInDev.Quiz.Desktop.TestSupport/
-│   ├── StepInDev.Quiz.Desktop.UITests/
-│   └── fixtures/
-│
-├── tools/                        standalone offline author scripts
-├── StepInDev.Quiz.sln
-└── README.md
-```
+### Touch-Typing Tutor
+- **Built-in courses:** 95 texts across **RU**, **EN**, and **BE**, including a progressive 10-finger touch-typing track.
+- **Student catalog & Control assignments:** share a single persistent join code for free practice by language and category, or assign custom texts in Control mode to collect speed (chars/min), accuracy, and live progress per class group.
+- **Custom texts:** `.txt` import, one-click keyboard-layout normalization, folders, and optional keyboard/hand hints.
 
-| Project | Role |
-| --- | --- |
-| `StepInDev.Quiz.Domain` | Entities and domain rules |
-| `StepInDev.Quiz.Application` | Use cases, independent of storage and UI |
-| `StepInDev.Quiz.Infrastructure` | EF Core model and SQLite |
-| `StepInDev.Quiz.Hosting` | In-process Kestrel student host and loopback teacher review host |
-| `stepindev-quiz-player` | Student take-test UI served by the classroom host |
-| `StepInDev.Quiz.Desktop` | Classroom teacher app; hosts Kestrel in-process |
-| `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
-| `StepInDev.Quiz.Hosting.Tests` | NUnit HTTP/host integration tests for the student host |
-| `StepInDev.Quiz.Desktop.Tests` | NUnit tests for the Avalonia desktop app and view models |
-| `StepInDev.Quiz.Desktop.TestSupport` | Shared fakes and editor host for Desktop tests and UITests |
-| `StepInDev.Quiz.Desktop.UITests` | Avalonia Headless UI tests for the desktop editor |
+### Optional LLM Assistance
+- Generate quizzes, parallel variants, and crosswords using any **OpenAI-compatible** Chat Completions API (bring your own endpoint and API key).
+- Attach built-in curriculum packs or your own local folders/text files as source materials searched by the model during generation.
 
-Package intent: [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
+---
 
-## Prerequisites
+## Download & Run
 
-- .NET 10 SDK
-- Node.js 24+ (for the student player)
+Pre-built self-contained archives for **Linux (`linux-x64`)** and **Windows (`win-x64`)** are published on the [Releases](https://github.com/step-in-dev/StepInDevQuiz/releases) page — no .NET runtime installation required.
 
-## Commands
+1. Download `StepInDev.Quiz-<version>-linux-x64.zip` or `StepInDev.Quiz-<version>-win-x64.zip` from [Releases](https://github.com/step-in-dev/StepInDevQuiz/releases).
+2. Extract the archive and launch `stepindev-quiz` (Linux) or `stepindev-quiz.exe` (Windows).
+3. Click **Запустить веб-сервер** in the top bar and share the displayed LAN address and join code with students.
 
-Restore and build .NET:
+---
+
+## Development
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js 24+](https://nodejs.org/) with Corepack enabled (`corepack enable`)
+
+### Quick start from source
+
+The helper script builds the student player (if needed) and launches the desktop app:
 
 ```bash
+./run.sh
+```
+
+Or run the steps manually. **Build the student player first** — `StepInDev.Quiz.Desktop` copies `dist/player.iife.js`, `dist/shell.css`, and `dist/page-chrome.css` into `wwwroot` during the .NET build:
+
+```bash
+# 1. Build and test the student player
+cd frontend/stepindev-quiz-player
+corepack npm install
+corepack npm run build
+corepack npm test
+corepack npm run typecheck
+corepack npm run lint
+
+# 2. Restore, build, and test the .NET solution (from repo root)
+cd ../..
 dotnet restore StepInDev.Quiz.sln
 dotnet build StepInDev.Quiz.sln
 dotnet test StepInDev.Quiz.sln
+
+# 3. Launch the desktop app
+dotnet run --project desktop/StepInDev.Quiz.Desktop
 ```
 
-Student player:
+### Playwright E2E tests
 
-```bash
-cd frontend/stepindev-quiz-player
-corepack npm test
-corepack npm run build
-```
-
-Build the student player before the desktop host so `player.iife.js`, `shell.css`, and `page-chrome.css` can be copied into `wwwroot`.
-
-Student take e2e (Playwright Chromium in `StepInDev.Quiz.Hosting.Tests`) needs that player build and a one-time browser install. Without them the tests fail, with the command to run in the message:
+Browser end-to-end tests in `StepInDev.Quiz.Hosting.Tests` (`PlayerTakeE2ETests`, `TypingTakeE2ETests`, `CrosswordTakeE2ETests`, `ReviewE2ETests`) require the student player build and a one-time Chromium install:
 
 ```bash
 pwsh tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
 dotnet test tests/StepInDev.Quiz.Hosting.Tests --filter FullyQualifiedName~E2E
 ```
 
-There are 3 Playwright E2E fixtures and 7 tests (`PlayerTakeE2E`, `CrosswordTakeE2E`, `ReviewE2E`).
+### Publishing release archives
 
-Desktop (classroom host):
-
-```bash
-dotnet run --project desktop/StepInDev.Quiz.Desktop
-```
-
-Publish self-contained desktop archives (`linux-x64` and `win-x64`; builds and bundles the student player):
+Builds the student player and produces trimmed, ReadyToRun self-contained archives for `linux-x64` and `win-x64` under `artifacts/`:
 
 ```bash
 ./desktop/publish.sh
 ```
+
+To smoke-test the trimmed Linux binary under `xvfb`:
+
+```bash
+./desktop/smoke-trimmed.sh
+```
+
+---
+
+## Architecture
+
+```text
+Local classroom (single process)
+────────────────────────────────
+Avalonia 12 Desktop App
+  Teacher UI ──► Application services (in-process)
+Kestrel (embedded ASP.NET Core)
+  LAN student API + TypeScript player (quizzes, crosswords, typing)
+  Loopback teacher class-discussion host
+        │
+        ▼
+      SQLite (EF Core 10)
+```
+
+| Layer | Stack |
+| --- | --- |
+| Desktop | Avalonia 12 (.NET 10), CommunityToolkit.Mvvm, embedded Kestrel host |
+| Student player | Vanilla TypeScript, 7 Web Components compiled with esbuild to a classic IIFE (`player.iife.js`) |
+| Backend | Shared Domain & Application layers (`.NET 10`), Minimal APIs, OpenXML (`.docx`), OpenAI-compatible LLM client |
+| Persistence | EF Core 10 + SQLite |
+| Testing & hygiene | NUnit 4.6, Avalonia Headless UI tests, Playwright, Vitest 4, Biome, Knip, SonarAnalyzer.CSharp |
+
+### Repository layout
+
+```text
+/
+├── backend/
+│   ├── StepInDev.Quiz.Domain/           Entities, domain rules, readiness checks
+│   ├── StepInDev.Quiz.Application/      Use cases, grading, built-in content, .docx & packages, LLM tools
+│   ├── StepInDev.Quiz.Infrastructure/   EF Core DbContext, SQLite migrations, OpenAI client
+│   └── StepInDev.Quiz.Hosting/          Embedded Kestrel student host & loopback review host
+├── desktop/
+│   ├── StepInDev.Quiz.Desktop/          Avalonia teacher app
+│   ├── publish.sh                       Self-contained trimmed release packager (linux-x64, win-x64)
+│   └── smoke-trimmed.sh                 Smoke test for the trimmed Linux build
+├── frontend/
+│   └── stepindev-quiz-player/           Student browser player (TypeScript → IIFE)
+├── materials/                           Built-in curriculum text packs embedded for LLM generation
+├── tests/
+│   ├── StepInDev.Quiz.Application.Tests/    Domain, Application, and architecture/hygiene tests
+│   ├── StepInDev.Quiz.Hosting.Tests/        HTTP integration tests & Playwright browser E2E
+│   ├── StepInDev.Quiz.Desktop.Tests/        Desktop ViewModel and service tests
+│   ├── StepInDev.Quiz.Desktop.TestSupport/  Shared fakes and editor test harness
+│   ├── StepInDev.Quiz.Desktop.UITests/      Avalonia Headless UI & screenshot tests
+│   └── fixtures/
+├── tools/                               Standalone offline author scripts
+├── docs/screenshots/                    README screenshots
+├── run.sh                               Build player (if needed) and launch desktop app
+├── GLOSSARY.md                          Domain vocabulary and Russian UI copy reference
+└── StepInDev.Quiz.sln
+```
+
+For student player internals, see [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
