@@ -509,6 +509,29 @@ public sealed class TypingScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-text-editor-more-menu"));
     }
 
+    [AvaloniaTest]
+    public async Task TypingTextEditor_BuiltInNarrowPane()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        await host.Shell.TypingWorkspace.SelectBuiltInNodeAsync(
+            host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01")!);
+        await WaitForEditor(host);
+
+        var window = new Window
+        {
+            Width = 420,
+            Height = 480,
+            Content = new TypingTextEditorView { DataContext = host.Shell.TypingWorkspace.SelectedRightPane }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.IsBuiltIn, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-text-editor-builtin-narrow"));
+    }
+
     private static int TopLevelCount(TreeView tree) =>
         tree.ItemsPanelRoot?.Children.Count
         ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");

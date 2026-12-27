@@ -207,6 +207,7 @@
             <controls:PairWrapPanel Spacing="12"
                                     StretchFirstChild="True">
                 <TextBlock Text="Встроенный текст (только чтение)"
+                           MinWidth="200"
                            Foreground="#4A5568"
                            TextTrimming="CharacterEllipsis"
                            controls:TrimmedToolTipAssist.IsEnabled="True"

@@ -163,13 +163,11 @@ public sealed class CrosswordDocxWriterTests
         {
             foreach (var table in word.MainDocumentPart!.Document!.Body!.Elements<Table>())
             {
+                AssertGridCellSize(table, cellSizeTwips: 450);
                 var width = int.Parse(
                     table.GetFirstChild<TableProperties>()!.TableWidth!.Width!.Value!,
                     System.Globalization.CultureInfo.InvariantCulture);
                 Assert.That(width, Is.LessThanOrEqualTo(9000));
-                Assert.That(
-                    table.GetFirstChild<TableGrid>()!.Elements<GridColumn>().Select(column => column.Width?.Value),
-                    Has.All.EqualTo("450"));
             }
         }
 
@@ -181,10 +179,24 @@ public sealed class CrosswordDocxWriterTests
         using var smallWord = WordprocessingDocument.Open(smallStream, false);
         foreach (var table in smallWord.MainDocumentPart!.Document!.Body!.Elements<Table>())
         {
-            Assert.That(
-                table.GetFirstChild<TableGrid>()!.Elements<GridColumn>().Select(column => column.Width?.Value),
-                Has.All.EqualTo("482"));
+            AssertGridCellSize(table, cellSizeTwips: 482);
         }
+    }
+
+    private static void AssertGridCellSize(Table table, int cellSizeTwips)
+    {
+        var cellSizeText = cellSizeTwips.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.That(
+            table.GetFirstChild<TableGrid>()!.Elements<GridColumn>().Select(column => column.Width?.Value),
+            Has.All.EqualTo(cellSizeText));
+        Assert.That(
+            table.Elements<TableRow>()
+                .Select(row => row.GetFirstChild<TableRowProperties>()?.GetFirstChild<TableRowHeight>()?.Val?.Value),
+            Has.All.EqualTo((uint)cellSizeTwips));
+        Assert.That(
+            table.Descendants<TableCell>()
+                .Select(cell => cell.TableCellProperties?.TableCellWidth?.Width?.Value),
+            Has.All.EqualTo(cellSizeText));
     }
 
     [Test]
