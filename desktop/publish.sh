@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Publish StepInDev.Quiz.Desktop for linux-x64 and win-x64 as self-contained
+# Publish StepInDev.Quiz.Desktop for linux-x64 and/or win-x64 as self-contained
 # ReadyToRun single-file builds (native libraries kept beside the executable), then zip each.
+# Usage: ./desktop/publish.sh [rid ...]   (defaults to: linux-x64 win-x64)
+# Set SKIP_PLAYER_BUILD=1 when frontend/stepindev-quiz-player/dist is already built.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,15 +61,30 @@ publish_one() {
   rm -f "$zip_path"
   (
     cd "$out_dir"
-    zip -9 -r "$zip_path" .
+    if command -v zip >/dev/null 2>&1; then
+      zip -9 -r "$zip_path" .
+    elif command -v 7z >/dev/null 2>&1; then
+      local win_zip="$zip_path"
+      if command -v cygpath >/dev/null 2>&1; then
+        win_zip="$(cygpath -w "$zip_path")"
+      fi
+      7z a -tzip -mx=9 "$win_zip" . >/dev/null
+    elif [[ -x "/c/Program Files/7-Zip/7z.exe" ]]; then
+      "/c/Program Files/7-Zip/7z.exe" a -tzip -mx=9 "$(cygpath -w "$zip_path")" . >/dev/null
+    else
+      echo "zip or 7z is required to create $zip_path" >&2
+      exit 1
+    fi
   )
 }
 
-echo "==> Building student player"
-if [[ ! -d "$PLAYER_DIR/node_modules" ]]; then
-  (cd "$PLAYER_DIR" && corepack npm install)
+if [[ "${SKIP_PLAYER_BUILD:-0}" != "1" ]]; then
+  echo "==> Building student player"
+  if [[ ! -d "$PLAYER_DIR/node_modules" ]]; then
+    (cd "$PLAYER_DIR" && corepack npm install)
+  fi
+  (cd "$PLAYER_DIR" && corepack npm run build)
 fi
-(cd "$PLAYER_DIR" && corepack npm run build)
 test -f "$PLAYER_JS" || {
   echo "Student player build missing: $PLAYER_JS" >&2
   exit 1
@@ -91,10 +108,19 @@ test -f "$DESKTOP_ICON_ICO" || {
 
 mkdir -p "$ARTIFACTS_DIR"
 
-publish_one linux-x64 linux-x64
-publish_one win-x64 win-x64
+RIDS=("$@")
+if [[ "${#RIDS[@]}" -eq 0 ]]; then
+  RIDS=(linux-x64 win-x64)
+fi
+
+for rid in "${RIDS[@]}"; do
+  publish_one "$rid" "$rid"
+done
 
 echo "==> Done"
-echo "    Folders: $ARTIFACTS_DIR/linux-x64  $ARTIFACTS_DIR/win-x64"
-echo "    Zips:    $ARTIFACTS_DIR/StepInDev.Quiz-${VERSION}-linux-x64.zip"
-echo "             $ARTIFACTS_DIR/StepInDev.Quiz-${VERSION}-win-x64.zip"
+printf '    Folders:'
+for rid in "${RIDS[@]}"; do printf ' %s/%s' "$ARTIFACTS_DIR" "$rid"; done
+echo
+printf '    Zips:'
+for rid in "${RIDS[@]}"; do printf ' %s/StepInDev.Quiz-%s-%s.zip' "$ARTIFACTS_DIR" "$VERSION" "$rid"; done
+echo

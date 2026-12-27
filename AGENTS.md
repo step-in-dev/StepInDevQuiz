@@ -7,6 +7,7 @@
 | Product modes / overall design | [README.md](README.md) |
 | Terminology, Russian UI copy & UI regions | [GLOSSARY.md](GLOSSARY.md) |
 | Student player | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
+| Releases / release notes | [docs/releases/README.md](docs/releases/README.md) |
 | Icons / EF conflicts / trimming / build hygiene | this file (below) |
 
 Prefer these over inventing architecture. Details live in code.

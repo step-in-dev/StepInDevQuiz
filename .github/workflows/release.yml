@@ -1,0 +1,281 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Validate version & student player
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches project version
+        id: version
+        shell: bash
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          proj_version="$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('desktop/StepInDev.Quiz.Desktop/StepInDev.Quiz.Desktop.csproj').findtext('.//Version').strip())")"
+          if [[ "$tag_version" != "$proj_version" ]]; then
+            echo "Tag '$GITHUB_REF_NAME' ($tag_version) does not match <Version>$proj_version</Version> in StepInDev.Quiz.Desktop.csproj" >&2
+            exit 1
+          fi
+          echo "version=$proj_version" >> "$GITHUB_OUTPUT"
+
+      - name: Check release notes exist
+        shell: bash
+        run: |
+          notes_path="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ ! -s "$notes_path" ]]; then
+            echo "Missing or empty release notes file: $notes_path" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/stepindev-quiz-player/package-lock.json
+
+      - name: Install, test, lint, and build student player
+        working-directory: frontend/stepindev-quiz-player
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-dist
+          path: frontend/stepindev-quiz-player/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  build-linux:
+    name: Test & publish (linux-x64)
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-dist
+          path: frontend/stepindev-quiz-player/dist
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install headless display dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb
+
+      - name: Restore and build solution
+        run: |
+          dotnet restore StepInDev.Quiz.sln
+          dotnet build StepInDev.Quiz.sln --no-restore -c Debug
+
+      - name: Install Playwright Chromium
+        shell: pwsh
+        run: ./tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run .NET tests
+        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity normal
+
+      - name: Publish linux-x64 archive
+        env:
+          SKIP_PLAYER_BUILD: '1'
+        run: ./desktop/publish.sh linux-x64
+
+      - name: Smoke-test trimmed linux-x64 binary
+        run: ./desktop/smoke-trimmed.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: artifacts/StepInDev.Quiz-${{ needs.frontend.outputs.version }}-linux-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  build-windows:
+    name: Test & publish (win-x64)
+    needs: frontend
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-dist
+          path: frontend/stepindev-quiz-player/dist
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore and build solution
+        run: |
+          dotnet restore StepInDev.Quiz.sln
+          dotnet build StepInDev.Quiz.sln --no-restore -c Debug
+
+      - name: Install Playwright Chromium
+        shell: pwsh
+        run: ./tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+
+      - name: Run .NET tests
+        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity normal
+
+      - name: Publish win-x64 archive
+        shell: bash
+        env:
+          SKIP_PLAYER_BUILD: '1'
+        run: ./desktop/publish.sh win-x64
+
+      - name: Smoke-test trimmed win-x64 binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $port = 18771
+          $dataDir = Join-Path $env:LOCALAPPDATA 'StepInDev\Quiz'
+          $settingsPath = Join-Path $dataDir 'settings.json'
+          $dbPath = Join-Path $dataDir 'quiz.db'
+          $exeDir = Join-Path $PWD 'artifacts\win-x64'
+          $exePath = Join-Path $exeDir 'stepindev-quiz.exe'
+
+          if (-not (Test-Path $exePath)) {
+            throw "Missing trimmed binary: $exePath"
+          }
+
+          $proc = $null
+          try {
+            New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+            $settings = @{
+              ui = @{
+                port = $port
+                startWebServerOnLaunch = $true
+                treePaneWidth = 280
+              }
+              llm = @{
+                baseUrl = 'https://example.test/v1'
+                apiKey = 'smoke-key'
+                model = 'smoke-model'
+              }
+            } | ConvertTo-Json
+            Set-Content -Path $settingsPath -Value $settings -Encoding utf8NoBOM
+
+            $proc = Start-Process -FilePath $exePath -WorkingDirectory $exeDir -PassThru
+
+            $health = $null
+            for ($i = 0; $i -lt 80; $i++) {
+              if ($proc.HasExited) {
+                throw "stepindev-quiz.exe exited early with code $($proc.ExitCode)"
+              }
+              try {
+                $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
+                $health = $resp.Content
+                break
+              } catch {
+                Start-Sleep -Milliseconds 250
+              }
+            }
+
+            if ($health -ne '{"status":"ok"}') {
+              throw "Unexpected /health response: '$health'"
+            }
+
+            $root = Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -TimeoutSec 5
+            if ($root.StatusCode -ne 200) {
+              throw "Expected 200 from /, got $($root.StatusCode)"
+            }
+
+            $notFound = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/quizzes/ZZZZZZ" -SkipHttpErrorCheck -TimeoutSec 5
+            if ($notFound.StatusCode -ne 404) {
+              throw "Expected 404 from missing quiz, got $($notFound.StatusCode)"
+            }
+            if ($notFound.Content -notmatch '"error"') {
+              throw "Expected error JSON body, got: $($notFound.Content)"
+            }
+          } finally {
+            if ($proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              $proc.WaitForExit(5000) | Out-Null
+            }
+          }
+
+          try {
+            if (-not (Test-Path $dbPath)) {
+              throw "Missing SQLite database: $dbPath"
+            }
+            $env:SMOKE_SETTINGS = $settingsPath
+            $env:SMOKE_DB = $dbPath
+            $env:SMOKE_PORT = "$port"
+            @'
+          import json, os, sqlite3
+          doc = json.load(open(os.environ['SMOKE_SETTINGS'], encoding='utf-8'))
+          assert doc['llm']['model'] == 'smoke-model'
+          assert doc['ui']['port'] == int(os.environ['SMOKE_PORT'])
+          with sqlite3.connect(os.environ['SMOKE_DB']) as con:
+              tables = {row[0] for row in con.execute("select name from sqlite_master where type='table'")}
+          for name in ('Quizzes', 'Questions', 'Choices', 'MarkScales', 'QuizAttempts', 'Crosswords', 'CrosswordFolders'):
+              assert name in tables, name
+          print('smoke-trimmed (windows): ok')
+          '@ | python -
+            if ($LASTEXITCODE -ne 0) {
+              throw "Database/settings verification failed (exit code $LASTEXITCODE)"
+            }
+          } finally {
+            Remove-Item -Path $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-win-x64
+          path: artifacts/StepInDev.Quiz-${{ needs.frontend.outputs.version }}-win-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Create GitHub Release
+    needs: [frontend, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: docs/releases/${{ github.ref_name }}.md
+          files: |
+            release-assets/*.zip
+            release-assets/SHA256SUMS.txt
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
