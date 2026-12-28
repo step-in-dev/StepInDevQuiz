@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         x:Class="StepInDev.Quiz.Desktop.Views.ImportPackageWindow"
         x:DataType="vm:ImportPackageViewModel"
         Title="{Binding WindowTitle}"
@@ -102,7 +103,8 @@
                                     <TextBlock Text="{Binding DisplayLabel}"
                                                TextWrapping="NoWrap"
                                                TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="{Binding DisplayLabel}" />
+                                               controls:TrimmedToolTipAssist.IsEnabled="True"
+                                               ToolTip.ShowOnDisabled="True" />
                                 </CheckBox>
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"

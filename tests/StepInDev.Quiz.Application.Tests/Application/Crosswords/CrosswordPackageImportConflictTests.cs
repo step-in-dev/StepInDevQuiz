@@ -1,8 +1,12 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
+using StepInDev.Quiz.Infrastructure.Repositories;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -196,5 +200,123 @@ public sealed class CrosswordPackageImportConflictTests
             Assert.That(added!.Title, Is.EqualTo("Слова (импорт 28.12)"));
             Assert.That(copy!.Title, Is.EqualTo("Слова (импорт 28.12, 2)"));
         });
+    }
+
+    [Test]
+    public async Task Import_OverwriteWithEmptyLayout_WrapsCrosswordException()
+    {
+        var time = new StubTimeProvider(BaseTime);
+        var repo = new FakeCrosswordRepository();
+        var service = new CrosswordPackageService(repo, time);
+        var original = Crossword.Create("Слова", null, SampleLayouts.CatAndCurrent(), time);
+        await repo.Add(original);
+
+        var doc = new CrosswordPackageDocument(
+            CrosswordPackageService.FormatId,
+            CrosswordPackageService.FormatVersion,
+            BaseTime,
+            [],
+            [new CrosswordPackageEntry(null, "Слова", 0, 0, [])]);
+
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() => service.Import(
+            doc,
+            new CrosswordPackageImportSelection(
+                [0],
+                [],
+                [new PackageImportItemChoice(0, PackageImportAction.Overwrite, original.Id)])));
+
+        Assert.That(ex!.Message, Does.StartWith("Не удалось импортировать кроссворд «Слова»: "));
+        Assert.That(ex.Message, Does.Contain("Нужно хотя бы одно слово."));
+    }
+
+    [Test]
+    public async Task Import_Sqlite_OverwritesMultipleCrosswordsAndAddsCopy()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(BaseTime);
+        var initialLayout = SampleLayouts.CatAndCurrent();
+        Guid firstId;
+        Guid secondId;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var repo = new EfCrosswordRepository(db);
+
+            var first = Crossword.Create("Кроссворд 1", null, initialLayout, time, code: "AA22BB");
+            var second = Crossword.Create("Кроссворд 2", null, initialLayout, time, code: "CC33DD");
+            await repo.Add(first);
+            await repo.Add(second);
+
+            firstId = first.Id;
+            secondId = second.Id;
+        }
+
+        var updatedOne = initialLayout.Placements
+            .Select(p => p.Answer == "КОТ" ? p with { Clue = "обновлён 1" } : p)
+            .ToList();
+        var updatedTwo = initialLayout.Placements
+            .Select(p => p.Answer == "КОТ" ? p with { Clue = "обновлён 2" } : p)
+            .ToList();
+        var doc = new CrosswordPackageDocument(
+            CrosswordPackageService.FormatId,
+            CrosswordPackageService.FormatVersion,
+            BaseTime,
+            [],
+            [
+                new CrosswordPackageEntry(null, "Кроссворд 1", initialLayout.Rows, initialLayout.Columns, updatedOne),
+                new CrosswordPackageEntry(null, "Кроссворд 2", initialLayout.Rows, initialLayout.Columns, updatedTwo),
+                new CrosswordPackageEntry(null, "Кроссворд 1", initialLayout.Rows, initialLayout.Columns, initialLayout.Placements)
+            ]);
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new CrosswordPackageService(new EfCrosswordRepository(db), time);
+            var analysis = await service.AnalyzeImport(doc);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(analysis.Entries[0].Status, Is.EqualTo(PackageImportMatchStatus.Changed));
+                Assert.That(analysis.Entries[0].OverwriteTargetId, Is.EqualTo(firstId));
+                Assert.That(analysis.Entries[1].Status, Is.EqualTo(PackageImportMatchStatus.Changed));
+                Assert.That(analysis.Entries[1].OverwriteTargetId, Is.EqualTo(secondId));
+            });
+
+            var result = await service.Import(
+                doc,
+                new CrosswordPackageImportSelection(
+                    [0, 1, 2],
+                    [],
+                    [
+                        new PackageImportItemChoice(0, PackageImportAction.Overwrite, firstId),
+                        new PackageImportItemChoice(1, PackageImportAction.Overwrite, secondId),
+                        new PackageImportItemChoice(2, PackageImportAction.AddCopy)
+                    ]));
+
+            Assert.That(result.OverwrittenCount, Is.EqualTo(2));
+            Assert.That(result.CrosswordIds, Has.Count.EqualTo(3));
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var repo = new EfCrosswordRepository(db);
+            var first = await repo.GetById(firstId);
+            var second = await repo.GetById(secondId);
+            var library = await repo.ListLibrary();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first!.Code, Is.EqualTo("AA22BB"));
+                Assert.That(first.Layout.Placements.First(p => p.Answer == "КОТ").Clue, Is.EqualTo("обновлён 1"));
+                Assert.That(second!.Code, Is.EqualTo("CC33DD"));
+                Assert.That(second.Layout.Placements.First(p => p.Answer == "КОТ").Clue, Is.EqualTo("обновлён 2"));
+                Assert.That(library.Select(entry => entry.Title), Does.Contain("Кроссворд 1 (импорт 28.12)"));
+            });
+        }
     }
 }

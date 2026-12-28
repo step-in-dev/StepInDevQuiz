@@ -133,8 +133,7 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                 var targetId = choice.OverwriteTargetId!.Value;
                 var existing = await _repository.GetById(targetId, cancellationToken)
                     ?? throw new CrosswordNotFoundException(targetId);
-                var layout = BuildLayoutWithContext(entry);
-                existing.Update(entry.Title ?? string.Empty, layout, _timeProvider.GetUtcNow());
+                UpdateCrosswordWithContext(existing, entry);
                 await _repository.SaveChanges(cancellationToken);
                 overwrittenCount++;
                 importedIds.Add(existing.Id);
@@ -229,11 +228,12 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         }
     }
 
-    private static CrosswordLayout BuildLayoutWithContext(CrosswordPackageEntry entry)
+    private void UpdateCrosswordWithContext(Crossword existing, CrosswordPackageEntry entry)
     {
         try
         {
-            return BuildLayout(entry);
+            var layout = BuildLayout(entry);
+            existing.Update(entry.Title ?? string.Empty, layout, _timeProvider.GetUtcNow());
         }
         catch (InvalidCrosswordException ex)
         {
