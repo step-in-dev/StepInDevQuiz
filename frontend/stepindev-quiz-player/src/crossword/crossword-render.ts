@@ -174,8 +174,12 @@ export function renderCrossword(
     event.preventDefault();
   };
 
-  const onHostKeyDown = (event: KeyboardEvent): void => {
-    if (!isHintShortcut(event)) {
+  const onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (!root.host.isConnected || !isHintShortcut(event)) {
+      return;
+    }
+
+    if (event.target !== root.host && isExternalEditable(event.target)) {
       return;
     }
 
@@ -183,7 +187,7 @@ export function renderCrossword(
     triggerHint();
   };
 
-  host.addEventListener('keydown', onHostKeyDown);
+  ownerDocument.addEventListener('keydown', onDocumentKeyDown);
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
@@ -322,7 +326,7 @@ export function renderCrossword(
       }
       pendingInserts.length = 0;
       resizeObserver?.disconnect();
-      host.removeEventListener('keydown', onHostKeyDown);
+      ownerDocument.removeEventListener('keydown', onDocumentKeyDown);
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);
@@ -424,4 +428,17 @@ function actionButton(
     onClick();
   });
   return button;
+}
+
+function isExternalEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
 }

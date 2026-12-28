@@ -114,6 +114,10 @@ public sealed class CrosswordTakeE2ETests
         await crossword.Locator("[data-action='check']").FocusAsync();
         await _page.Keyboard.PressAsync("Alt+KeyH");
         await Assertions.Expect(Cell(crossword, 0, 1).Locator(".cell-letter")).ToHaveTextAsync("О");
+
+        await crossword.Locator(".clue-banner").ClickAsync();
+        await _page.Keyboard.PressAsync("Alt+KeyH");
+        await Assertions.Expect(Cell(crossword, 0, 2).Locator(".cell-letter")).ToHaveTextAsync("Т");
     }
 
     [Test]
@@ -134,8 +138,13 @@ public sealed class CrosswordTakeE2ETests
                 await Assertions.Expect(toggle).ToBeVisibleAsync();
                 await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
                 await Assertions.Expect(clues).ToBeHiddenAsync();
+                await AssertActionsBetweenBoardAndClues(crossword);
+                await AssertDirectionToggleDoesNotScroll(crossword);
+
                 await toggle.ClickAsync();
                 await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
+                await AssertActionsBetweenBoardAndClues(crossword);
+                await AssertDirectionToggleDoesNotScroll(crossword);
             }
             else
             {
@@ -194,6 +203,32 @@ public sealed class CrosswordTakeE2ETests
 
     private static ILocator Cell(ILocator crossword, int row, int column) =>
         crossword.Locator($".cell[data-row='{row}'][data-column='{column}']");
+
+    private static async Task AssertActionsBetweenBoardAndClues(ILocator crossword)
+    {
+        var ordered = await crossword.EvaluateAsync<bool>(
+            @"el => {
+                const board = el.shadowRoot?.querySelector('.board')?.getBoundingClientRect();
+                const actions = el.shadowRoot?.querySelector('.actions')?.getBoundingClientRect();
+                const panel = el.shadowRoot?.querySelector('.clues-panel')?.getBoundingClientRect();
+                if (!board || !actions || !panel) return false;
+                return board.bottom <= actions.top + 1 && actions.bottom <= panel.top + 1;
+            }");
+        Assert.That(ordered, Is.True, "Expected actions between board and clues panel");
+    }
+
+    private async Task AssertDirectionToggleDoesNotScroll(ILocator crossword)
+    {
+        var input = crossword.Locator(".letter-input");
+        await input.FocusAsync();
+        await input.ScrollIntoViewIfNeededAsync();
+        var beforeMeta = await crossword.Locator(".clue-banner-meta").TextContentAsync();
+        var beforeScroll = await _page.EvaluateAsync<double>("() => window.scrollY");
+        await input.ClickAsync();
+        await Assertions.Expect(crossword.Locator(".clue-banner-meta")).Not.ToHaveTextAsync(beforeMeta!);
+        var afterScroll = await _page.EvaluateAsync<double>("() => window.scrollY");
+        Assert.That(afterScroll, Is.EqualTo(beforeScroll), "Toggling direction must not scroll page");
+    }
 
     private async Task TypeLetters(ILocator crossword, string letters)
     {

@@ -104,7 +104,7 @@ function scrollActiveClue(
   if (itemRect.top < listRect.top) {
     clues.scrollTop -= listRect.top - itemRect.top;
   } else if (itemRect.bottom > listRect.bottom) {
-    clues.scrollTop += itemRect.bottom - listRect.bottom;
+    clues.scrollTop += Math.min(itemRect.bottom - listRect.bottom, itemRect.top - listRect.top);
   }
 
   return key;

@@ -76,6 +76,22 @@ describe('stepindev-crossword layout and shortcuts', () => {
     expect(list.scrollTop).toBe(90);
   });
 
+  it('keeps the top of an oversized clue visible when scrolling down', async () => {
+    const element = await mountCrossing();
+    const list = element.shadowRoot?.querySelector('.clue-lists') as HTMLElement;
+    const downClue = element.shadowRoot?.querySelector('[data-clue="down:2"]') as HTMLButtonElement;
+    Object.defineProperty(list, 'scrollHeight', { value: 500, configurable: true });
+    Object.defineProperty(list, 'clientHeight', { value: 100, configurable: true });
+    list.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+    downClue.getBoundingClientRect = () => new DOMRect(0, 40, 200, 200);
+
+    const downOnly = element.shadowRoot?.querySelector(
+      '.cell[data-row="1"][data-column="0"]',
+    ) as HTMLButtonElement;
+    downOnly.click();
+    expect(list.scrollTop).toBe(40);
+  });
+
   it('toggles clues panel aria-expanded state and keeps it open after selecting a clue', async () => {
     const element = await mountCrossing();
     const panel = element.shadowRoot?.querySelector('.clues-panel') as HTMLElement;
@@ -127,6 +143,7 @@ describe('stepindev-crossword layout and shortcuts', () => {
       code: 'KeyH',
       altKey: true,
       bubbles: true,
+      composed: true,
       cancelable: true,
     });
     input.dispatchEvent(enEvent);
@@ -142,6 +159,7 @@ describe('stepindev-crossword layout and shortcuts', () => {
       code: 'KeyH',
       altKey: true,
       bubbles: true,
+      composed: true,
       cancelable: true,
     });
     checkButton.dispatchEvent(ruEvent);
@@ -151,25 +169,55 @@ describe('stepindev-crossword layout and shortcuts', () => {
         ?.textContent,
     ).toBe('О');
     expect(element.shadowRoot?.activeElement).toBe(input);
+
+    const bodyEvent = new KeyboardEvent('keydown', {
+      key: 'h',
+      code: 'KeyH',
+      altKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(bodyEvent);
+    expect(bodyEvent.defaultPrevented).toBe(true);
+    expect(
+      element.shadowRoot?.querySelector('.cell[data-row="0"][data-column="2"] .cell-letter')
+        ?.textContent,
+    ).toBe('Т');
   });
 
-  it('ignores non-matching modifier combinations for the hint shortcut', async () => {
+  it('ignores non-matching modifiers, repeats, and external editable inputs for Alt+H', async () => {
     const element = await mountCrossing();
     const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
 
     for (const init of [
       { key: 'h', code: 'KeyH', ctrlKey: true },
       { key: 'h', code: 'KeyH', altKey: true, shiftKey: true },
+      { key: 'h', code: 'KeyH', altKey: true, repeat: true },
       { key: 'h', code: 'KeyH' },
     ]) {
       const event = new KeyboardEvent('keydown', {
         ...init,
         bubbles: true,
+        composed: true,
         cancelable: true,
       });
       input.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
+
+    const externalInput = document.createElement('input');
+    document.body.append(externalInput);
+    const externalEvent = new KeyboardEvent('keydown', {
+      key: 'h',
+      code: 'KeyH',
+      altKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    externalInput.dispatchEvent(externalEvent);
+    expect(externalEvent.defaultPrevented).toBe(false);
 
     expect(
       element.shadowRoot?.querySelector('.cell[data-row="0"][data-column="0"] .cell-letter')

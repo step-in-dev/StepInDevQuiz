@@ -95,10 +95,9 @@ h1 {
 .board-and-clues {
   display: grid;
   grid-template-columns: auto minmax(15rem, 1fr);
-  grid-template-rows: auto 1fr;
   grid-template-areas:
     "board clues"
-    "actions clues";
+    "actions actions";
   gap: 1.1rem 2.5rem;
   align-items: start;
   padding: 1.25rem;
@@ -110,7 +109,6 @@ h1 {
 @media (max-width: 52rem) {
   .board-and-clues {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
     grid-template-areas:
       "board"
       "actions"
@@ -302,6 +300,7 @@ h1 {
 
 .clue-lists {
   display: grid;
+  align-content: start;
   gap: 1rem;
   flex: 1;
   min-width: 0;

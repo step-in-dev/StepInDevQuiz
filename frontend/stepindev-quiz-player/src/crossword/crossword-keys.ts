@@ -12,7 +12,12 @@ export const HINT_SHORTCUT_LABEL = 'Alt+H';
 
 export function isHintShortcut(event: KeyboardEvent): boolean {
   return (
-    event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'KeyH'
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !event.repeat &&
+    event.code === 'KeyH'
   );
 }
 
