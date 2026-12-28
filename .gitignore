@@ -209,6 +209,10 @@ PublishScripts/
 **/[Pp]ackages/*
 # except build/, which is used as an MSBuild target.
 !**/[Pp]ackages/build/
+# and except C# source folders named Packages/
+!backend/StepInDev.Quiz.Application/Packages/**
+!backend/StepInDev.Quiz.Application/Quizzes/Packages/**
+!tests/StepInDev.Quiz.Application.Tests/Application/Packages/**
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files

@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.TestSupport;
@@ -22,6 +23,14 @@ public sealed class FakeCrosswordPackageService : ICrosswordPackageService
             [],
             []);
         return LastRead;
+    }
+
+    public Task<PackageImportAnalysis> AnalyzeImport(
+        CrosswordPackageDocument document,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return Task.FromResult(new PackageImportAnalysis([], new HashSet<string>(StringComparer.Ordinal)));
     }
 
     public Task<CrosswordPackageImportResult> Import(

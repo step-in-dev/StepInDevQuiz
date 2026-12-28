@@ -251,9 +251,13 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
             }
 
             await using var stream = File.OpenRead(path);
-            var document = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
-                Task.FromResult(service.Read(stream)));
-            var selection = await ShellDialogs.ShowImportCrosswordPackageAsync(document);
+            var (document, analysis) = await Shell.Services.For<ICrosswordPackageService>().UseAsync(async service =>
+            {
+                var doc = service.Read(stream);
+                var resultAnalysis = await service.AnalyzeImport(doc);
+                return (doc, resultAnalysis);
+            });
+            var selection = await ShellDialogs.ShowImportCrosswordPackageAsync(document, analysis);
             if (selection is null)
             {
                 return;
@@ -272,7 +276,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 await OpenCrosswordAsync(crosswordId, version);
             }
 
-            NotifySuccess($"Импортировано: {result.CrosswordIds.Count}");
+            NotifySuccess(ImportPackageViewModel.FormatSuccessMessage(
+                result.CrosswordIds.Count,
+                result.OverwrittenCount,
+                result.FolderNames.Count));
         }
         catch (Exception ex)
         {

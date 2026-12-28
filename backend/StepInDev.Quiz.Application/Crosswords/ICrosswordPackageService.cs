@@ -9,6 +9,10 @@ public interface ICrosswordPackageService
 
     CrosswordPackageDocument Read(Stream packageStream);
 
+    Task<PackageImportAnalysis> AnalyzeImport(
+        CrosswordPackageDocument document,
+        CancellationToken cancellationToken = default);
+
     Task<CrosswordPackageImportResult> Import(
         CrosswordPackageDocument document,
         CrosswordPackageImportSelection selection,

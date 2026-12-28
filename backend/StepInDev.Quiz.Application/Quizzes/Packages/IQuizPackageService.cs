@@ -9,6 +9,10 @@ public interface IQuizPackageService
 
     QuizPackageDocument Read(Stream packageStream);
 
+    Task<PackageImportAnalysis> AnalyzeImport(
+        QuizPackageDocument document,
+        CancellationToken cancellationToken = default);
+
     Task<QuizPackageImportResult> Import(
         QuizPackageDocument document,
         QuizPackageImportSelection selection,

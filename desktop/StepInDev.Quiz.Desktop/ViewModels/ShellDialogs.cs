@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
@@ -359,54 +360,91 @@ public static class ShellDialogs
         await window.ShowDialog(owner);
     }
 
-    public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
+    public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(
+        QuizPackageDocument document,
+        PackageImportAnalysis analysis)
     {
         ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(analysis);
 
+        var entryByIndex = analysis.Entries.ToDictionary(entry => entry.Index);
         var items = (document.Quizzes ?? [])
-            .Select((entry, index) => new ImportPackageItem(
+            .Select((entry, index) => MapImportItem(
                 index,
                 string.IsNullOrWhiteSpace(entry.Title) ? "Без названия" : entry.Title,
                 entry.Questions?.Count ?? 0,
-                entry.FolderName))
+                entry.FolderName,
+                entryByIndex))
             .ToList();
         var selection = await ShowImportPackageCoreAsync(
             "Импорт тестов",
             "Выберите тесты и папки для импорта",
             document.Folders ?? [],
-            items);
+            items,
+            analysis.ExistingFolderNames);
         return selection is null
             ? null
-            : new QuizPackageImportSelection(selection.ItemIndexes, selection.FolderNames);
+            : new QuizPackageImportSelection(
+                selection.Choices.Select(choice => choice.Index).ToList(),
+                selection.FolderNames,
+                selection.Choices);
     }
 
     public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
-        CrosswordPackageDocument document)
+        CrosswordPackageDocument document,
+        PackageImportAnalysis analysis)
     {
         ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(analysis);
 
+        var entryByIndex = analysis.Entries.ToDictionary(entry => entry.Index);
         var items = (document.Crosswords ?? [])
-            .Select((entry, index) => new ImportPackageItem(
+            .Select((entry, index) => MapImportItem(
                 index,
                 CrosswordText.DisplayTitle(entry.Title),
                 entry.Placements?.Count ?? 0,
-                entry.FolderName))
+                entry.FolderName,
+                entryByIndex))
             .ToList();
         var selection = await ShowImportPackageCoreAsync(
             "Импорт кроссвордов",
             "Выберите кроссворды и папки для импорта",
             document.Folders ?? [],
-            items);
+            items,
+            analysis.ExistingFolderNames);
         return selection is null
             ? null
-            : new CrosswordPackageImportSelection(selection.ItemIndexes, selection.FolderNames);
+            : new CrosswordPackageImportSelection(
+                selection.Choices.Select(choice => choice.Index).ToList(),
+                selection.FolderNames,
+                selection.Choices);
+    }
+
+    private static ImportPackageItem MapImportItem(
+        int index,
+        string title,
+        int itemCount,
+        string? folderName,
+        Dictionary<int, PackageImportEntryAnalysis> entryByIndex)
+    {
+        return entryByIndex.TryGetValue(index, out var entryAnalysis)
+            ? new ImportPackageItem(
+                index,
+                title,
+                itemCount,
+                folderName,
+                entryAnalysis.Status,
+                entryAnalysis.OverwriteTargetId,
+                entryAnalysis.TargetHasAttempts)
+            : new ImportPackageItem(index, title, itemCount, folderName);
     }
 
     private static async Task<ImportPackageSelection?> ShowImportPackageCoreAsync(
         string windowTitle,
         string headerText,
         IReadOnlyList<string> folders,
-        IReadOnlyList<ImportPackageItem> items)
+        IReadOnlyList<ImportPackageItem> items,
+        IReadOnlySet<string> existingFolderNames)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -414,7 +452,12 @@ public static class ShellDialogs
             return null;
         }
 
-        var viewModel = new ImportPackageViewModel(windowTitle, headerText, folders, items);
+        var viewModel = new ImportPackageViewModel(
+            windowTitle,
+            headerText,
+            folders,
+            items,
+            existingFolderNames);
         var window = new ImportPackageWindow
         {
             DataContext = viewModel

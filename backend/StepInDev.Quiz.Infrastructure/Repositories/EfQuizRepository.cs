@@ -162,6 +162,7 @@ public sealed class EfQuizRepository : IQuizRepository
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
+            RememberTrackedChildren();
         }
         catch (DbUpdateException)
         {
@@ -214,6 +215,21 @@ public sealed class EfQuizRepository : IQuizRepository
             {
                 _loadedChoiceIds.Add(choice.Id);
             }
+        }
+    }
+
+    private void RememberTrackedChildren()
+    {
+        foreach (var entry in _db.ChangeTracker.Entries<Question>()
+                     .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached)))
+        {
+            _loadedQuestionIds.Add(entry.Entity.Id);
+        }
+
+        foreach (var entry in _db.ChangeTracker.Entries<Choice>()
+                     .Where(entry => entry.State is not (EntityState.Deleted or EntityState.Detached)))
+        {
+            _loadedChoiceIds.Add(entry.Entity.Id);
         }
     }
 

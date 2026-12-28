@@ -1,12 +1,21 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public sealed record ImportPackageItem(int Index, string Title, int ItemCount, string? FolderName);
+public sealed record ImportPackageItem(
+    int Index,
+    string Title,
+    int ItemCount,
+    string? FolderName,
+    PackageImportMatchStatus Status = PackageImportMatchStatus.New,
+    Guid? OverwriteTargetId = null,
+    bool TargetHasAttempts = false);
 
-public sealed record ImportPackageSelection(IReadOnlyList<int> ItemIndexes, IReadOnlyList<string> FolderNames);
+public sealed record ImportPackageSelection(
+    IReadOnlyList<PackageImportItemChoice> Choices,
+    IReadOnlyList<string> FolderNames);
 
 public partial class ImportPackageViewModel : ViewModelBase
 {
@@ -14,14 +23,15 @@ public partial class ImportPackageViewModel : ViewModelBase
         string windowTitle,
         string headerText,
         IReadOnlyList<string>? folders,
-        IReadOnlyList<ImportPackageItem> items)
+        IReadOnlyList<ImportPackageItem> items,
+        IReadOnlySet<string>? existingFolderNames = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(windowTitle);
         ArgumentException.ThrowIfNullOrWhiteSpace(headerText);
         ArgumentNullException.ThrowIfNull(items);
         WindowTitle = windowTitle;
         HeaderText = headerText;
-        BuildTree(folders ?? [], items);
+        BuildTree(folders ?? [], items, existingFolderNames);
     }
 
     public string WindowTitle { get; }
@@ -30,38 +40,65 @@ public partial class ImportPackageViewModel : ViewModelBase
 
     public ObservableCollection<ViewModelBase> Roots { get; } = [];
 
+    public bool HasAnyImportableItems =>
+        Roots.OfType<ImportItemNodeViewModel>().Any(item => item.IsEnabled)
+        || Roots.OfType<ImportFolderNodeViewModel>().Any(folder => folder.IsEnabled);
+
+    public bool AllItemsAlreadyExist => Roots.Count > 0 && !HasAnyImportableItems;
+
     public Action<ImportPackageSelection?>? CloseRequested { get; set; }
 
     public ImportPackageSelection BuildSelection()
     {
-        var itemIndexes = new List<int>();
+        var choices = new List<PackageImportItemChoice>();
         var emptyFolderNames = new List<string>();
 
         foreach (var root in Roots)
         {
             switch (root)
             {
-                case ImportItemNodeViewModel item when item.IsChecked:
-                    itemIndexes.Add(item.Index);
+                case ImportItemNodeViewModel item when item is { IsEnabled: true, IsChecked: true }:
+                    choices.Add(item.ToChoice());
                     break;
                 case ImportFolderNodeViewModel folder when folder.Items.Count == 0:
-                    if (folder.IsChecked)
+                    if (folder is { IsEnabled: true, IsChecked: true })
                     {
                         emptyFolderNames.Add(folder.Name);
                     }
 
                     break;
                 case ImportFolderNodeViewModel folder:
-                    foreach (var nested in folder.Items.Where(node => node.IsChecked))
+                    foreach (var nested in folder.Items.Where(node => node is { IsEnabled: true, IsChecked: true }))
                     {
-                        itemIndexes.Add(nested.Index);
+                        choices.Add(nested.ToChoice());
                     }
 
                     break;
             }
         }
 
-        return new ImportPackageSelection(itemIndexes, emptyFolderNames);
+        return new ImportPackageSelection(choices, emptyFolderNames);
+    }
+
+    public static string FormatSuccessMessage(int totalCount, int overwrittenCount, int folderCount)
+    {
+        var addedCount = totalCount - overwrittenCount;
+        if (totalCount == 0)
+        {
+            return $"Импортировано папок: {folderCount}";
+        }
+
+        if (overwrittenCount == 0)
+        {
+            return $"Импортировано: {addedCount}";
+        }
+
+        if (addedCount == 0)
+        {
+            return $"Заменено: {overwrittenCount}";
+        }
+
+        return $"Импортировано: {addedCount}, заменено: {overwrittenCount}";
     }
 
     [RelayCommand(CanExecute = nameof(CanImport))]
@@ -79,12 +116,15 @@ public partial class ImportPackageViewModel : ViewModelBase
     private bool CanImport()
     {
         var selection = BuildSelection();
-        return selection.ItemIndexes.Count > 0 || selection.FolderNames.Count > 0;
+        return selection.Choices.Count > 0 || selection.FolderNames.Count > 0;
     }
 
     internal void NotifySelectionChanged() => ImportCommand.NotifyCanExecuteChanged();
 
-    private void BuildTree(IReadOnlyList<string> folders, IReadOnlyList<ImportPackageItem> items)
+    private void BuildTree(
+        IReadOnlyList<string> folders,
+        IReadOnlyList<ImportPackageItem> items,
+        IReadOnlySet<string>? existingFolderNames)
     {
         var folderNames = folders
             .Select(name => name?.Trim() ?? string.Empty)
@@ -117,14 +157,16 @@ public partial class ImportPackageViewModel : ViewModelBase
         foreach (var folderName in folderNames.Union(itemsByFolder.Keys, StringComparer.Ordinal)
                      .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var folder = new ImportFolderNodeViewModel(folderName, this);
-            if (itemsByFolder.TryGetValue(folderName, out var nested))
+            var hasItems = itemsByFolder.TryGetValue(folderName, out var nested) && nested.Count > 0;
+            var isExistingEmpty = !hasItems && existingFolderNames?.Contains(folderName) == true;
+            var folder = new ImportFolderNodeViewModel(folderName, this, isExistingEmpty);
+            if (hasItems)
             {
-                foreach (var item in nested
+                foreach (var item in nested!
                              .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
                              .ThenBy(entry => entry.Index))
                 {
-                    folder.Items.Add(CreateItemNode(item, folder));
+                    folder.Items.Add(new ImportItemNodeViewModel(item, this, folder));
                 }
             }
 
@@ -136,132 +178,7 @@ public partial class ImportPackageViewModel : ViewModelBase
                      .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
                      .ThenBy(entry => entry.Index))
         {
-            Roots.Add(CreateItemNode(item, parent: null));
-        }
-    }
-
-    private ImportItemNodeViewModel CreateItemNode(ImportPackageItem item, ImportFolderNodeViewModel? parent) =>
-        new(item.Index, item.Title, item.ItemCount, this, parent);
-}
-
-public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeNode
-{
-    private readonly ImportPackageViewModel _owner;
-    private bool _suppress;
-
-    public ImportFolderNodeViewModel(string name, ImportPackageViewModel owner)
-    {
-        Name = name;
-        _owner = owner;
-    }
-
-    public string Name { get; }
-
-    public ObservableCollection<ImportItemNodeViewModel> Items { get; } = [];
-
-    [ObservableProperty]
-    public partial bool IsExpanded { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool IsChecked { get; set; } = true;
-
-    partial void OnIsCheckedChanged(bool value)
-    {
-        if (_suppress)
-        {
-            return;
-        }
-
-        _suppress = true;
-        try
-        {
-            foreach (var item in Items)
-            {
-                item.SetCheckedFromParent(value);
-            }
-        }
-        finally
-        {
-            _suppress = false;
-        }
-
-        _owner.NotifySelectionChanged();
-    }
-
-    public void SyncFromChildren()
-    {
-        if (Items.Count == 0)
-        {
-            return;
-        }
-
-        _suppress = true;
-        try
-        {
-            IsChecked = Items.All(item => item.IsChecked);
-        }
-        finally
-        {
-            _suppress = false;
-        }
-    }
-}
-
-public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNode
-{
-    private readonly ImportPackageViewModel _owner;
-    private readonly ImportFolderNodeViewModel? _parent;
-    private bool _suppress;
-
-    public ImportItemNodeViewModel(
-        int index,
-        string title,
-        int itemCount,
-        ImportPackageViewModel owner,
-        ImportFolderNodeViewModel? parent)
-    {
-        Index = index;
-        Title = title;
-        ItemCount = itemCount;
-        _owner = owner;
-        _parent = parent;
-    }
-
-    public int Index { get; }
-
-    public string Title { get; }
-
-    public int ItemCount { get; }
-
-    public string DisplayLabel => $"{Title} ({ItemCount})";
-
-    /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
-    public bool IsExpanded { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsChecked { get; set; } = true;
-
-    partial void OnIsCheckedChanged(bool value)
-    {
-        if (_suppress)
-        {
-            return;
-        }
-
-        _parent?.SyncFromChildren();
-        _owner.NotifySelectionChanged();
-    }
-
-    public void SetCheckedFromParent(bool value)
-    {
-        _suppress = true;
-        try
-        {
-            IsChecked = value;
-        }
-        finally
-        {
-            _suppress = false;
+            Roots.Add(new ImportItemNodeViewModel(item, this, parent: null));
         }
     }
 }

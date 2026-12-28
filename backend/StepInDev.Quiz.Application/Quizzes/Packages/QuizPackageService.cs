@@ -1,6 +1,3 @@
-using System.IO.Compression;
-using System.Text;
-using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -46,15 +43,7 @@ public sealed class QuizPackageService : IQuizPackageService
         ArgumentNullException.ThrowIfNull(folderNames);
 
         var distinctQuizIds = quizIds.Distinct().ToList();
-        var folderNameSet = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in folderNames)
-        {
-            var normalized = NormalizeFolderName(name);
-            if (normalized is not null)
-            {
-                folderNameSet.Add(normalized);
-            }
-        }
+        var folderNameSet = CollectNormalizedFolderNames(folderNames);
 
         var folders = await _repository.ListFolders(cancellationToken);
         var folderNamesById = folders.ToDictionary(folder => folder.Id, folder => folder.Name);
@@ -73,22 +62,7 @@ public sealed class QuizPackageService : IQuizPackageService
                 folderNameSet.Add(name);
             }
 
-            var questions = new List<QuizPackageQuestion>();
-            foreach (var question in quiz.Questions.OrderBy(item => item.Order))
-            {
-                string? imagePath = null;
-                if (!string.IsNullOrWhiteSpace(question.ImageId))
-                {
-                    var image = await _images.GetById(question.ImageId, cancellationToken)
-                        ?? throw new InvalidQuizException(
-                            $"Изображение вопроса не найдено («{question.ImageId}»).");
-                    imagePath = PackageImagePath(image);
-                    packageImages.TryAdd(imagePath, image.Data);
-                }
-
-                questions.Add(ToPackageQuestion(question, imagePath));
-            }
-
+            var questions = await ExportQuestions(quiz, packageImages, cancellationToken);
             entries.Add(new QuizPackageEntry(folderName, quiz.Title, questions));
         }
 
@@ -107,16 +81,25 @@ public sealed class QuizPackageService : IQuizPackageService
             Images = packageImages
         };
 
-        return ZipDocument(document);
+        return QuizPackageArchive.ZipDocument(document);
     }
 
     public QuizPackageDocument Read(Stream packageStream)
     {
         ArgumentNullException.ThrowIfNull(packageStream);
 
-        var document = ReadDocument(packageStream);
+        var document = QuizPackageArchive.ReadDocument(packageStream);
         ValidateDocument(document);
         return document;
+    }
+
+    public Task<PackageImportAnalysis> AnalyzeImport(
+        QuizPackageDocument document,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ValidateDocument(document);
+        return QuizPackageContentComparer.AnalyzeAsync(document, _repository, cancellationToken);
     }
 
     public async Task<QuizPackageImportResult> Import(
@@ -132,33 +115,105 @@ public sealed class QuizPackageService : IQuizPackageService
         ValidateDocument(document);
 
         var quizzes = document.Quizzes ?? [];
-        var indexes = selection.QuizIndexes.Distinct().OrderBy(index => index).ToList();
-        if (indexes.Count == 0 && selection.FolderNames.Count == 0)
+        var choices = PackageImportCopyNamer.ResolveChoices(
+            quizzes.Count,
+            selection.QuizIndexes,
+            selection.ItemChoices,
+            "теста",
+            static message => new InvalidQuizException(message));
+
+        if (choices.Count == 0 && selection.FolderNames.Count == 0)
         {
             throw new InvalidQuizException("Нечего импортировать.");
         }
 
-        foreach (var index in indexes)
+        var folderIdsByName = await EnsureImportFolders(quizzes, choices, selection.FolderNames, cancellationToken);
+        var titlesByFolder = await LoadTitlesForCopies(choices, cancellationToken);
+        var needsNewQuizDefaults = choices.Any(choice => choice.Action != PackageImportAction.Overwrite);
+        var defaults = needsNewQuizDefaults
+            ? (await _newQuizDefaults.Load(cancellationToken)).Normalized()
+            : null;
+        var markScaleId = needsNewQuizDefaults
+            ? await _markScales.GetDefaultId(cancellationToken)
+            : null;
+
+        var importedQuizIds = new List<Guid>(choices.Count);
+        var overwrittenCount = 0;
+
+        foreach (var choice in choices)
         {
-            if (index < 0 || index >= quizzes.Count)
+            var entry = quizzes[choice.Index];
+            if (choice.Action == PackageImportAction.Overwrite)
             {
-                throw new InvalidQuizException($"Индекс теста «{index}» вне диапазона.");
+                var targetId = choice.OverwriteTargetId!.Value;
+                var existing = await _repository.GetById(targetId, cancellationToken)
+                    ?? throw new QuizNotFoundException(targetId);
+                var questions = await ToQuestions(entry.Questions, document.Images, cancellationToken);
+                existing.ReplaceContent(entry.Title ?? string.Empty, questions, _timeProvider.GetUtcNow());
+                await _repository.SaveChanges(cancellationToken);
+                overwrittenCount++;
+                importedQuizIds.Add(existing.Id);
+                continue;
             }
+
+            var folderId = ResolveFolderId(entry.FolderName, folderIdsByName);
+            var title = choice.Action == PackageImportAction.AddCopy
+                ? BuildCopyTitle(entry.Title, folderId, titlesByFolder)
+                : entry.Title ?? string.Empty;
+
+            var quiz = await CreateImportedQuiz(
+                entry,
+                title,
+                folderId,
+                document.Images,
+                defaults!,
+                markScaleId,
+                cancellationToken);
+            await _repository.Add(quiz, cancellationToken);
+            importedQuizIds.Add(quiz.Id);
         }
 
-        var folderNamesToEnsure = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in selection.FolderNames)
+        var allFolderNames = folderIdsByName.Keys
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return new QuizPackageImportResult(importedQuizIds, allFolderNames, overwrittenCount);
+    }
+
+    private async Task<List<QuizPackageQuestion>> ExportQuestions(
+        Domain.Quizzes.Quiz quiz,
+        Dictionary<string, byte[]> packageImages,
+        CancellationToken cancellationToken)
+    {
+        var questions = new List<QuizPackageQuestion>();
+        foreach (var question in quiz.Questions.OrderBy(item => item.Order))
         {
-            var normalized = NormalizeFolderName(name);
-            if (normalized is not null)
+            string? imagePath = null;
+            if (!string.IsNullOrWhiteSpace(question.ImageId))
             {
-                folderNamesToEnsure.Add(normalized);
+                var image = await _images.GetById(question.ImageId, cancellationToken)
+                    ?? throw new InvalidQuizException(
+                        $"Изображение вопроса не найдено («{question.ImageId}»).");
+                imagePath = PackageImagePath(image);
+                packageImages.TryAdd(imagePath, image.Data);
             }
+
+            questions.Add(ToPackageQuestion(question, imagePath));
         }
 
-        foreach (var index in indexes)
+        return questions;
+    }
+
+    private async Task<Dictionary<string, Guid>> EnsureImportFolders(
+        IReadOnlyList<QuizPackageEntry> quizzes,
+        IReadOnlyList<PackageImportItemChoice> choices,
+        IReadOnlyList<string> explicitFolderNames,
+        CancellationToken cancellationToken)
+    {
+        var folderNamesToEnsure = CollectNormalizedFolderNames(explicitFolderNames);
+        foreach (var choice in choices.Where(item => item.Action != PackageImportAction.Overwrite))
         {
-            var folderName = NormalizeFolderName(quizzes[index].FolderName);
+            var folderName = PackageImportCopyNamer.NormalizeFolderName(quizzes[choice.Index].FolderName);
             if (folderName is not null)
             {
                 folderNamesToEnsure.Add(folderName);
@@ -171,42 +226,72 @@ public sealed class QuizPackageService : IQuizPackageService
             folderIdsByName[folderName] = await EnsureFolder(folderName, folderIdsByName, cancellationToken);
         }
 
-        var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
-        var markScaleId = await _markScales.GetDefaultId(cancellationToken);
-        var importedQuizIds = new List<Guid>(indexes.Count);
-        foreach (var index in indexes)
-        {
-            var entry = quizzes[index];
-            Guid? folderId = null;
-            var folderName = NormalizeFolderName(entry.FolderName);
-            if (folderName is not null)
-            {
-                folderId = folderIdsByName[folderName];
-            }
+        return folderIdsByName;
+    }
 
-            var questions = await ToQuestions(entry.Questions, document.Images, cancellationToken);
-            var code = await NextUniqueCode(cancellationToken);
-            var quiz = Domain.Quizzes.Quiz.Create(
-                _timeProvider,
-                folderId,
-                defaults.Mode,
-                defaults.TimeLimitMinutes,
-                markScaleId,
-                defaults.QuestionShuffle,
-                code);
-            quiz.ReplaceContent(
-                entry.Title ?? string.Empty,
-                questions,
-                _timeProvider.GetUtcNow());
-            await _repository.Add(quiz, cancellationToken);
-            importedQuizIds.Add(quiz.Id);
+    private async Task<Dictionary<Guid, HashSet<string>>?> LoadTitlesForCopies(
+        IReadOnlyList<PackageImportItemChoice> choices,
+        CancellationToken cancellationToken)
+    {
+        if (!choices.Any(choice => choice.Action == PackageImportAction.AddCopy))
+        {
+            return null;
         }
 
-        var allFolderNames = folderIdsByName.Keys
-            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        var library = await _repository.ListLibrary(cancellationToken);
+        var titlesByFolder = new Dictionary<Guid, HashSet<string>>();
+        foreach (var entry in library)
+        {
+            var key = entry.FolderId ?? Guid.Empty;
+            if (!titlesByFolder.TryGetValue(key, out var titles))
+            {
+                titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+                titlesByFolder[key] = titles;
+            }
 
-        return new QuizPackageImportResult(importedQuizIds, allFolderNames);
+            titles.Add(PackageImportCopyNamer.NormalizeTitle(entry.Title));
+        }
+
+        return titlesByFolder;
+    }
+
+    private string BuildCopyTitle(
+        string? rawTitle,
+        Guid? folderId,
+        Dictionary<Guid, HashSet<string>>? titlesByFolder)
+    {
+        var map = titlesByFolder!;
+        var key = folderId ?? Guid.Empty;
+        if (!map.TryGetValue(key, out var titles))
+        {
+            titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            map[key] = titles;
+        }
+
+        return PackageImportCopyNamer.BuildCopyTitle(rawTitle, _timeProvider.GetLocalNow(), titles);
+    }
+
+    private async Task<Domain.Quizzes.Quiz> CreateImportedQuiz(
+        QuizPackageEntry entry,
+        string title,
+        Guid? folderId,
+        IReadOnlyDictionary<string, byte[]> images,
+        NewQuizDefaults defaults,
+        Guid? markScaleId,
+        CancellationToken cancellationToken)
+    {
+        var questions = await ToQuestions(entry.Questions, images, cancellationToken);
+        var code = await NextUniqueCode(cancellationToken);
+        var quiz = Domain.Quizzes.Quiz.Create(
+            _timeProvider,
+            folderId,
+            defaults.Mode,
+            defaults.TimeLimitMinutes,
+            markScaleId,
+            defaults.QuestionShuffle,
+            code);
+        quiz.ReplaceContent(title, questions, _timeProvider.GetUtcNow());
+        return quiz;
     }
 
     private Task<string> NextUniqueCode(CancellationToken cancellationToken) =>
@@ -238,9 +323,8 @@ public sealed class QuizPackageService : IQuizPackageService
         return folder.Id;
     }
 
-    private static QuizPackageQuestion ToPackageQuestion(Question question, string? imagePath)
-    {
-        return new QuizPackageQuestion(
+    private static QuizPackageQuestion ToPackageQuestion(Question question, string? imagePath) =>
+        new(
             question.Prompt,
             question.Type,
             question.AcceptedAnswer,
@@ -251,7 +335,6 @@ public sealed class QuizPackageService : IQuizPackageService
             question.Points,
             imagePath,
             question.OpenTextRule?.NormalizeForStorage());
-    }
 
     private async Task<List<Question>> ToQuestions(
         IReadOnlyList<QuizPackageQuestion>? questions,
@@ -300,133 +383,29 @@ public sealed class QuizPackageService : IQuizPackageService
         return result;
     }
 
-    private static string PackageImagePath(QuizImage image)
+    private static SortedSet<string> CollectNormalizedFolderNames(IReadOnlyList<string> folderNames)
     {
-        return $"{ImagesFolderPrefix}{image.Id}.{QuizImage.FileExtension(image.ContentType)}";
+        var result = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in folderNames)
+        {
+            var normalized = PackageImportCopyNamer.NormalizeFolderName(name);
+            if (normalized is not null)
+            {
+                result.Add(normalized);
+            }
+        }
+
+        return result;
     }
 
-    private static byte[] ZipDocument(QuizPackageDocument document)
+    private static Guid? ResolveFolderId(string? rawFolderName, Dictionary<string, Guid> folderIdsByName)
     {
-        var json = JsonSerializer.Serialize(document, QuizPackageJsonContext.Default.QuizPackageDocument);
-        using var memory = new MemoryStream();
-        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var entry = archive.CreateEntry(PackageEntryName, CompressionLevel.Optimal);
-            using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
-            {
-                writer.Write(json);
-            }
-
-            foreach (var (path, data) in document.Images.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-            {
-                var imageEntry = archive.CreateEntry(path, CompressionLevel.Optimal);
-                using var stream = imageEntry.Open();
-                stream.Write(data, 0, data.Length);
-            }
-        }
-
-        return memory.ToArray();
+        var folderName = PackageImportCopyNamer.NormalizeFolderName(rawFolderName);
+        return folderName is not null ? folderIdsByName[folderName] : null;
     }
 
-    private static QuizPackageDocument ReadDocument(Stream packageStream)
-    {
-        try
-        {
-            using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
-            var entry = archive.GetEntry(PackageEntryName)
-                ?? throw new InvalidQuizException("В пакете нет файла package.json.");
-
-            using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-            var json = reader.ReadToEnd();
-            var document = JsonSerializer.Deserialize(json, QuizPackageJsonContext.Default.QuizPackageDocument)
-                ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
-
-            var referencedPaths = CollectReferencedImagePaths(document);
-            var images = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-            var totalBytes = 0L;
-            foreach (var path in referencedPaths)
-            {
-                var archiveEntry = archive.GetEntry(path)
-                    ?? throw new InvalidQuizException($"В пакете нет изображения «{path}».");
-
-                if (archiveEntry.Length > QuizLimits.MaxImageBytes)
-                {
-                    throw new InvalidQuizException("Изображение больше 2 МБ.");
-                }
-
-                using var stream = archiveEntry.Open();
-                var data = ReadCapped(stream, QuizLimits.MaxImageBytes);
-                totalBytes += data.Length;
-                if (totalBytes > QuizLimits.MaxPackageImageBytes)
-                {
-                    throw new InvalidQuizException("Слишком много изображений в пакете.");
-                }
-
-                images[path] = data;
-            }
-
-            return document with { Images = images };
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new InvalidQuizException("Файл не является пакетом тестов.", ex);
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidQuizException("Не удалось прочитать пакет тестов.", ex);
-        }
-    }
-
-    private static HashSet<string> CollectReferencedImagePaths(QuizPackageDocument document)
-    {
-        var paths = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var imagePath in (document.Quizzes ?? [])
-                     .SelectMany(quiz => quiz.Questions ?? [])
-                     .Select(question => question.Image))
-        {
-            if (string.IsNullOrWhiteSpace(imagePath))
-            {
-                continue;
-            }
-
-            if (!imagePath.StartsWith(ImagesFolderPrefix, StringComparison.Ordinal)
-                || imagePath.Length <= ImagesFolderPrefix.Length
-                || imagePath.Contains("..", StringComparison.Ordinal)
-                || imagePath.Contains('\\', StringComparison.Ordinal))
-            {
-                throw new InvalidQuizException($"В пакете нет изображения «{imagePath}».");
-            }
-
-            paths.Add(imagePath);
-        }
-
-        return paths;
-    }
-
-    private static byte[] ReadCapped(Stream stream, int maxBytes)
-    {
-        using var memory = new MemoryStream(Math.Min(maxBytes, 64 * 1024));
-        var buffer = new byte[8192];
-        var total = 0;
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            total += read;
-            if (total > maxBytes)
-            {
-                throw new InvalidQuizException("Изображение больше 2 МБ.");
-            }
-
-            memory.Write(buffer, 0, read);
-        }
-
-        return memory.ToArray();
-    }
+    private static string PackageImagePath(QuizImage image) =>
+        $"{ImagesFolderPrefix}{image.Id}.{QuizImage.FileExtension(image.ContentType)}";
 
     private static void ValidateDocument(QuizPackageDocument document)
     {
@@ -446,11 +425,5 @@ public sealed class QuizPackageService : IQuizPackageService
         {
             throw new InvalidQuizException("Пакет тестов пуст.");
         }
-    }
-
-    private static string? NormalizeFolderName(string? name)
-    {
-        var trimmed = name?.Trim() ?? string.Empty;
-        return trimmed.Length == 0 ? null : trimmed;
     }
 }

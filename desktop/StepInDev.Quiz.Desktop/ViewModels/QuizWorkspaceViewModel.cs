@@ -425,9 +425,13 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             }
 
             await using var stream = File.OpenRead(path);
-            var document = await Shell.Services.For<IQuizPackageService>().UseAsync(service =>
-                Task.FromResult(service.Read(stream)));
-            var selection = await ShellDialogs.ShowImportPackageAsync(document);
+            var (document, analysis) = await Shell.Services.For<IQuizPackageService>().UseAsync(async service =>
+            {
+                var doc = service.Read(stream);
+                var resultAnalysis = await service.AnalyzeImport(doc);
+                return (doc, resultAnalysis);
+            });
+            var selection = await ShellDialogs.ShowImportPackageAsync(document, analysis);
             if (selection is null)
             {
                 return;
@@ -445,7 +449,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
                 await OpenQuizAsync(quizId, version);
             }
 
-            NotifySuccess($"Импортировано: {result.QuizIds.Count}");
+            NotifySuccess(ImportPackageViewModel.FormatSuccessMessage(
+                result.QuizIds.Count,
+                result.OverwrittenCount,
+                result.FolderNames.Count));
         }
         catch (Exception ex)
         {

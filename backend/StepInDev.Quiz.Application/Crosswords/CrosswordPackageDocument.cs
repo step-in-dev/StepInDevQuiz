@@ -19,8 +19,10 @@ public sealed record CrosswordPackageEntry(
 
 public sealed record CrosswordPackageImportResult(
     IReadOnlyList<Guid> CrosswordIds,
-    IReadOnlyList<string> FolderNames);
+    IReadOnlyList<string> FolderNames,
+    int OverwrittenCount = 0);
 
 public sealed record CrosswordPackageImportSelection(
     IReadOnlyList<int> CrosswordIndexes,
-    IReadOnlyList<string> FolderNames);
+    IReadOnlyList<string> FolderNames,
+    IReadOnlyList<PackageImportItemChoice>? ItemChoices = null);

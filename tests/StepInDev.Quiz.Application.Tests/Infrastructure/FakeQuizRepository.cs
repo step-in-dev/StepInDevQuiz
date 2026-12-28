@@ -9,6 +9,10 @@ internal sealed class FakeQuizRepository : IQuizRepository
 {
     private readonly Dictionary<Guid, QuizAggregate> _items = [];
     private readonly Dictionary<Guid, QuizFolder> _folders = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _lastAttemptByQuiz = [];
+
+    public void MarkHasAttempts(Guid quizId, DateTimeOffset lastAttemptAt) =>
+        _lastAttemptByQuiz[quizId] = lastAttemptAt;
 
     public Task Add(QuizAggregate quiz, CancellationToken cancellationToken = default)
     {
@@ -51,7 +55,8 @@ internal sealed class FakeQuizRepository : IQuizRepository
                 quiz.FolderId,
                 quiz.CreatedAt,
                 quiz.Code,
-                quiz.Mode))
+                quiz.Mode,
+                _lastAttemptByQuiz.TryGetValue(quiz.Id, out var lastAttemptAt) ? lastAttemptAt : null))
             .ToList();
         return Task.FromResult(entries);
     }

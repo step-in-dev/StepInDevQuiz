@@ -37,8 +37,10 @@ public sealed record QuizPackageChoice(
 
 public sealed record QuizPackageImportResult(
     IReadOnlyList<Guid> QuizIds,
-    IReadOnlyList<string> FolderNames);
+    IReadOnlyList<string> FolderNames,
+    int OverwrittenCount = 0);
 
 public sealed record QuizPackageImportSelection(
     IReadOnlyList<int> QuizIndexes,
-    IReadOnlyList<string> FolderNames);
+    IReadOnlyList<string> FolderNames,
+    IReadOnlyList<PackageImportItemChoice>? ItemChoices = null);

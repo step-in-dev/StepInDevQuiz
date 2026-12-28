@@ -47,7 +47,7 @@ public sealed class QuizImage
         var (contentType, width, height) = Inspect(data);
         EnsureDimensionWithinLimit(width);
         EnsureDimensionWithinLimit(height);
-        var id = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+        var id = ComputeId(data);
 
         return new QuizImage
         {
@@ -58,6 +58,12 @@ public sealed class QuizImage
             Data = data,
             CreatedAt = now
         };
+    }
+
+    public static string ComputeId(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
     }
 
     public static bool IsValidId(string? imageId)
