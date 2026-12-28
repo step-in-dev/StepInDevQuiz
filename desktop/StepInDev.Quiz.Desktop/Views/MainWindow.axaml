@@ -216,7 +216,7 @@
                                                HorizontalAlignment="Center"
                                                TextWrapping="NoWrap"
                                                TextAlignment="Center"
-                                               FontSize="12" />
+                                               FontSize="13" />
                                 </StackPanel>
                             </Button>
                             <Button Classes="section-tab"
@@ -233,7 +233,7 @@
                                                HorizontalAlignment="Center"
                                                TextWrapping="NoWrap"
                                                TextAlignment="Center"
-                                               FontSize="12" />
+                                               FontSize="13" />
                                 </StackPanel>
                             </Button>
                             <Button Classes="section-tab"
@@ -252,12 +252,12 @@
                                                    HorizontalAlignment="Center"
                                                    TextWrapping="NoWrap"
                                                    TextAlignment="Center"
-                                                   FontSize="12" />
+                                                   FontSize="13" />
                                         <TextBlock Text="тренажёр"
                                                    HorizontalAlignment="Center"
                                                    TextWrapping="NoWrap"
                                                    TextAlignment="Center"
-                                                   FontSize="12" />
+                                                   FontSize="13" />
                                     </StackPanel>
                                 </StackPanel>
                             </Button>
@@ -299,7 +299,7 @@
                                                HorizontalAlignment="Center"
                                                TextWrapping="NoWrap"
                                                TextAlignment="Center"
-                                               FontSize="12" />
+                                               FontSize="13" />
                                 </StackPanel>
                             </Button>
                         </Border>
