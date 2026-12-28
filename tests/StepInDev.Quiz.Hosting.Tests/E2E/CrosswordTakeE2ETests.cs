@@ -74,6 +74,58 @@ public sealed class CrosswordTakeE2ETests
         await Assertions.Expect(crossword.Locator(".status")).ToHaveTextAsync("Кроссворд разгадан!");
     }
 
+    [Test]
+    public async Task HintLetter_OnSelectedWord_UsesReadableInk()
+    {
+        var seeded = await SeedCatCrossword();
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+        var crossword = _page.Locator("stepindev-crossword");
+        await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
+        await crossword.Locator("[data-action='hint']").ClickAsync();
+
+        var hinted = Cell(crossword, 0, 0);
+        await Assertions.Expect(hinted).ToHaveClassAsync(new Regex(@"\bhinted\b"));
+        await Assertions.Expect(hinted).ToHaveClassAsync(new Regex(@"\bactive-word\b"));
+        await Assertions.Expect(hinted).Not.ToHaveClassAsync(new Regex(@"\bcursor\b"));
+
+        var color = await hinted.Locator(".cell-letter").EvaluateAsync<string>(
+            "el => getComputedStyle(el).color");
+        Assert.That(color, Is.EqualTo("rgb(255, 255, 255)"));
+        Assert.That(color, Is.Not.EqualTo("rgb(31, 90, 153)"));
+    }
+
+    [Test]
+    public async Task TwentyColumnGrid_DoesNotOverflowOrOverlapClues()
+    {
+        var seeded = await SeedWideCrossword();
+        foreach (var (width, height) in new[] { (1366, 768), (850, 768), (390, 844) })
+        {
+            await _page.SetViewportSizeAsync(width, height);
+            await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+            var crossword = _page.Locator("stepindev-crossword");
+            await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
+            await Assertions.Expect(crossword.Locator(".clue-lists")).ToBeVisibleAsync();
+
+            var fits = await crossword.EvaluateAsync<bool>(
+                @"el => {
+                    const board = el.shadowRoot?.querySelector('.board')?.getBoundingClientRect();
+                    const clues = el.shadowRoot?.querySelector('.clue-lists')?.getBoundingClientRect();
+                    if (!board || !clues) return false;
+                    const overflow = document.documentElement.scrollWidth
+                        > document.documentElement.clientWidth + 1;
+                    const overlap = !(
+                        board.right <= clues.left + 1
+                        || clues.right <= board.left + 1
+                        || board.bottom <= clues.top + 1
+                        || clues.bottom <= board.top + 1);
+                    return !overflow && !overlap;
+                }");
+            Assert.That(fits, Is.True, $"viewport {width}x{height}");
+        }
+    }
+
     private async Task<CrosswordDetails> SeedCatCrossword()
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -86,6 +138,21 @@ public sealed class CrosswordTakeE2ETests
                 new CrosswordPlacement(2, 0, 2, CrosswordDirection.Down, "ТОК", "электричество")
             ]);
         var id = await service.Create("Информатика", folderId: null, layout);
+        return await service.GetById(id);
+    }
+
+    private async Task<CrosswordDetails> SeedWideCrossword()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrosswordService>();
+        var layout = CrosswordLayout.FromPlacements(
+            20,
+            20,
+            [
+                new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "КОТ", "животное"),
+                new CrosswordPlacement(1, 0, 0, CrosswordDirection.Down, "КИТ", "млекопитающее")
+            ]);
+        var id = await service.Create("Широкая сетка", folderId: null, layout);
         return await service.GetById(id);
     }
 

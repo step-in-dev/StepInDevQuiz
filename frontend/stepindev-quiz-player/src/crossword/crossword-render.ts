@@ -79,7 +79,7 @@ export function renderCrossword(
   const checkButton = actionButton(ownerDocument, 'check', 'Проверить', false, () =>
     commit(check(current)),
   );
-  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', false, () => {
+  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', true, () => {
     commit(hint(current));
     input.focus({ preventScroll: true });
   });
@@ -387,6 +387,7 @@ function renderBoard(
   const board = ownerDocument.createElement('div');
   board.className = 'board';
   board.style.setProperty('--cols', String(state.document.columns));
+  board.style.setProperty('--rows', String(state.document.rows));
 
   for (let row = 0; row < state.document.rows; row += 1) {
     for (let column = 0; column < state.document.columns; column += 1) {
