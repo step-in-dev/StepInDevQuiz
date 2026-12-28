@@ -93,6 +93,7 @@ h1 {
 }
 
 .board-and-clues {
+  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(15rem, 1fr);
   grid-template-areas:

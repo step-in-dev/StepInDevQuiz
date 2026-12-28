@@ -171,6 +171,46 @@ public sealed class CrosswordTakeE2ETests
         }
     }
 
+    [Test]
+    public async Task StickyBanner_StaysAboveActiveCellWhenScrolled()
+    {
+        var seeded = await SeedWideCrossword();
+        await _page.SetViewportSizeAsync(640, 500);
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+        var crossword = _page.Locator("stepindev-crossword");
+        await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
+
+        // Toggle direction on cell (0,0) so it is the active cursor at the top of the vertical word.
+        await crossword.Locator(".letter-input").ClickAsync();
+        await Assertions.Expect(crossword.Locator(".clue-banner-meta")).ToContainTextAsync("по вертикали");
+
+        // Scroll until the top edge of the active cell sits underneath the sticky banner.
+        await crossword.EvaluateAsync(
+            @"el => {
+                const cell = el.shadowRoot.querySelector('.cell.cursor');
+                const target = cell.getBoundingClientRect().top + window.scrollY;
+                window.scrollTo(0, target);
+            }");
+        await _page.WaitForTimeoutAsync(100);
+
+        var hitBanner = await crossword.EvaluateAsync<bool>(
+            @"el => {
+                const banner = el.shadowRoot.querySelector('.clue-banner');
+                const cell = el.shadowRoot.querySelector('.cell.cursor');
+                const bannerRect = banner.getBoundingClientRect();
+                const cellRect = cell.getBoundingClientRect();
+                const left = Math.max(bannerRect.left, cellRect.left);
+                const right = Math.min(bannerRect.right, cellRect.right);
+                const top = Math.max(bannerRect.top, cellRect.top);
+                const bottom = Math.min(bannerRect.bottom, cellRect.bottom);
+                if (right <= left || bottom <= top) return false;
+                const hit = el.shadowRoot.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+                return banner.contains(hit);
+            }");
+        Assert.That(hitBanner, Is.True, "Sticky clue banner must paint and receive hits above the active cell.");
+    }
+
     private async Task<CrosswordDetails> SeedCatCrossword()
     {
         await using var scope = _factory.Services.CreateAsyncScope();

@@ -432,7 +432,7 @@ describe('stepindev-crossword', () => {
       );
 
       typeLetters(element.shadowRoot, ['к']);
-      expect(scrollBy).toHaveBeenCalledWith(0, 68);
+      expect(scrollBy).toHaveBeenCalledWith(0, -68);
     } finally {
       scrollBy.mockRestore();
       rects.mockRestore();

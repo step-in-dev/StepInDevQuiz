@@ -315,7 +315,7 @@ export function renderCrossword(
 
     const overlap = banner.getBoundingClientRect().bottom - button.getBoundingClientRect().top;
     if (overlap > 0) {
-      globalThis.scrollBy(0, overlap + 8);
+      globalThis.scrollBy(0, -(overlap + 8));
     }
   }
 
