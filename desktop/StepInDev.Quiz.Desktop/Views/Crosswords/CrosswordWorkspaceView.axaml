@@ -27,23 +27,17 @@
                         <Button Classes="library-section-action"
                                 ToolTip.Tip="Создать"
                                 Command="{Binding NewCrosswordCommand}">
-                            <PathIcon Data="{StaticResource DocumentAddIcon}"
-                                      Width="14"
-                                      Height="14" />
+                            <PathIcon Data="{StaticResource DocumentAddIcon}" />
                         </Button>
                         <Button Classes="library-section-action"
                                 ToolTip.Tip="Новая папка"
                                 Command="{Binding NewFolderCommand}">
-                            <PathIcon Data="{StaticResource FolderAddIcon}"
-                                      Width="14"
-                                      Height="14" />
+                            <PathIcon Data="{StaticResource FolderAddIcon}" />
                         </Button>
                         <Button Classes="library-section-action"
                                 ToolTip.Tip="Импорт"
                                 Command="{Binding ImportPackageCommand}">
-                            <PathIcon Data="{StaticResource ArrowImportIcon}"
-                                      Width="14"
-                                      Height="14" />
+                            <PathIcon Data="{StaticResource ArrowImportIcon}" />
                         </Button>
                     </StackPanel>
                 </views:LibraryTreeView.Toolbar>
