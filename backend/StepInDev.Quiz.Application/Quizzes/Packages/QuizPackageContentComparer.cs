@@ -21,7 +21,10 @@ internal static class QuizPackageContentComparer
         var context = new CompareContext(
             document.Images,
             folderIdsByName,
-            GroupLibraryEntries(library),
+            PackageImportMatching.GroupByFolderAndTitle(
+                library,
+                static entry => entry.FolderId,
+                static entry => entry.Title),
             repository);
 
         var quizzes = document.Quizzes ?? [];
@@ -103,32 +106,6 @@ internal static class QuizPackageContentComparer
         // Multiple existing quizzes in the same folder share this title and none matches content.
         // Overwrite is disabled so the teacher cannot accidentally clobber the wrong quiz.
         return new PackageImportEntryAnalysis(index, PackageImportMatchStatus.Changed);
-    }
-
-    private static Dictionary<Guid, Dictionary<string, List<QuizLibraryEntry>>> GroupLibraryEntries(
-        IReadOnlyList<QuizLibraryEntry> library)
-    {
-        var grouped = new Dictionary<Guid, Dictionary<string, List<QuizLibraryEntry>>>();
-        foreach (var entry in library)
-        {
-            var folderKey = entry.FolderId ?? Guid.Empty;
-            if (!grouped.TryGetValue(folderKey, out var byTitle))
-            {
-                byTitle = new Dictionary<string, List<QuizLibraryEntry>>(StringComparer.CurrentCultureIgnoreCase);
-                grouped[folderKey] = byTitle;
-            }
-
-            var titleKey = PackageImportCopyNamer.NormalizeTitle(entry.Title);
-            if (!byTitle.TryGetValue(titleKey, out var list))
-            {
-                list = [];
-                byTitle[titleKey] = list;
-            }
-
-            list.Add(entry);
-        }
-
-        return grouped;
     }
 
     private static bool ContentEquals(

@@ -46,6 +46,8 @@ public partial class ImportPackageViewModel : ViewModelBase
 
     public bool AllItemsAlreadyExist => Roots.Count > 0 && !HasAnyImportableItems;
 
+    public bool HasDuplicateOverwriteTargets => HasDuplicateOverwriteTarget(BuildSelection().Choices);
+
     public Action<ImportPackageSelection?>? CloseRequested { get; set; }
 
     public ImportPackageSelection BuildSelection()
@@ -116,10 +118,31 @@ public partial class ImportPackageViewModel : ViewModelBase
     private bool CanImport()
     {
         var selection = BuildSelection();
-        return selection.Choices.Count > 0 || selection.FolderNames.Count > 0;
+        return (selection.Choices.Count > 0 || selection.FolderNames.Count > 0)
+               && !HasDuplicateOverwriteTarget(selection.Choices);
     }
 
-    internal void NotifySelectionChanged() => ImportCommand.NotifyCanExecuteChanged();
+    private static bool HasDuplicateOverwriteTarget(IReadOnlyList<PackageImportItemChoice> choices)
+    {
+        var targets = new HashSet<Guid>();
+        foreach (var choice in choices)
+        {
+            if (choice.Action == PackageImportAction.Overwrite
+                && choice.OverwriteTargetId is Guid targetId
+                && !targets.Add(targetId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal void NotifySelectionChanged()
+    {
+        OnPropertyChanged(nameof(HasDuplicateOverwriteTargets));
+        ImportCommand.NotifyCanExecuteChanged();
+    }
 
     private void BuildTree(
         IReadOnlyList<string> folders,

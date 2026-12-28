@@ -17,7 +17,10 @@ internal static class CrosswordPackageContentComparer
             folders.Select(folder => folder.Name),
             StringComparer.Ordinal);
         var folderIdsByName = folders.ToDictionary(folder => folder.Name, folder => folder.Id, StringComparer.Ordinal);
-        var byFolderAndTitle = GroupLibraryEntries(library);
+        var byFolderAndTitle = PackageImportMatching.GroupByFolderAndTitle(
+            library,
+            static entry => entry.FolderId,
+            static entry => entry.Title);
         var loadedById = new Dictionary<Guid, Crossword>();
 
         var crosswords = document.Crosswords ?? [];
@@ -145,31 +148,5 @@ internal static class CrosswordPackageContentComparer
                && left.Columns == incomingLayout.Columns
                && left.Placements.SequenceEqual(incomingLayout.Placements)
                && left.EntryOrder.SequenceEqual(incomingLayout.EntryOrder, StringComparer.Ordinal);
-    }
-
-    private static Dictionary<Guid, Dictionary<string, List<CrosswordLibraryEntry>>> GroupLibraryEntries(
-        IReadOnlyList<CrosswordLibraryEntry> library)
-    {
-        var grouped = new Dictionary<Guid, Dictionary<string, List<CrosswordLibraryEntry>>>();
-        foreach (var entry in library)
-        {
-            var folderKey = entry.FolderId ?? Guid.Empty;
-            if (!grouped.TryGetValue(folderKey, out var byTitle))
-            {
-                byTitle = new Dictionary<string, List<CrosswordLibraryEntry>>(StringComparer.CurrentCultureIgnoreCase);
-                grouped[folderKey] = byTitle;
-            }
-
-            var titleKey = PackageImportCopyNamer.NormalizeTitle(entry.Title);
-            if (!byTitle.TryGetValue(titleKey, out var list))
-            {
-                list = [];
-                byTitle[titleKey] = list;
-            }
-
-            list.Add(entry);
-        }
-
-        return grouped;
     }
 }

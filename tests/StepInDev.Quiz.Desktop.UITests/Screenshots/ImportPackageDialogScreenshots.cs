@@ -30,7 +30,7 @@ public sealed class ImportPackageDialogScreenshots
                     TargetHasAttempts: true),
                 new ImportPackageItem(
                     3,
-                    "Условный оператор",
+                    "Условный оператор и вложенные ветвления в Python (расширенный вариант для профильной группы)",
                     7,
                     "7 класс",
                     PackageImportMatchStatus.Changed,
@@ -43,7 +43,15 @@ public sealed class ImportPackageDialogScreenshots
                     "7 класс",
                     PackageImportMatchStatus.Changed,
                     OverwriteTargetId: null),
-                new ImportPackageItem(5, "Повторение 6 класс", 9, "Архив", PackageImportMatchStatus.Identical)
+                new ImportPackageItem(
+                    5,
+                    "Функции и области видимости",
+                    6,
+                    "7 класс",
+                    PackageImportMatchStatus.Changed,
+                    Guid.NewGuid(),
+                    TargetHasAttempts: false),
+                new ImportPackageItem(6, "Повторение 6 класс", 9, "Архив", PackageImportMatchStatus.Identical)
             ],
             new HashSet<string>(StringComparer.Ordinal) { "7 класс", "Архив" });
 
@@ -52,8 +60,8 @@ public sealed class ImportPackageDialogScreenshots
         withAttempts.IsChecked = true;
         withAttempts.SelectedActionOption = ImportConflictActionOption.Overwrite;
 
-        var withoutAttempts = folder.Items.Single(item => item.Index == 3);
-        withoutAttempts.IsChecked = true;
+        var longTitleChanged = folder.Items.Single(item => item.Index == 3);
+        longTitleChanged.IsChecked = true;
 
         var window = new ImportPackageWindow { DataContext = vm };
         window.Show();

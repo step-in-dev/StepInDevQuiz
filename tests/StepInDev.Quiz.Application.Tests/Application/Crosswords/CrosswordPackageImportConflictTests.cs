@@ -141,5 +141,60 @@ public sealed class CrosswordPackageImportConflictTests
                 copy.Layout.Placements.First(p => p.Answer == "КОТ").Clue,
                 Is.EqualTo("животное"));
         });
+
+        Assert.ThrowsAsync<InvalidCrosswordException>(() => service.Import(
+            doc,
+            new CrosswordPackageImportSelection(
+                [0],
+                [],
+                [new PackageImportItemChoice(0, PackageImportAction.Overwrite)])));
+
+        Assert.ThrowsAsync<InvalidCrosswordException>(() => service.Import(
+            doc,
+            new CrosswordPackageImportSelection(
+                [0, 1],
+                [],
+                [
+                    new PackageImportItemChoice(0, PackageImportAction.Overwrite, original.Id),
+                    new PackageImportItemChoice(1, PackageImportAction.Overwrite, original.Id)
+                ])));
+    }
+
+    [Test]
+    public async Task Import_AddCopyDeduplicatesAgainstAddInSameBatchRegardlessOfOrder()
+    {
+        var time = new StubTimeProvider(BaseTime);
+        var repo = new FakeCrosswordRepository();
+        var service = new CrosswordPackageService(repo, time);
+        var layout = SampleLayouts.CatAndCurrent();
+
+        var doc = new CrosswordPackageDocument(
+            CrosswordPackageService.FormatId,
+            CrosswordPackageService.FormatVersion,
+            BaseTime,
+            [],
+            [
+                new CrosswordPackageEntry(null, "Слова", layout.Rows, layout.Columns, layout.Placements),
+                new CrosswordPackageEntry(null, "Слова (импорт 28.12)", layout.Rows, layout.Columns, layout.Placements)
+            ]);
+
+        var result = await service.Import(
+            doc,
+            new CrosswordPackageImportSelection(
+                [0, 1],
+                [],
+                [
+                    new PackageImportItemChoice(0, PackageImportAction.AddCopy),
+                    new PackageImportItemChoice(1, PackageImportAction.Add)
+                ]));
+
+        var copy = await repo.GetById(result.CrosswordIds[0]);
+        var added = await repo.GetById(result.CrosswordIds[1]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added!.Title, Is.EqualTo("Слова (импорт 28.12)"));
+            Assert.That(copy!.Title, Is.EqualTo("Слова (импорт 28.12, 2)"));
+        });
     }
 }

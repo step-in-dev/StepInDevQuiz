@@ -35,7 +35,7 @@ public sealed class ImportPackageViewModelTests
 
             Assert.That(changedItem.IsEnabled, Is.True);
             Assert.That(changedItem.IsChecked, Is.False);
-            Assert.That(changedItem.SelectedActionOption.Action, Is.EqualTo(PackageImportAction.AddCopy));
+            Assert.That(changedItem.SelectedActionOption?.Action, Is.EqualTo(PackageImportAction.AddCopy));
             Assert.That(changedItem.ShowAttemptsHint, Is.False);
 
             Assert.That(folder.IsEnabled, Is.True);
@@ -131,6 +131,65 @@ public sealed class ImportPackageViewModelTests
             Assert.That(vm.AllItemsAlreadyExist, Is.True);
             Assert.That(vm.Roots.OfType<ImportFolderNodeViewModel>().All(folder => !folder.IsEnabled), Is.True);
             Assert.That(vm.ImportCommand.CanExecute(null), Is.False);
+        });
+    }
+
+    [Test]
+    public void SelectedActionOption_NullDoesNotThrowAndFallsBackToAddCopy()
+    {
+        var targetId = Guid.NewGuid();
+        var vm = new ImportPackageViewModel(
+            "Импорт тестов",
+            "Выберите",
+            [],
+            [
+                new ImportPackageItem(0, "С попытками", 5, null, PackageImportMatchStatus.Changed, targetId, TargetHasAttempts: true)
+            ]);
+
+        var item = vm.Roots.OfType<ImportItemNodeViewModel>().Single();
+        item.IsChecked = true;
+        item.SelectedActionOption = null;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.ShowAttemptsHint, Is.False);
+            Assert.That(item.ToChoice(), Is.EqualTo(new PackageImportItemChoice(0, PackageImportAction.AddCopy)));
+        });
+    }
+
+    [Test]
+    public void DuplicateOverwriteTargets_DisablesImportUntilResolved()
+    {
+        var sharedTargetId = Guid.NewGuid();
+        var vm = new ImportPackageViewModel(
+            "Импорт тестов",
+            "Выберите",
+            [],
+            [
+                new ImportPackageItem(0, "Вариант 1", 3, null, PackageImportMatchStatus.Changed, sharedTargetId),
+                new ImportPackageItem(1, "Вариант 2", 4, null, PackageImportMatchStatus.Changed, sharedTargetId)
+            ]);
+
+        var first = vm.Roots.OfType<ImportItemNodeViewModel>().Single(item => item.Index == 0);
+        var second = vm.Roots.OfType<ImportItemNodeViewModel>().Single(item => item.Index == 1);
+
+        first.IsChecked = true;
+        first.SelectedActionOption = ImportConflictActionOption.Overwrite;
+        second.IsChecked = true;
+        second.SelectedActionOption = ImportConflictActionOption.Overwrite;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasDuplicateOverwriteTargets, Is.True);
+            Assert.That(vm.ImportCommand.CanExecute(null), Is.False);
+        });
+
+        second.SelectedActionOption = ImportConflictActionOption.AddCopy;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasDuplicateOverwriteTargets, Is.False);
+            Assert.That(vm.ImportCommand.CanExecute(null), Is.True);
         });
     }
 

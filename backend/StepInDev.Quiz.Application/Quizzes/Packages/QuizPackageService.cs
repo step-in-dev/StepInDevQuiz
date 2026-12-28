@@ -43,7 +43,7 @@ public sealed class QuizPackageService : IQuizPackageService
         ArgumentNullException.ThrowIfNull(folderNames);
 
         var distinctQuizIds = quizIds.Distinct().ToList();
-        var folderNameSet = CollectNormalizedFolderNames(folderNames);
+        var folderNameSet = PackageImportMatching.CollectNormalizedFolderNames(folderNames);
 
         var folders = await _repository.ListFolders(cancellationToken);
         var folderNamesById = folders.ToDictionary(folder => folder.Id, folder => folder.Name);
@@ -128,7 +128,7 @@ public sealed class QuizPackageService : IQuizPackageService
         }
 
         var folderIdsByName = await EnsureImportFolders(quizzes, choices, selection.FolderNames, cancellationToken);
-        var titlesByFolder = await LoadTitlesForCopies(choices, cancellationToken);
+        var titlesByFolder = await LoadTitlesForCopies(quizzes, choices, folderIdsByName, cancellationToken);
         var needsNewQuizDefaults = choices.Any(choice => choice.Action != PackageImportAction.Overwrite);
         var defaults = needsNewQuizDefaults
             ? (await _newQuizDefaults.Load(cancellationToken)).Normalized()
@@ -156,9 +156,9 @@ public sealed class QuizPackageService : IQuizPackageService
                 continue;
             }
 
-            var folderId = ResolveFolderId(entry.FolderName, folderIdsByName);
+            var folderId = PackageImportMatching.ResolveFolderId(entry.FolderName, folderIdsByName);
             var title = choice.Action == PackageImportAction.AddCopy
-                ? BuildCopyTitle(entry.Title, folderId, titlesByFolder)
+                ? PackageImportMatching.BuildCopyTitle(titlesByFolder!, folderId, entry.Title, _timeProvider.GetLocalNow())
                 : entry.Title ?? string.Empty;
 
             var quiz = await CreateImportedQuiz(
@@ -210,7 +210,7 @@ public sealed class QuizPackageService : IQuizPackageService
         IReadOnlyList<string> explicitFolderNames,
         CancellationToken cancellationToken)
     {
-        var folderNamesToEnsure = CollectNormalizedFolderNames(explicitFolderNames);
+        var folderNamesToEnsure = PackageImportMatching.CollectNormalizedFolderNames(explicitFolderNames);
         foreach (var choice in choices.Where(item => item.Action != PackageImportAction.Overwrite))
         {
             var folderName = PackageImportCopyNamer.NormalizeFolderName(quizzes[choice.Index].FolderName);
@@ -230,7 +230,9 @@ public sealed class QuizPackageService : IQuizPackageService
     }
 
     private async Task<Dictionary<Guid, HashSet<string>>?> LoadTitlesForCopies(
+        IReadOnlyList<QuizPackageEntry> quizzes,
         IReadOnlyList<PackageImportItemChoice> choices,
+        Dictionary<string, Guid> folderIdsByName,
         CancellationToken cancellationToken)
     {
         if (!choices.Any(choice => choice.Action == PackageImportAction.AddCopy))
@@ -242,33 +244,17 @@ public sealed class QuizPackageService : IQuizPackageService
         var titlesByFolder = new Dictionary<Guid, HashSet<string>>();
         foreach (var entry in library)
         {
-            var key = entry.FolderId ?? Guid.Empty;
-            if (!titlesByFolder.TryGetValue(key, out var titles))
-            {
-                titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
-                titlesByFolder[key] = titles;
-            }
+            PackageImportMatching.AddTitle(titlesByFolder, entry.FolderId, entry.Title);
+        }
 
-            titles.Add(PackageImportCopyNamer.NormalizeTitle(entry.Title));
+        foreach (var choice in choices.Where(item => item.Action == PackageImportAction.Add))
+        {
+            var entry = quizzes[choice.Index];
+            var folderId = PackageImportMatching.ResolveFolderId(entry.FolderName, folderIdsByName);
+            PackageImportMatching.AddTitle(titlesByFolder, folderId, entry.Title);
         }
 
         return titlesByFolder;
-    }
-
-    private string BuildCopyTitle(
-        string? rawTitle,
-        Guid? folderId,
-        Dictionary<Guid, HashSet<string>>? titlesByFolder)
-    {
-        var map = titlesByFolder!;
-        var key = folderId ?? Guid.Empty;
-        if (!map.TryGetValue(key, out var titles))
-        {
-            titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
-            map[key] = titles;
-        }
-
-        return PackageImportCopyNamer.BuildCopyTitle(rawTitle, _timeProvider.GetLocalNow(), titles);
     }
 
     private async Task<Domain.Quizzes.Quiz> CreateImportedQuiz(
@@ -381,27 +367,6 @@ public sealed class QuizPackageService : IQuizPackageService
         }
 
         return result;
-    }
-
-    private static SortedSet<string> CollectNormalizedFolderNames(IReadOnlyList<string> folderNames)
-    {
-        var result = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in folderNames)
-        {
-            var normalized = PackageImportCopyNamer.NormalizeFolderName(name);
-            if (normalized is not null)
-            {
-                result.Add(normalized);
-            }
-        }
-
-        return result;
-    }
-
-    private static Guid? ResolveFolderId(string? rawFolderName, Dictionary<string, Guid> folderIdsByName)
-    {
-        var folderName = PackageImportCopyNamer.NormalizeFolderName(rawFolderName);
-        return folderName is not null ? folderIdsByName[folderName] : null;
     }
 
     private static string PackageImagePath(QuizImage image) =>

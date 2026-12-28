@@ -41,6 +41,16 @@
                            Foreground="{StaticResource AppIconDisabledForegroundBrush}"
                            TextWrapping="Wrap" />
             </Border>
+            <Border IsVisible="{Binding HasDuplicateOverwriteTargets}"
+                    Background="{StaticResource AppWarningWashBrush}"
+                    BorderBrush="{StaticResource AppWarningBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="10,6">
+                <TextBlock Text="Нельзя заменить один и тот же элемент дважды — оставьте «Заменить» только у одного варианта."
+                           Foreground="{StaticResource AppWarningBrush}"
+                           TextWrapping="Wrap" />
+            </Border>
         </StackPanel>
 
         <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
@@ -88,8 +98,12 @@
                                 <CheckBox Grid.Column="0"
                                           IsEnabled="{Binding IsEnabled}"
                                           IsChecked="{Binding IsChecked}"
-                                          Content="{Binding DisplayLabel}"
-                                          VerticalAlignment="Center" />
+                                          VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayLabel}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding DisplayLabel}" />
+                                </CheckBox>
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
                                             Spacing="6"
@@ -125,7 +139,7 @@
                                                ToolTip.Tip="В папке уже несколько элементов с таким названием — доступна только копия." />
                                     <ComboBox IsVisible="{Binding ShowActionSelector}"
                                               IsEnabled="{Binding IsChecked}"
-                                              ItemsSource="{Binding AvailableActions}"
+                                              ItemsSource="{x:Static vm:ImportConflictActionOption.All}"
                                               SelectedItem="{Binding SelectedActionOption}"
                                               MinWidth="148"
                                               FontSize="12"

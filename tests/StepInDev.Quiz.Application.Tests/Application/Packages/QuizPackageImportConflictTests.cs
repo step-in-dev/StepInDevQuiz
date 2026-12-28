@@ -270,6 +270,44 @@ public sealed class QuizPackageImportConflictTests
     }
 
     [Test]
+    public async Task Import_AddCopyDeduplicatesAgainstAddInSameBatchRegardlessOfOrder()
+    {
+        var time = new StubTimeProvider(BaseTime);
+        var repo = new FakeQuizRepository();
+        var images = new FakeQuizImageRepository();
+        var service = CreatePackageService(repo, images, time);
+
+        var doc = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            BaseTime,
+            [],
+            [
+                new QuizPackageEntry(null, "Цикл for", [new QuizPackageQuestion("Копия", QuestionType.OpenText, "1", [])]),
+                new QuizPackageEntry(null, "Цикл for (импорт 28.12)", [new QuizPackageQuestion("Новый", QuestionType.OpenText, "2", [])])
+            ]);
+
+        var result = await service.Import(
+            doc,
+            new QuizPackageImportSelection(
+                [0, 1],
+                [],
+                [
+                    new PackageImportItemChoice(0, PackageImportAction.AddCopy),
+                    new PackageImportItemChoice(1, PackageImportAction.Add)
+                ]));
+
+        var copy = await repo.GetById(result.QuizIds[0]);
+        var added = await repo.GetById(result.QuizIds[1]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added!.Title, Is.EqualTo("Цикл for (импорт 28.12)"));
+            Assert.That(copy!.Title, Is.EqualTo("Цикл for (импорт 28.12, 2)"));
+        });
+    }
+
+    [Test]
     public async Task Import_Sqlite_OverwritesMultipleQuizzesAndAddsCopyPreservingAttempts()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

@@ -33,7 +33,7 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         ArgumentNullException.ThrowIfNull(folderNames);
 
         var distinctIds = crosswordIds.Distinct().ToList();
-        var folderNameSet = CollectNormalizedFolderNames(folderNames);
+        var folderNameSet = PackageImportMatching.CollectNormalizedFolderNames(folderNames);
 
         var folders = await _repository.ListFolders(cancellationToken);
         var folderNamesById = folders.ToDictionary(folder => folder.Id, folder => folder.Name);
@@ -120,7 +120,7 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         }
 
         var folderIdsByName = await EnsureImportFolders(crosswords, choices, selection.FolderNames, cancellationToken);
-        var titlesByFolder = await LoadTitlesForCopies(choices, cancellationToken);
+        var titlesByFolder = await LoadTitlesForCopies(crosswords, choices, folderIdsByName, cancellationToken);
 
         var importedIds = new List<Guid>(choices.Count);
         var overwrittenCount = 0;
@@ -141,9 +141,9 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                 continue;
             }
 
-            var folderId = ResolveFolderId(entry.FolderName, folderIdsByName);
+            var folderId = PackageImportMatching.ResolveFolderId(entry.FolderName, folderIdsByName);
             var title = choice.Action == PackageImportAction.AddCopy
-                ? BuildCopyTitle(entry.Title, folderId, titlesByFolder)
+                ? PackageImportMatching.BuildCopyTitle(titlesByFolder!, folderId, entry.Title, _timeProvider.GetLocalNow())
                 : entry.Title ?? string.Empty;
 
             var crossword = await CreateImportedCrossword(entry, title, folderId, cancellationToken);
@@ -164,7 +164,7 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         IReadOnlyList<string> explicitFolderNames,
         CancellationToken cancellationToken)
     {
-        var folderNamesToEnsure = CollectNormalizedFolderNames(explicitFolderNames);
+        var folderNamesToEnsure = PackageImportMatching.CollectNormalizedFolderNames(explicitFolderNames);
         foreach (var choice in choices.Where(item => item.Action != PackageImportAction.Overwrite))
         {
             var folderName = PackageImportCopyNamer.NormalizeFolderName(crosswords[choice.Index].FolderName);
@@ -184,7 +184,9 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
     }
 
     private async Task<Dictionary<Guid, HashSet<string>>?> LoadTitlesForCopies(
+        IReadOnlyList<CrosswordPackageEntry> crosswords,
         IReadOnlyList<PackageImportItemChoice> choices,
+        Dictionary<string, Guid> folderIdsByName,
         CancellationToken cancellationToken)
     {
         if (!choices.Any(choice => choice.Action == PackageImportAction.AddCopy))
@@ -196,33 +198,17 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         var titlesByFolder = new Dictionary<Guid, HashSet<string>>();
         foreach (var entry in library)
         {
-            var key = entry.FolderId ?? Guid.Empty;
-            if (!titlesByFolder.TryGetValue(key, out var titles))
-            {
-                titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
-                titlesByFolder[key] = titles;
-            }
+            PackageImportMatching.AddTitle(titlesByFolder, entry.FolderId, entry.Title);
+        }
 
-            titles.Add(PackageImportCopyNamer.NormalizeTitle(entry.Title));
+        foreach (var choice in choices.Where(item => item.Action == PackageImportAction.Add))
+        {
+            var entry = crosswords[choice.Index];
+            var folderId = PackageImportMatching.ResolveFolderId(entry.FolderName, folderIdsByName);
+            PackageImportMatching.AddTitle(titlesByFolder, folderId, entry.Title);
         }
 
         return titlesByFolder;
-    }
-
-    private string BuildCopyTitle(
-        string? rawTitle,
-        Guid? folderId,
-        Dictionary<Guid, HashSet<string>>? titlesByFolder)
-    {
-        var map = titlesByFolder!;
-        var key = folderId ?? Guid.Empty;
-        if (!map.TryGetValue(key, out var titles))
-        {
-            titles = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
-            map[key] = titles;
-        }
-
-        return PackageImportCopyNamer.BuildCopyTitle(rawTitle, _timeProvider.GetLocalNow(), titles);
     }
 
     private async Task<Crossword> CreateImportedCrossword(
@@ -358,26 +344,5 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         {
             throw new InvalidCrosswordException("Пакет кроссвордов пуст.");
         }
-    }
-
-    private static SortedSet<string> CollectNormalizedFolderNames(IReadOnlyList<string> folderNames)
-    {
-        var result = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in folderNames)
-        {
-            var normalized = PackageImportCopyNamer.NormalizeFolderName(name);
-            if (normalized is not null)
-            {
-                result.Add(normalized);
-            }
-        }
-
-        return result;
-    }
-
-    private static Guid? ResolveFolderId(string? rawFolderName, Dictionary<string, Guid> folderIdsByName)
-    {
-        var folderName = PackageImportCopyNamer.NormalizeFolderName(rawFolderName);
-        return folderName is not null ? folderIdsByName[folderName] : null;
     }
 }

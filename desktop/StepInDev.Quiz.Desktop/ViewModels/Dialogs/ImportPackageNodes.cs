@@ -161,14 +161,11 @@ public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNod
 
     public bool ShowActionSelector => CanOverwrite;
 
-    public IReadOnlyList<ImportConflictActionOption> AvailableActions =>
-        CanOverwrite ? ImportConflictActionOption.All : [];
-
     public bool ShowAttemptsHint =>
         IsChecked
         && CanOverwrite
         && TargetHasAttempts
-        && SelectedActionOption.Action == PackageImportAction.Overwrite;
+        && SelectedActionOption?.Action == PackageImportAction.Overwrite;
 
     /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
     public bool IsExpanded { get; set; }
@@ -177,7 +174,7 @@ public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNod
     public partial bool IsChecked { get; set; }
 
     [ObservableProperty]
-    public partial ImportConflictActionOption SelectedActionOption { get; set; }
+    public partial ImportConflictActionOption? SelectedActionOption { get; set; }
 
     partial void OnIsCheckedChanged(bool value)
     {
@@ -191,7 +188,7 @@ public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNod
         _owner.NotifySelectionChanged();
     }
 
-    partial void OnSelectedActionOptionChanged(ImportConflictActionOption value)
+    partial void OnSelectedActionOptionChanged(ImportConflictActionOption? value)
     {
         OnPropertyChanged(nameof(ShowAttemptsHint));
         if (!_suppress)
@@ -225,7 +222,7 @@ public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNod
             return new PackageImportItemChoice(Index, PackageImportAction.Add);
         }
 
-        if (CanOverwrite && SelectedActionOption.Action == PackageImportAction.Overwrite)
+        if (CanOverwrite && SelectedActionOption?.Action == PackageImportAction.Overwrite)
         {
             return new PackageImportItemChoice(Index, PackageImportAction.Overwrite, OverwriteTargetId);
         }
