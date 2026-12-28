@@ -95,7 +95,11 @@ h1 {
 .board-and-clues {
   display: grid;
   grid-template-columns: auto minmax(15rem, 1fr);
-  gap: 1.5rem 2.5rem;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "board clues"
+    "actions clues";
+  gap: 1.1rem 2.5rem;
   align-items: start;
   padding: 1.25rem;
   background: var(--surface);
@@ -106,11 +110,17 @@ h1 {
 @media (max-width: 52rem) {
   .board-and-clues {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "board"
+      "actions"
+      "clues";
     padding: 0.6rem;
   }
 }
 
 .board-wrap {
+  grid-area: board;
   min-width: 0;
 }
 
@@ -250,21 +260,72 @@ h1 {
   background: linear-gradient(to top left, var(--wrong) 22%, transparent 22.5%);
 }
 
-.clue-lists {
-  display: grid;
-  gap: 1rem;
+.clues-panel {
+  grid-area: clues;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   align-self: stretch;
   contain: size;
   min-height: 20rem;
-  max-height: none;
+}
+
+.clues-toggle {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  background: var(--surface);
+  color: var(--accent);
+  border: 2px solid var(--fill);
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.clues-toggle:hover {
+  background: var(--wash);
+}
+
+.clues-toggle-chevron {
+  transition: transform 150ms ease;
+}
+
+.clues-panel.is-open .clues-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.clue-lists {
+  display: grid;
+  gap: 1rem;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
 }
 
 @media (max-width: 52rem) {
-  .clue-lists {
+  .clues-panel {
     contain: none;
     min-height: 0;
+    gap: 0.65rem;
+  }
+
+  .clues-toggle {
+    display: flex;
+  }
+
+  .clue-lists {
+    display: none;
+  }
+
+  .clues-panel.is-open .clue-lists {
+    display: grid;
   }
 }
 
@@ -335,10 +396,10 @@ h1 {
 }
 
 .actions {
+  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 1.1rem;
 }
 
 .actions button {
@@ -362,7 +423,8 @@ h1 {
 
 .actions button:focus-visible,
 .cell:focus-visible,
-.clue-item:focus-visible {
+.clue-item:focus-visible,
+.clues-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

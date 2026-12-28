@@ -1,7 +1,15 @@
 import promptStyles from '../player/prompt.css';
-import { createFormattedSpan, createPrompt } from '../player/prompt-dom';
+import { createFormattedSpan } from '../player/prompt-dom';
 import themeStyles from '../theme.css';
 import crosswordStyles from './crossword.css';
+import { createCluesPanel } from './crossword-clues';
+import {
+  HINT_SHORTCUT_LABEL,
+  handleKey,
+  isHintShortcut,
+  sameTypedText,
+  typeInto,
+} from './crossword-keys';
 import {
   activeWord,
   backspace,
@@ -12,13 +20,7 @@ import {
   directionLabel,
   hint,
   isComplete,
-  moveArrow,
-  nextIncompleteWord,
-  normalizeTypedChar,
   selectWord,
-  toggleDirection,
-  typeLetter,
-  wordSolved,
 } from './crossword-state';
 
 const crosswordSheet = themeStyles + promptStyles + crosswordStyles;
@@ -68,39 +70,41 @@ export function renderCrossword(
     commit(clickCell(current, row, column));
     input.focus({ preventScroll: true });
   });
-  const clues = renderClues(ownerDocument, current, (direction, number) => {
+  const cluesPanel = createCluesPanel(ownerDocument, current, (direction, number) => {
     commit(selectWord(current, direction, number));
     input.focus({ preventScroll: true });
   });
-  layout.append(boardWrap, clues);
 
   const actions = ownerDocument.createElement('div');
   actions.className = 'actions';
   const checkButton = actionButton(ownerDocument, 'check', 'Проверить', false, () =>
     commit(check(current)),
   );
-  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', true, () => {
+  const triggerHint = (): void => {
     commit(hint(current));
     input.focus({ preventScroll: true });
-  });
+  };
+  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', true, triggerHint);
+  hintButton.title = `Подсказать букву (${HINT_SHORTCUT_LABEL})`;
+  hintButton.setAttribute('aria-keyshortcuts', HINT_SHORTCUT_LABEL);
   const clearButton = actionButton(ownerDocument, 'clear', 'Очистить', true, () => {
     commit(clearPlay(current));
     input.focus({ preventScroll: true });
   });
   actions.append(checkButton, hintButton, clearButton);
+  layout.append(boardWrap, actions, cluesPanel.panel);
 
   const completion = ownerDocument.createElement('p');
   completion.className = 'status';
   completion.textContent = 'Кроссворд разгадан!';
 
-  host.append(title, banner, layout, actions, completion);
+  host.append(title, banner, layout, completion);
   const board = boardWrap.querySelector('.board');
   if (board instanceof HTMLElement) {
     board.append(input);
   }
 
   let ignoreNextDelete = false;
-  let scrolledClueKey: string | null = null;
   let pendingInsertId = 0;
   const pendingInserts: Array<{
     id: number;
@@ -170,6 +174,16 @@ export function renderCrossword(
     event.preventDefault();
   };
 
+  const onHostKeyDown = (event: KeyboardEvent): void => {
+    if (!isHintShortcut(event)) {
+      return;
+    }
+
+    event.preventDefault();
+    triggerHint();
+  };
+
+  host.addEventListener('keydown', onHostKeyDown);
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
@@ -225,7 +239,7 @@ export function renderCrossword(
     completion.hidden = !isComplete(current);
     patchBanner();
     patchBoard();
-    patchClues();
+    cluesPanel.patch(current);
     syncLetterInput(scrollCursor);
   }
 
@@ -270,49 +284,6 @@ export function renderCrossword(
     }
   }
 
-  function patchClues(): void {
-    const word = activeWord(current);
-    let activeItem: HTMLButtonElement | undefined;
-    for (const item of clues.querySelectorAll<HTMLButtonElement>('.clue-item')) {
-      const key = item.dataset.clue;
-      const clueWord = current.words.find((entry) => entry.key === key);
-      if (!clueWord) {
-        continue;
-      }
-
-      const solved = wordSolved(current, clueWord);
-      const isActive = word?.key === clueWord.key;
-      item.classList.toggle('is-active', isActive);
-      item.classList.toggle('is-solved', solved);
-      if (isActive) {
-        activeItem = item;
-      }
-      let mark = item.querySelector('.clue-check');
-      if (solved && !mark) {
-        mark = ownerDocument.createElement('span');
-        mark.className = 'clue-check';
-        mark.textContent = '✓';
-        mark.setAttribute('aria-hidden', 'true');
-        item.append(mark);
-      } else if (!solved && mark) {
-        mark.remove();
-      }
-    }
-
-    scrollActiveClue(activeItem, word?.key);
-  }
-
-  function scrollActiveClue(item: HTMLButtonElement | undefined, key: string | undefined): void {
-    if (!item || !key || key === scrolledClueKey) {
-      return;
-    }
-
-    scrolledClueKey = key;
-    if (typeof item.scrollIntoView === 'function') {
-      item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-  }
-
   function syncLetterInput(scrollCursor = false): void {
     const button = boardWrap.querySelector<HTMLElement>(
       `.cell[data-row="${current.cursor.row}"][data-column="${current.cursor.column}"]`,
@@ -351,6 +322,7 @@ export function renderCrossword(
       }
       pendingInserts.length = 0;
       resizeObserver?.disconnect();
+      host.removeEventListener('keydown', onHostKeyDown);
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);
@@ -432,52 +404,6 @@ function renderBoard(
   return wrap;
 }
 
-function renderClues(
-  ownerDocument: globalThis.Document,
-  state: CrosswordPlayState,
-  onSelect: (direction: 'across' | 'down', number: number) => void,
-): HTMLElement {
-  const lists = ownerDocument.createElement('div');
-  lists.className = 'clue-lists';
-  lists.append(
-    renderClueGroup(ownerDocument, state, 'across', 'По горизонтали', onSelect),
-    renderClueGroup(ownerDocument, state, 'down', 'По вертикали', onSelect),
-  );
-  return lists;
-}
-
-function renderClueGroup(
-  ownerDocument: globalThis.Document,
-  state: CrosswordPlayState,
-  direction: 'across' | 'down',
-  heading: string,
-  onSelect: (direction: 'across' | 'down', number: number) => void,
-): HTMLElement {
-  const group = ownerDocument.createElement('section');
-  group.className = 'clue-group';
-  const title = ownerDocument.createElement('h2');
-  title.textContent = heading;
-  group.append(title);
-
-  for (const word of state.words.filter((item) => item.direction === direction)) {
-    const item = ownerDocument.createElement('button');
-    item.type = 'button';
-    item.className = 'clue-item';
-    item.dataset.clue = word.key;
-    const number = ownerDocument.createElement('span');
-    number.className = 'clue-number';
-    number.textContent = String(word.number);
-    item.append(number, createPrompt(ownerDocument, word.clue, { tables: false }));
-    item.addEventListener('click', (event) => {
-      event.preventDefault();
-      onSelect(word.direction, word.number);
-    });
-    group.append(item);
-  }
-
-  return group;
-}
-
 function actionButton(
   ownerDocument: globalThis.Document,
   action: string,
@@ -498,54 +424,4 @@ function actionButton(
     onClick();
   });
   return button;
-}
-
-function typeInto(state: CrosswordPlayState, raw: string): CrosswordPlayState {
-  let next = state;
-  for (const ch of raw) {
-    next = typeLetter(next, ch);
-  }
-
-  return next;
-}
-
-function sameTypedText(left: string, right: string): boolean {
-  const expected = typedText(left);
-  return expected.length > 0 && expected === typedText(right);
-}
-
-function typedText(raw: string): string {
-  return [...raw]
-    .map((ch) => normalizeTypedChar(ch))
-    .filter((ch): ch is string => ch !== null)
-    .join('');
-}
-
-function handleKey(state: CrosswordPlayState, event: KeyboardEvent): CrosswordPlayState | null {
-  if (event.altKey || event.ctrlKey || event.metaKey) {
-    return null;
-  }
-
-  if (event.key === ' ') {
-    return toggleDirection(state);
-  }
-
-  if (event.key === 'Backspace') {
-    return backspace(state);
-  }
-
-  if (event.key === 'Tab') {
-    return nextIncompleteWord(state, event.shiftKey);
-  }
-
-  if (
-    event.key === 'ArrowLeft' ||
-    event.key === 'ArrowRight' ||
-    event.key === 'ArrowUp' ||
-    event.key === 'ArrowDown'
-  ) {
-    return moveArrow(state, event.key);
-  }
-
-  return null;
 }

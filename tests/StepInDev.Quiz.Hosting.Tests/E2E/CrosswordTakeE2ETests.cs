@@ -96,6 +96,27 @@ public sealed class CrosswordTakeE2ETests
     }
 
     [Test]
+    public async Task HintShortcut_RevealsLetterAndExposesTooltip()
+    {
+        var seeded = await SeedCatCrossword();
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+        var crossword = _page.Locator("stepindev-crossword");
+        await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
+
+        var hintButton = crossword.Locator("[data-action='hint']");
+        await Assertions.Expect(hintButton).ToHaveAttributeAsync("title", "Подсказать букву (Alt+H)");
+        await Assertions.Expect(hintButton).ToHaveAttributeAsync("aria-keyshortcuts", "Alt+H");
+
+        await _page.Keyboard.PressAsync("Alt+KeyH");
+        await Assertions.Expect(Cell(crossword, 0, 0).Locator(".cell-letter")).ToHaveTextAsync("К");
+
+        await crossword.Locator("[data-action='check']").FocusAsync();
+        await _page.Keyboard.PressAsync("Alt+KeyH");
+        await Assertions.Expect(Cell(crossword, 0, 1).Locator(".cell-letter")).ToHaveTextAsync("О");
+    }
+
+    [Test]
     public async Task TwentyColumnGrid_DoesNotOverflowOrOverlapClues()
     {
         var seeded = await SeedWideCrossword();
@@ -106,7 +127,22 @@ public sealed class CrosswordTakeE2ETests
 
             var crossword = _page.Locator("stepindev-crossword");
             await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
-            await Assertions.Expect(crossword.Locator(".clue-lists")).ToBeVisibleAsync();
+            var toggle = crossword.Locator(".clues-toggle");
+            var clues = crossword.Locator(".clue-lists");
+            if (width <= 832)
+            {
+                await Assertions.Expect(toggle).ToBeVisibleAsync();
+                await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+                await Assertions.Expect(clues).ToBeHiddenAsync();
+                await toggle.ClickAsync();
+                await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
+            }
+            else
+            {
+                await Assertions.Expect(toggle).ToBeHiddenAsync();
+            }
+
+            await Assertions.Expect(clues).ToBeVisibleAsync();
 
             var fits = await crossword.EvaluateAsync<bool>(
                 @"el => {

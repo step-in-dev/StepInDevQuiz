@@ -262,7 +262,7 @@ describe('stepindev-crossword', () => {
     );
   });
 
-  it('scrolls the selected clue into view when another word is chosen', async () => {
+  it('scrolls the clue list container without calling scrollIntoView', async () => {
     stubFetch(async () => jsonResponse(crossing));
 
     const element = document.createElement(CROSSWORD_TAG);
@@ -272,24 +272,23 @@ describe('stepindev-crossword', () => {
       () => element.shadowRoot?.querySelector('[data-clue="down:2"]') instanceof HTMLButtonElement,
     );
 
+    const list = element.shadowRoot?.querySelector('.clue-lists') as HTMLElement;
     const downClue = element.shadowRoot?.querySelector('[data-clue="down:2"]') as HTMLButtonElement;
     const scrollIntoView = vi.fn();
     downClue.scrollIntoView = scrollIntoView;
+    Object.defineProperty(list, 'scrollHeight', { value: 400, configurable: true });
+    Object.defineProperty(list, 'clientHeight', { value: 100, configurable: true });
+    list.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+    downClue.getBoundingClientRect = () => new DOMRect(0, 140, 200, 40);
+
     const downOnly = element.shadowRoot?.querySelector(
       '.cell[data-row="1"][data-column="0"]',
     ) as HTMLButtonElement;
     downOnly.click();
 
     expect(downClue.classList.contains('is-active')).toBe(true);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-
-    scrollIntoView.mockClear();
-    const sameWord = element.shadowRoot?.querySelector(
-      '.cell[data-row="2"][data-column="0"]',
-    ) as HTMLButtonElement;
-    sameWord.click();
-    expect(downClue.classList.contains('is-active')).toBe(true);
     expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(list.scrollTop).toBe(80);
   });
 
   it('toggles direction when the focused overlay is clicked again', async () => {
