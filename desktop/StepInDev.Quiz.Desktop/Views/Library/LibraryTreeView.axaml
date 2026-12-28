@@ -163,7 +163,9 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </ToggleButton>
+                                <!-- Keep the import button clear of the overlay scrollbar. -->
                                 <ContentControl Grid.Column="1"
+                                                Margin="0,0,8,0"
                                                 Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
                                                 VerticalAlignment="Center" />
                             </Grid>
