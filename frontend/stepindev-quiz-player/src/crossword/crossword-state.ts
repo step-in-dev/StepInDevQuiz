@@ -6,8 +6,6 @@ import type {
 } from './crossword-document';
 import { hasDistinctYo, isFixedSeparator, normalizeTypedChar } from './crossword-text';
 
-export { normalizeTypedChar } from './crossword-text';
-
 interface GridCell {
   row: number;
   column: number;
@@ -158,14 +156,10 @@ export function readStoredLetters(
       return {};
     }
 
-    const foldYoToE = !hasDistinctYo(document);
     const stored: Record<string, string> = {};
     for (const [key, value] of Object.entries(record.letters as Record<string, unknown>)) {
       if (typeof value === 'string' && value.length === 1) {
-        const normalized = normalizeTypedChar(value, foldYoToE);
-        if (normalized) {
-          stored[key] = normalized;
-        }
+        stored[key] = value;
       }
     }
 

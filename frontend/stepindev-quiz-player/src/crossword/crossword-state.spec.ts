@@ -14,7 +14,6 @@ import {
   moveArrow,
   nextIncompleteWord,
   nextWord,
-  normalizeTypedChar,
   persistLetters,
   readStoredLetters,
   selectWord,
@@ -23,6 +22,7 @@ import {
   typeLetter,
   wordSolved,
 } from './crossword-state';
+import { normalizeTypedChar } from './crossword-text';
 
 const cat: CrosswordDocument = {
   id: 'cat',
@@ -73,6 +73,8 @@ describe('normalizeTypedChar', () => {
     expect(normalizeTypedChar('ї')).toBe('Ї');
     expect(normalizeTypedChar('є')).toBe('Є');
     expect(normalizeTypedChar('ґ')).toBe('Ґ');
+    expect(normalizeTypedChar('n\u0303')).toBe('Ñ');
+    expect(normalizeTypedChar('o\u0301')).toBe('O');
   });
 
   it('allows ASCII digits and rejects separators and punctuation', () => {

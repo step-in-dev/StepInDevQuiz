@@ -3,13 +3,23 @@ using System.Text;
 
 namespace StepInDev.Quiz.Domain.Crosswords;
 
+public enum CrosswordAnswerError
+{
+    Empty,
+    ContainsSpace,
+    InvalidChars,
+    NoEditableChar,
+    TooShort,
+    TooLong
+}
+
 public static class CrosswordText
 {
     public static string NormalizeAnswer(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
 
-        var upper = raw.Trim().ToUpperInvariant();
+        var upper = raw.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant();
         if (upper.Length == 0)
         {
             return string.Empty;
@@ -23,6 +33,48 @@ public static class CrosswordText
 
         return builder.ToString();
     }
+
+    public static CrosswordAnswerError? ValidateAnswer(string answer)
+    {
+        if (answer.Length == 0)
+        {
+            return CrosswordAnswerError.Empty;
+        }
+
+        if (answer.Contains(' ', StringComparison.Ordinal))
+        {
+            return CrosswordAnswerError.ContainsSpace;
+        }
+
+        if (!answer.All(IsAllowedAnswerChar))
+        {
+            return CrosswordAnswerError.InvalidChars;
+        }
+
+        if (!answer.Any(IsEditableAnswerChar))
+        {
+            return CrosswordAnswerError.NoEditableChar;
+        }
+
+        if (answer.Length < CrosswordLimits.MinWordLength)
+        {
+            return CrosswordAnswerError.TooShort;
+        }
+
+        return answer.Length > CrosswordLimits.MaxWordLength ? CrosswordAnswerError.TooLong : null;
+    }
+
+    public static string FormatAnswerError(string answer, CrosswordAnswerError error, string emptyMessage) =>
+        error switch
+        {
+            CrosswordAnswerError.Empty => emptyMessage,
+            CrosswordAnswerError.ContainsSpace => $"Слово «{answer}» должно быть одним словом без пробелов.",
+            CrosswordAnswerError.InvalidChars => $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.",
+            CrosswordAnswerError.NoEditableChar => $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.",
+            CrosswordAnswerError.TooShort => $"Слово «{answer}» слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
+            CrosswordAnswerError.TooLong => $"Слово «{answer}» слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
+            _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
+        };
 
     public static bool IsFixedSeparator(char ch) => ch is '-' or '\'';
 

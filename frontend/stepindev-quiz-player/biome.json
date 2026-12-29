@@ -72,7 +72,7 @@
           "style": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 727 }
+              "options": { "maxLines": 721 }
             }
           }
         }

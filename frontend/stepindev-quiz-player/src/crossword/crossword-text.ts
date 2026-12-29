@@ -14,32 +14,21 @@ export function isFixedSeparator(ch: string): boolean {
 }
 
 export function hasDistinctYo(document: CrosswordDocument): boolean {
-  for (const placement of document.across) {
-    if (placement.answer.includes('Ё')) {
-      return true;
-    }
-  }
-  for (const placement of document.down) {
-    if (placement.answer.includes('Ё')) {
-      return true;
-    }
-  }
-  return false;
+  return (
+    document.across.some((p) => p.answer.includes('Ё')) ||
+    document.down.some((p) => p.answer.includes('Ё'))
+  );
 }
 
 export function normalizeTypedChar(raw: string, foldYoToE = true): string | null {
-  if (raw.length !== 1) {
+  const normalized = raw.normalize('NFC');
+  if (normalized.length !== 1) {
     return null;
   }
 
-  let ch = raw.toUpperCase();
-  if (ch === '–' || ch === '—') {
-    ch = '-';
-  } else if (ch === '’' || ch === 'ʼ' || ch === '‘') {
-    ch = "'";
-  }
-
-  if (isFixedSeparator(ch)) {
+  let ch = normalized.toUpperCase();
+  // U+02BC (modifier letter apostrophe) matches \p{L} and must be rejected as a separator.
+  if (ch === 'ʼ') {
     return null;
   }
 

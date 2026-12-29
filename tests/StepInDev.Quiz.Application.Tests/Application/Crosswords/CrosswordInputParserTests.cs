@@ -79,6 +79,17 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void Parse_NormalizesNfdDecomposedDiacritics()
+    {
+        var result = CrosswordInputParser.Parse("co\u0301digo — code\ndisen\u0303o — design\nи\u0306од — element");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries.Select(e => e.Answer), Is.EqualTo(ExpectedNfdAnswers));
+    }
+
+    private static readonly string[] ExpectedNfdAnswers = ["CODIGO", "DISEÑO", "ЙОД"];
+
+    [Test]
     public void Parse_SeparatorOnlyWord_ReportsError()
     {
         var result = CrosswordInputParser.Parse("-- — тире");

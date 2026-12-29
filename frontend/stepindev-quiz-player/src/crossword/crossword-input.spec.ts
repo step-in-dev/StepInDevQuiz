@@ -154,12 +154,36 @@ describe('stepindev-crossword multilingual input', () => {
     input.dispatchEvent(processEvent);
     expect(processEvent.defaultPrevented).toBe(false);
 
+    input.value = '´';
     input.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
 
     expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
     const cursor = root.querySelector('.cell.cursor') as HTMLElement | null;
     expect(cursor?.dataset.row).toBe('0');
     expect(cursor?.dataset.column).toBe('1');
+  });
+
+  it('normalizes NFD-decomposed text before typing', async () => {
+    const doc: CrosswordDocument = {
+      id: 'nfd-es',
+      title: 'Diseño',
+      rows: 1,
+      columns: 2,
+      across: [{ number: 1, row: 0, column: 0, answer: 'ÑO', clue: 'test' }],
+      down: [],
+    };
+    const { root, input } = await mountCrossword(doc);
+
+    input.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: 'n\u0303o\u0301',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect(readLetters(root)).toEqual(['Ñ', 'O']);
   });
 
   it('skips pre-filled apostrophe cell seamlessly when typing', async () => {

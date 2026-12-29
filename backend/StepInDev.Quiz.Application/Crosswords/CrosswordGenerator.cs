@@ -147,7 +147,7 @@ public static partial class CrosswordGenerator
         var grid = new GridState(letters);
         for (var attempt = 0; attempt < CrosswordLimits.GenerationAttempts; attempt++)
         {
-            var slots = CreateSlots(entries, random, attempt, overlapScores);
+            var slots = CreateSlots(canonical, random, attempt, overlapScores);
             grid.Clear();
             PlaceFirst(slots[0], grid);
             RunConstructive(slots, grid, random, attempt, workspace);
@@ -169,12 +169,12 @@ public static partial class CrosswordGenerator
             .ToList();
 
     private static List<WordSlot> CreateSlots(
-        IReadOnlyList<CrosswordEntry> entries,
+        List<WordSlot> canonical,
         Random random,
         int attempt,
         int[] overlapScores)
     {
-        var slots = CreateCanonicalSlots(entries);
+        var slots = canonical.Select(slot => new WordSlot(slot.Answer, slot.Clue)).ToList();
         if (attempt > 0 && slots.Count > 1)
         {
             var seedIndex = WeightedSeedIndex(overlapScores, random);
@@ -315,7 +315,7 @@ public static partial class CrosswordGenerator
         }
 
         var placed = new HashSet<string>(
-            placements.Select(placement => CrosswordText.NormalizeAnswer(placement.Answer)),
+            placements.Select(placement => placement.Answer),
             StringComparer.Ordinal);
         var entryOrder = originalEntries
             .Select(entry => CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty))

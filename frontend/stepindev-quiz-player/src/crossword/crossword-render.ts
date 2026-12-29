@@ -141,7 +141,7 @@ export function renderCrossword(
 
   const onCompositionEnd = (event: CompositionEvent): void => {
     isComposing = false;
-    const composed = event.data || input.value;
+    const composed = event.data;
     input.value = '';
     ignoreNextDelete = false;
     if (!composed) {

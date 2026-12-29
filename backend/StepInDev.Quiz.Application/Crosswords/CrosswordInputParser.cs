@@ -264,41 +264,9 @@ public static class CrosswordInputParser
         out string answer)
     {
         answer = CrosswordText.NormalizeAnswer(rawAnswer);
-        if (answer.Length == 0)
+        if (CrosswordText.ValidateAnswer(answer) is { } error)
         {
-            errors.Add($"Строка {lineNumber}: пустое слово.");
-            return false;
-        }
-
-        if (answer.Contains(' ', StringComparison.Ordinal))
-        {
-            errors.Add($"Строка {lineNumber}: ответ должен быть одним словом без пробелов.");
-            return false;
-        }
-
-        if (!answer.All(CrosswordText.IsAllowedAnswerChar))
-        {
-            errors.Add($"Строка {lineNumber}: слово может содержать только буквы, цифры, дефис и апостроф.");
-            return false;
-        }
-
-        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
-        {
-            errors.Add($"Строка {lineNumber}: слово должно содержать хотя бы одну букву или цифру.");
-            return false;
-        }
-
-        if (answer.Length < CrosswordLimits.MinWordLength)
-        {
-            errors.Add(
-                $"Строка {lineNumber}: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.");
-            return false;
-        }
-
-        if (answer.Length > CrosswordLimits.MaxWordLength)
-        {
-            errors.Add(
-                $"Строка {lineNumber}: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.");
+            errors.Add(FormatLineAnswerError(lineNumber, error));
             return false;
         }
 
@@ -310,6 +278,18 @@ public static class CrosswordInputParser
 
         return true;
     }
+
+    private static string FormatLineAnswerError(int lineNumber, CrosswordAnswerError error) =>
+        error switch
+        {
+            CrosswordAnswerError.Empty => $"Строка {lineNumber}: пустое слово.",
+            CrosswordAnswerError.ContainsSpace => $"Строка {lineNumber}: ответ должен быть одним словом без пробелов.",
+            CrosswordAnswerError.InvalidChars => $"Строка {lineNumber}: слово может содержать только буквы, цифры, дефис и апостроф.",
+            CrosswordAnswerError.NoEditableChar => $"Строка {lineNumber}: слово должно содержать хотя бы одну букву или цифру.",
+            CrosswordAnswerError.TooShort => $"Строка {lineNumber}: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
+            CrosswordAnswerError.TooLong => $"Строка {lineNumber}: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
+            _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
+        };
 
     private static bool TrySplit(string line, out string answer, out string clue)
     {

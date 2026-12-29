@@ -3,10 +3,10 @@ import {
   type CrosswordPlayState,
   moveArrow,
   nextIncompleteWord,
-  normalizeTypedChar,
   toggleDirection,
   typeLetter,
 } from './crossword-state';
+import { normalizeTypedChar } from './crossword-text';
 
 export const HINT_SHORTCUT_LABEL = 'Alt+H';
 
@@ -23,7 +23,7 @@ export function isHintShortcut(event: KeyboardEvent): boolean {
 
 export function typeInto(state: CrosswordPlayState, raw: string): CrosswordPlayState {
   let next = state;
-  for (const ch of raw) {
+  for (const ch of raw.normalize('NFC')) {
     next = typeLetter(next, ch);
   }
 
@@ -36,7 +36,7 @@ export function sameTypedText(left: string, right: string, foldYoToE = true): bo
 }
 
 function typedText(raw: string, foldYoToE: boolean): string {
-  return [...raw]
+  return [...raw.normalize('NFC')]
     .map((ch) => normalizeTypedChar(ch, foldYoToE))
     .filter((ch): ch is string => ch !== null)
     .join('');

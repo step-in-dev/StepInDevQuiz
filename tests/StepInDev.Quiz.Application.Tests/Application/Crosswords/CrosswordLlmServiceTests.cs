@@ -507,6 +507,9 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "это кот дома"), Is.True);
         Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "который живёт дома"), Is.False);
         Assert.That(CrosswordLlmService.ClueContainsAnswer("LOOP", "The 'loop' statement"), Is.True);
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("CAN", "You can't skip it"), Is.False);
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("DON", "We don't allow it"), Is.False);
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("IT", "It's a protocol"), Is.False);
         Assert.That(CrosswordLlmService.ClueContainsAnswer("ЕЖИК", "колючий ёжик"), Is.True);
         Assert.That(CrosswordLlmService.ClueContainsAnswer("АБ'ЁМ", "аб'ем вады"), Is.False);
     }

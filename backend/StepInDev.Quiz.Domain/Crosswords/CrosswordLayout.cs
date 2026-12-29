@@ -281,38 +281,10 @@ public sealed class CrosswordLayout
 
     private static void ValidateAnswer(string answer)
     {
-        if (answer.Length == 0)
-        {
-            throw new InvalidCrosswordException("Пустое слово.");
-        }
-
-        if (answer.Contains(' ', StringComparison.Ordinal))
-        {
-            throw new InvalidCrosswordException($"Слово «{answer}» должно быть одним словом без пробелов.");
-        }
-
-        if (!answer.All(CrosswordText.IsAllowedAnswerChar))
+        if (CrosswordText.ValidateAnswer(answer) is { } error)
         {
             throw new InvalidCrosswordException(
-                $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.");
-        }
-
-        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
-        {
-            throw new InvalidCrosswordException(
-                $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.");
-        }
-
-        if (answer.Length < CrosswordLimits.MinWordLength)
-        {
-            throw new InvalidCrosswordException(
-                $"Слово «{answer}» слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.");
-        }
-
-        if (answer.Length > CrosswordLimits.MaxWordLength)
-        {
-            throw new InvalidCrosswordException(
-                $"Слово «{answer}» слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.");
+                CrosswordText.FormatAnswerError(answer, error, "Пустое слово."));
         }
     }
 

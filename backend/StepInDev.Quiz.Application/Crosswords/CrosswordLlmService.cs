@@ -230,38 +230,10 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
     internal static void ValidateGeneratedEntry(string answer, string clue, HashSet<string> seen)
     {
-        if (answer.Length == 0)
-        {
-            throw new QuizGenerationException("Модель вернула пустое слово.");
-        }
-
-        if (answer.Contains(' ', StringComparison.Ordinal))
-        {
-            throw new QuizGenerationException($"Слово «{answer}» должно быть одним словом без пробелов.");
-        }
-
-        if (!answer.All(CrosswordText.IsAllowedAnswerChar))
+        if (CrosswordText.ValidateAnswer(answer) is { } error)
         {
             throw new QuizGenerationException(
-                $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.");
-        }
-
-        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
-        {
-            throw new QuizGenerationException(
-                $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.");
-        }
-
-        if (answer.Length < CrosswordLimits.MinWordLength)
-        {
-            throw new QuizGenerationException(
-                $"Слово «{answer}» слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.");
-        }
-
-        if (answer.Length > CrosswordLimits.MaxWordLength)
-        {
-            throw new QuizGenerationException(
-                $"Слово «{answer}» слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.");
+                CrosswordText.FormatAnswerError(answer, error, "Модель вернула пустое слово."));
         }
 
         if (clue.Length == 0)
@@ -308,9 +280,8 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var index = 0;
         while ((index = haystack.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
         {
-            var beforeOk = index == 0 || !CrosswordText.IsEditableAnswerChar(haystack[index - 1]);
-            var after = index + needle.Length;
-            var afterOk = after == haystack.Length || !CrosswordText.IsEditableAnswerChar(haystack[after]);
+            var beforeOk = IsWordBoundary(haystack, index - 1, -1);
+            var afterOk = IsWordBoundary(haystack, index + needle.Length, 1);
             if (beforeOk && afterOk)
             {
                 return true;
@@ -320,6 +291,31 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         }
 
         return false;
+    }
+
+    private static bool IsWordBoundary(string text, int index, int step)
+    {
+        if (index < 0 || index >= text.Length)
+        {
+            return true;
+        }
+
+        var ch = text[index];
+        if (CrosswordText.IsEditableAnswerChar(ch))
+        {
+            return false;
+        }
+
+        if (ch != '\'')
+        {
+            return true;
+        }
+
+        // Treat word-internal apostrophes (can't, комп'ютар) as part of the word, not as quotes ('loop').
+        var neighbor = index + step;
+        return neighbor < 0
+            || neighbor >= text.Length
+            || !CrosswordText.IsEditableAnswerChar(text[neighbor]);
     }
 
     internal static string BuildWordsSystemPrompt(
