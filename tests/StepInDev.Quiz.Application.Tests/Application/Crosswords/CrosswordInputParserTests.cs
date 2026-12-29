@@ -22,20 +22,71 @@ public sealed class CrosswordInputParserTests
         Assert.That(result.Errors, Is.Empty);
         Assert.That(result.Entries, Has.Count.EqualTo(4));
         Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
-        Assert.That(result.Entries[1], Is.EqualTo(new CrosswordEntry("ПЕС", "друг человека")));
+        Assert.That(result.Entries[1], Is.EqualTo(new CrosswordEntry("ПЁС", "друг человека")));
         Assert.That(result.Entries[2], Is.EqualTo(new CrosswordEntry("ЛОСЬ", "лесной житель")));
         Assert.That(result.Entries[3], Is.EqualTo(new CrosswordEntry("РЫСЬ", "хищник")));
     }
 
     [Test]
-    public void Parse_NormalizesYoToYeAndSkipsBlankLines()
+    public void Parse_PreservesYoAndSkipsBlankLines()
     {
         var result = CrosswordInputParser.Parse("ёжик — колючий\n\n\nмедведь — бурый");
 
         Assert.That(result.Errors, Is.Empty);
         Assert.That(result.Entries, Has.Count.EqualTo(2));
-        Assert.That(result.Entries[0].Answer, Is.EqualTo("ЕЖИК"));
+        Assert.That(result.Entries[0].Answer, Is.EqualTo("ЁЖИК"));
         Assert.That(result.Entries[1].Answer, Is.EqualTo("МЕДВЕДЬ"));
+    }
+
+    private static readonly string[] ExpectedMultilingualAnswers =
+    [
+        "КАМП'ЮТАР",
+        "АБ'ЁМ",
+        "ПАМ'ЯТЬ",
+        "ЗВ'ЯЗОК",
+        "ЇЖА",
+        "ЄНОТ",
+        "ҐАНОК",
+        "ALGORITHM",
+        "CODIGO",
+        "DISEÑO",
+        "PINGUINO"
+    ];
+
+    [Test]
+    public void Parse_AcceptsMultilingualBelarusianUkrainianEnglishAndSpanishWords()
+    {
+        var text = string.Join(
+            '\n',
+            "камп’ютар — прылада",
+            "аб'ём — велічыня",
+            "пам'ять — збереження",
+            "зв'язок — з'єднання",
+            "їжа — страва",
+            "єнот — тварина",
+            "ґанок — вхід",
+            "algorithm — step-by-step procedure",
+            "código — instrucciones",
+            "diseño — plan visual",
+            "pingüino — ave marina");
+
+        var result = CrosswordInputParser.Parse(text);
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(
+            result.Entries.Select(e => e.Answer),
+            Is.EqualTo(ExpectedMultilingualAnswers));
+    }
+
+    [Test]
+    public void Parse_SeparatorOnlyWord_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("-- — тире");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: слово должно содержать хотя бы одну букву или цифру."));
     }
 
     [Test]
@@ -204,7 +255,7 @@ public sealed class CrosswordInputParserTests
         Assert.That(result.Errors, Has.Exactly(1).Items);
         Assert.That(
             result.Errors[0],
-            Is.EqualTo("Строка 1: слово может содержать только буквы, цифры и дефис."));
+            Is.EqualTo("Строка 1: слово может содержать только буквы, цифры, дефис и апостроф."));
     }
 
     [Test]

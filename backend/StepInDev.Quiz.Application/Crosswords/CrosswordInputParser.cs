@@ -278,7 +278,13 @@ public static class CrosswordInputParser
 
         if (!answer.All(CrosswordText.IsAllowedAnswerChar))
         {
-            errors.Add($"Строка {lineNumber}: слово может содержать только буквы, цифры и дефис.");
+            errors.Add($"Строка {lineNumber}: слово может содержать только буквы, цифры, дефис и апостроф.");
+            return false;
+        }
+
+        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
+        {
+            errors.Add($"Строка {lineNumber}: слово должно содержать хотя бы одну букву или цифру.");
             return false;
         }
 

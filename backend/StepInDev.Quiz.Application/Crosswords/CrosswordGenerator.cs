@@ -408,7 +408,9 @@ public static partial class CrosswordGenerator
                 continue;
             }
 
-            if (existing != word[index] || grid.WordAt(r, c, direction) >= 0)
+            if (existing != word[index]
+                || CrosswordText.IsFixedSeparator(existing)
+                || grid.WordAt(r, c, direction) >= 0)
             {
                 return false;
             }

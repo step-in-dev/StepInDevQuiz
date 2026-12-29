@@ -102,7 +102,7 @@ export class StepindevCrosswordElement extends HTMLElement {
       const cleared = next.letters.every((row, rowIndex) =>
         row.every((letter, column) => {
           const cell = next.cells[rowIndex]![column];
-          return !cell || cell.hyphen || letter.length === 0;
+          return !cell || cell.fixed || letter.length === 0;
         }),
       );
       this.#state = next;

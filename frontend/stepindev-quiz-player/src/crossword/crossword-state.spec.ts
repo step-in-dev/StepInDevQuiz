@@ -56,15 +56,31 @@ afterEach(() => {
 });
 
 describe('normalizeTypedChar', () => {
-  it('maps Ё to Е and uppercases Russian letters', () => {
+  it('folds Ё to Е only when enabled and folds Spanish accented vowels', () => {
     expect(normalizeTypedChar('ё')).toBe('Е');
-    expect(normalizeTypedChar('Ё')).toBe('Е');
+    expect(normalizeTypedChar('Ё', true)).toBe('Е');
+    expect(normalizeTypedChar('ё', false)).toBe('Ё');
     expect(normalizeTypedChar('к')).toBe('К');
+    expect(normalizeTypedChar('á')).toBe('A');
+    expect(normalizeTypedChar('é')).toBe('E');
+    expect(normalizeTypedChar('í')).toBe('I');
+    expect(normalizeTypedChar('ó')).toBe('O');
+    expect(normalizeTypedChar('ú')).toBe('U');
+    expect(normalizeTypedChar('ü')).toBe('U');
+    expect(normalizeTypedChar('ñ')).toBe('Ñ');
+    expect(normalizeTypedChar('і')).toBe('І');
+    expect(normalizeTypedChar('ў')).toBe('Ў');
+    expect(normalizeTypedChar('ї')).toBe('Ї');
+    expect(normalizeTypedChar('є')).toBe('Є');
+    expect(normalizeTypedChar('ґ')).toBe('Ґ');
   });
 
-  it('allows ASCII digits and rejects hyphen and punctuation', () => {
+  it('allows ASCII digits and rejects separators and punctuation', () => {
     expect(normalizeTypedChar('7')).toBe('7');
     expect(normalizeTypedChar('-')).toBeNull();
+    expect(normalizeTypedChar("'")).toBeNull();
+    expect(normalizeTypedChar('’')).toBeNull();
+    expect(normalizeTypedChar('ʼ')).toBeNull();
     expect(normalizeTypedChar('.')).toBeNull();
   });
 });
@@ -73,7 +89,7 @@ describe('crossword state', () => {
   it('pre-fills hyphen cells and skips them when typing and deleting', () => {
     let state = createCrosswordState(hyphen);
     expect(state.letters[0]).toEqual(['', '-', '']);
-    expect(state.cells[0]![1]!.hyphen).toBe(true);
+    expect(state.cells[0]![1]!.fixed).toBe(true);
 
     state = typeLetter(state, 'а');
     expect(state.letters[0]![0]).toBe('А');
@@ -217,6 +233,91 @@ describe('crossword state', () => {
     expect(state.cursor).toEqual({ row: 0, column: 0 });
     state = typeLetter(state, 'а');
     expect(state.letters[0]).toEqual(['А', '-']);
+  });
+
+  it('handles Belarusian apostrophe and strict Ё vs Е', () => {
+    const belarusian: CrosswordDocument = {
+      id: 'be',
+      title: 'Беларускі',
+      rows: 5,
+      columns: 9,
+      across: [{ number: 1, row: 0, column: 0, answer: "КАМП'ЮТАР", clue: 'прылада' }],
+      down: [{ number: 2, row: 0, column: 1, answer: "АБ'ЁМ", clue: 'велічыня' }],
+    };
+    let state = createCrosswordState(belarusian);
+    expect(state.foldYoToE).toBe(false);
+    expect(state.letters[0]![4]).toBe("'");
+    expect(state.letters[2]![1]).toBe("'");
+
+    for (const ch of ['к', 'а', 'м', 'п', 'ю', 'т', 'а', 'р']) {
+      state = typeLetter(state, ch);
+    }
+    expect(state.letters[0]).toEqual(['К', 'А', 'М', 'П', "'", 'Ю', 'Т', 'А', 'Р']);
+
+    state = selectWord(state, 'down', 2);
+    state = typeLetter(state, 'б');
+    state = typeLetter(state, 'е');
+    state = typeLetter(state, 'м');
+    state = check(state);
+    expect(state.letters[2]![1]).toBe("'");
+    expect(state.marks[3]![1]).toBe('wrong');
+
+    state = clickCell(state, 3, 1);
+    state = typeLetter(state, 'ё');
+    state = check(state);
+    expect(state.marks[3]![1]).toBe('correct');
+    expect(isComplete(state)).toBe(true);
+  });
+
+  it('folds typed Ё to Е when crossword has no Ё', () => {
+    const russianNoYo: CrosswordDocument = {
+      id: 'ru-no-yo',
+      title: 'Елка',
+      rows: 1,
+      columns: 4,
+      across: [{ number: 1, row: 0, column: 0, answer: 'ЕЛКА', clue: 'дерево' }],
+      down: [],
+    };
+    let state = createCrosswordState(russianNoYo);
+    expect(state.foldYoToE).toBe(true);
+    state = typeLetter(state, 'ё');
+    state = typeLetter(state, 'л');
+    state = typeLetter(state, 'к');
+    state = typeLetter(state, 'а');
+    state = check(state);
+    expect(state.marks[0]).toEqual(['correct', 'correct', 'correct', 'correct']);
+    expect(isComplete(state)).toBe(true);
+  });
+
+  it('folds Spanish vowel accents and keeps Ñ distinct', () => {
+    const spanish: CrosswordDocument = {
+      id: 'es',
+      title: 'Español',
+      rows: 1,
+      columns: 6,
+      across: [{ number: 1, row: 0, column: 0, answer: 'DISEÑO', clue: 'plan visual' }],
+      down: [],
+    };
+    let state = createCrosswordState(spanish);
+    for (const ch of ['d', 'i', 's', 'e', 'n', 'ó']) {
+      state = typeLetter(state, ch);
+    }
+    state = check(state);
+    expect(state.letters[0]).toEqual(['D', 'I', 'S', 'E', 'N', 'O']);
+    expect(state.marks[0]).toEqual([
+      'correct',
+      'correct',
+      'correct',
+      'correct',
+      'wrong',
+      'correct',
+    ]);
+
+    state = clickCell(state, 0, 4);
+    state = typeLetter(state, 'ñ');
+    state = check(state);
+    expect(state.marks[0]![4]).toBe('correct');
+    expect(isComplete(state)).toBe(true);
   });
 
   it('banner navigation walks every word including filled ones', () => {

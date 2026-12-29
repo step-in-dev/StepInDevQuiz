@@ -163,6 +163,31 @@ public sealed class CrosswordDocxWriterTests
     }
 
     [Test]
+    public void Write_PrefillsApostropheAndOmitsSpellcheckLanguageOnGridLetters()
+    {
+        var generated = CrosswordGenerator.Generate(
+            [new CrosswordEntry("КАМП'ЮТАР", "прылада")],
+            new Random(1));
+        var bytes = CrosswordDocxWriter.Write(generated, "Камп'ютар");
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var tables = word.MainDocumentPart!.Document!.Body!.Elements<Table>().ToList();
+        Assert.That(tables, Has.Count.EqualTo(2));
+
+        Assert.That(ExtractSeparatorCells(tables[0], "'"), Has.Count.EqualTo(1));
+        Assert.That(ExtractSeparatorCells(tables[1], "'"), Has.Count.EqualTo(1));
+        Assert.That(ExtractLetterRuns(tables[0]), Is.Empty);
+
+        var answerLetterRuns = tables[1].Elements<TableRow>()
+            .SelectMany(row => row.Elements<TableCell>())
+            .SelectMany(cell => cell.Elements<Paragraph>().Skip(1))
+            .SelectMany(p => p.Elements<Run>())
+            .ToList();
+        Assert.That(answerLetterRuns, Has.Count.EqualTo(9));
+        Assert.That(answerLetterRuns.All(run => run.RunProperties?.Languages is null), Is.True);
+    }
+
+    [Test]
     public void Write_ScalesTwentyColumnGridToFitPortraitWidth()
     {
         var wide = CrosswordLayout.FromPlacements(
@@ -302,8 +327,11 @@ public sealed class CrosswordDocxWriterTests
     }
 
     private static List<TableCell> ExtractHyphenCells(Table table) =>
+        ExtractSeparatorCells(table, "-");
+
+    private static List<TableCell> ExtractSeparatorCells(Table table, string separator) =>
         table.Elements<TableRow>()
             .SelectMany(row => row.Elements<TableCell>())
-            .Where(cell => cell.Elements<Paragraph>().Skip(1).FirstOrDefault()?.InnerText.Trim() == "-")
+            .Where(cell => cell.Elements<Paragraph>().Skip(1).FirstOrDefault()?.InnerText.Trim() == separator)
             .ToList();
 }

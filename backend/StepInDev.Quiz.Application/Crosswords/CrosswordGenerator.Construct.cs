@@ -194,7 +194,7 @@ public static partial class CrosswordGenerator
         for (var wordIndex = 0; wordIndex < word.Length; wordIndex++)
         {
             var letterId = grid.LetterIdOf(word[wordIndex]);
-            if (letterId < 0)
+            if (letterId < 0 || CrosswordText.IsFixedSeparator(word[wordIndex]))
             {
                 continue;
             }

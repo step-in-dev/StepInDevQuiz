@@ -294,7 +294,13 @@ public sealed class CrosswordLayout
         if (!answer.All(CrosswordText.IsAllowedAnswerChar))
         {
             throw new InvalidCrosswordException(
-                $"Слово «{answer}» может содержать только буквы, цифры и дефис.");
+                $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.");
+        }
+
+        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
+        {
+            throw new InvalidCrosswordException(
+                $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.");
         }
 
         if (answer.Length < CrosswordLimits.MinWordLength)
@@ -352,10 +358,19 @@ public sealed class CrosswordLayout
             var cell = CellAt(row, column, direction, index);
             var offset = (cell.Row * columns) + cell.Column;
             var existing = cells[offset];
-            if (existing is char letter && letter != answer[index])
+            if (existing is char letter)
             {
-                throw new InvalidCrosswordException(
-                    $"На пересечении не совпадают буквы (строка {cell.Row + 1}, столбец {cell.Column + 1}).");
+                if (letter != answer[index])
+                {
+                    throw new InvalidCrosswordException(
+                        $"На пересечении не совпадают буквы (строка {cell.Row + 1}, столбец {cell.Column + 1}).");
+                }
+
+                if (CrosswordText.IsFixedSeparator(letter))
+                {
+                    throw new InvalidCrosswordException(
+                        $"Слова не могут пересекаться на дефисе или апострофе (строка {cell.Row + 1}, столбец {cell.Column + 1}).");
+                }
             }
 
             cells[offset] = answer[index];

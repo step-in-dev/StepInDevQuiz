@@ -378,6 +378,48 @@ public sealed class CrosswordGeneratorTests
         Assert.That(worstMs, Is.LessThan(2000), $"slowest seed took {worstMs:F0} ms");
     }
 
+    private static readonly string[] ExpectedSpanishAnswers = ["CODIGO", "MOTOR"];
+
+    [Test]
+    public void Generate_WordsSharingOnlyApostropheOrHyphen_DoNotCrossOnSeparator()
+    {
+        var aposEntries = new[]
+        {
+            new CrosswordEntry("АБ'ЁМ", "велічыня"),
+            new CrosswordEntry("В'ЮЦЬ", "плятуць")
+        };
+        var aposResult = CrosswordGenerator.Generate(aposEntries, new Random(1));
+        Assert.That(aposResult.Layout.PlacedCount, Is.EqualTo(1));
+
+        var hyphenEntries = new[]
+        {
+            new CrosswordEntry("ЧАТ-БОТ", "ассистент"),
+            new CrosswordEntry("ВЕБ-САЙТ", "ресурс")
+        };
+        var hyphenResult = CrosswordGenerator.Generate(hyphenEntries, new Random(1));
+        Assert.That(hyphenResult.Layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(
+            hyphenResult.Layout.Placements
+                .SelectMany(p => Enumerable.Range(0, p.Answer.Length).Select(i => (Cell: CellOf(p, i), Char: p.Answer[i])))
+                .GroupBy(x => x.Cell)
+                .Where(g => g.Count() > 1)
+                .All(g => !CrosswordText.IsFixedSeparator(g.First().Char)),
+            Is.True);
+    }
+
+    [Test]
+    public void Generate_SpanishAccentedWord_NormalizesAndIntersectsOnO()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("CÓDIGO", "instrucciones"),
+            new CrosswordEntry("MOTOR", "máquina")
+        };
+        var generated = CrosswordGenerator.Generate(entries, new Random(1));
+        Assert.That(generated.Layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(generated.Layout.Placements.Select(p => p.Answer), Is.EquivalentTo(ExpectedSpanishAnswers));
+    }
+
     private static void AssertInvariantsAcrossSeeds(
         IReadOnlyList<CrosswordEntry> entries,
         int seedCount,

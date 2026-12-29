@@ -9,16 +9,40 @@ public static class CrosswordText
     {
         ArgumentNullException.ThrowIfNull(raw);
 
-        var upper = raw.Trim().ToUpper(CultureInfo.GetCultureInfo("ru-RU"));
-        return upper
-            .Replace('Ё', 'Е')
-            .Replace('ё', 'Е')
-            .Replace('–', '-')
-            .Replace('—', '-');
+        var upper = raw.Trim().ToUpperInvariant();
+        if (upper.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(upper.Length);
+        foreach (var ch in upper)
+        {
+            builder.Append(NormalizeAnswerChar(ch));
+        }
+
+        return builder.ToString();
     }
 
+    public static bool IsFixedSeparator(char ch) => ch is '-' or '\'';
+
+    public static bool IsEditableAnswerChar(char ch) =>
+        char.IsLetter(ch) || char.IsAsciiDigit(ch);
+
     public static bool IsAllowedAnswerChar(char ch) =>
-        char.IsLetter(ch) || char.IsAsciiDigit(ch) || ch == '-';
+        IsEditableAnswerChar(ch) || IsFixedSeparator(ch);
+
+    private static char NormalizeAnswerChar(char ch) => ch switch
+    {
+        '–' or '—' => '-',
+        '’' or 'ʼ' or '‘' => '\'',
+        'Á' => 'A',
+        'É' => 'E',
+        'Í' => 'I',
+        'Ó' => 'O',
+        'Ú' or 'Ü' => 'U',
+        _ => ch
+    };
 
     public static string NormalizeClue(string raw)
     {

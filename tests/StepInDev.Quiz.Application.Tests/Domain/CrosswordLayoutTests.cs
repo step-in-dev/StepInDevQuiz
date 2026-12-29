@@ -5,7 +5,7 @@ namespace StepInDev.Quiz.Application.Tests.Domain;
 [TestFixture]
 public sealed class CrosswordLayoutTests
 {
-    private static readonly string[] ExpectedHedgehog = ["ЕЖИК"];
+    private static readonly string[] ExpectedHedgehog = ["ЁЖИК"];
 
     private static readonly string[] MessyEntryOrder = [null!, "", "  ", "ТОК", "ток", "КОТ"];
 
@@ -102,7 +102,7 @@ public sealed class CrosswordLayoutTests
 
         Assert.That(
             ex!.Message,
-            Is.EqualTo("Слово «КОТ!» может содержать только буквы, цифры и дефис."));
+            Is.EqualTo("Слово «КОТ!» может содержать только буквы, цифры, дефис и апостроф."));
     }
 
     [Test]
@@ -281,12 +281,57 @@ public sealed class CrosswordLayoutTests
     }
 
     [Test]
-    public void FromPlacements_NormalizesYoInEntryOrder()
+    public void FromPlacements_Apostrophe_FillsCell()
+    {
+        var layout = CrosswordLayout.FromPlacements(
+            1,
+            9,
+            [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "КАМП’ЮТАР", "прылада")]);
+
+        Assert.That(layout.GetCell(0, 4), Is.EqualTo('\''));
+        Assert.That(layout.Across[0].Answer, Is.EqualTo("КАМП'ЮТАР"));
+    }
+
+    [TestCase("ЧАТ-БОТ", 3, "ВЕБ-САЙТ", 3)]
+    [TestCase("КАМП'ЮТАР", 2, "АБ'ЁМ", 4)]
+    public void FromPlacements_CrossingOnFixedSeparator_Throws(string across, int row, string down, int column)
+    {
+        var ex = Assert.Throws<InvalidCrosswordException>(() =>
+            CrosswordLayout.FromPlacements(
+                10,
+                10,
+                [
+                    new CrosswordPlacement(1, row, 0, CrosswordDirection.Across, across, "первое"),
+                    new CrosswordPlacement(2, 0, column, CrosswordDirection.Down, down, "второе")
+                ]));
+
+        Assert.That(
+            ex!.Message,
+            Is.EqualTo($"Слова не могут пересекаться на дефисе или апострофе (строка {row + 1}, столбец {column + 1})."));
+    }
+
+    [TestCase("--")]
+    [TestCase("''")]
+    public void FromPlacements_SeparatorOnly_Throws(string answer)
+    {
+        var ex = Assert.Throws<InvalidCrosswordException>(() =>
+            CrosswordLayout.FromPlacements(
+                1,
+                2,
+                [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, answer, "разделитель")]));
+
+        Assert.That(
+            ex!.Message,
+            Is.EqualTo($"Слово «{answer}» должно содержать хотя бы одну букву или цифру."));
+    }
+
+    [Test]
+    public void FromPlacements_PreservesYoInEntryOrder()
     {
         var layout = CrosswordLayout.FromPlacements(
             1,
             4,
-            [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "ЕЖИК", "зверь")],
+            [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "ЁЖИК", "зверь")],
             ["ёжик"]);
 
         Assert.That(layout.EntryOrder, Is.EqualTo(ExpectedHedgehog));

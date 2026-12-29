@@ -4,12 +4,15 @@ import type {
   CrosswordDocument,
   CrosswordPlacement,
 } from './crossword-document';
+import { hasDistinctYo, isFixedSeparator, normalizeTypedChar } from './crossword-text';
+
+export { normalizeTypedChar } from './crossword-text';
 
 interface GridCell {
   row: number;
   column: number;
   answer: string;
-  hyphen: boolean;
+  fixed: boolean;
   number: number | null;
   acrossNumber: number | null;
   downNumber: number | null;
@@ -40,6 +43,7 @@ export interface CrosswordPlayState {
   marks: CellMark[][];
   cursor: CrosswordCursor;
   direction: CrosswordDirection;
+  foldYoToE: boolean;
 }
 
 export function lettersStorageKey(id: string): string {
@@ -55,27 +59,6 @@ function layoutFingerprint(document: CrosswordDocument): string {
     ...document.across.map((placement) => encode(placement, 'A')),
     ...document.down.map((placement) => encode(placement, 'D')),
   ].join('|');
-}
-
-export function normalizeTypedChar(raw: string): string | null {
-  if (raw.length !== 1) {
-    return null;
-  }
-
-  let ch = raw.toLocaleUpperCase('ru-RU');
-  if (ch === 'Ё') {
-    ch = 'Е';
-  }
-
-  if (ch === '-') {
-    return null;
-  }
-
-  if (/^\p{L}$/u.test(ch) || /^[0-9]$/.test(ch)) {
-    return ch;
-  }
-
-  return null;
 }
 
 export function createCrosswordState(
@@ -97,13 +80,14 @@ export function createCrosswordState(
     throw new Error('Нужно хотя бы одно слово.');
   }
 
+  const foldYoToE = !hasDistinctYo(document);
   const letters = createEmptyGrid(document.rows, document.columns, '');
   const hinted = createEmptyGrid(document.rows, document.columns, false);
   const marks = createEmptyGrid<CellMark>(document.rows, document.columns, null);
-  fillHyphens(cells, letters);
+  fillFixedSeparators(cells, letters);
 
   if (storedLetters) {
-    applyStoredLetters(cells, letters, storedLetters);
+    applyStoredLetters(cells, letters, storedLetters, foldYoToE);
   }
 
   const start = firstEditableCell(words, cells) ?? firstLetterCell(cells);
@@ -123,6 +107,7 @@ export function createCrosswordState(
     marks,
     cursor: start,
     direction,
+    foldYoToE,
   };
 }
 
@@ -130,7 +115,7 @@ export function snapshotLetters(state: CrosswordPlayState): Record<string, strin
   const stored: Record<string, string> = {};
   for (const row of state.cells) {
     for (const cell of row) {
-      if (!cell || cell.hyphen) {
+      if (!cell || cell.fixed) {
         continue;
       }
 
@@ -173,10 +158,11 @@ export function readStoredLetters(
       return {};
     }
 
+    const foldYoToE = !hasDistinctYo(document);
     const stored: Record<string, string> = {};
     for (const [key, value] of Object.entries(record.letters as Record<string, unknown>)) {
       if (typeof value === 'string' && value.length === 1) {
-        const normalized = normalizeTypedChar(value);
+        const normalized = normalizeTypedChar(value, foldYoToE);
         if (normalized) {
           stored[key] = normalized;
         }
@@ -230,7 +216,7 @@ export function wordSolved(state: CrosswordPlayState, word: CrosswordWord): bool
 function wordFilled(state: CrosswordPlayState, word: CrosswordWord): boolean {
   return word.cells.every(({ row, column }) => {
     const cell = state.cells[row]![column]!;
-    return cell.hyphen || state.letters[row]![column]!.length > 0;
+    return cell.fixed || state.letters[row]![column]!.length > 0;
   });
 }
 
@@ -251,15 +237,15 @@ export function isComplete(state: CrosswordPlayState): boolean {
 }
 
 export function typeLetter(state: CrosswordPlayState, raw: string): CrosswordPlayState {
-  const typed = normalizeTypedChar(raw);
+  const typed = normalizeTypedChar(raw, state.foldYoToE);
   if (!typed) {
     return state;
   }
 
   const next = cloneState(state);
-  const cursor = skipHyphensForward(next, next.cursor);
+  const cursor = skipFixedForward(next, next.cursor);
   const cell = next.cells[cursor.row]?.[cursor.column];
-  if (!cell || cell.hyphen) {
+  if (!cell || cell.fixed) {
     return state;
   }
 
@@ -272,9 +258,9 @@ export function typeLetter(state: CrosswordPlayState, raw: string): CrosswordPla
 
 export function backspace(state: CrosswordPlayState): CrosswordPlayState {
   const next = cloneState(state);
-  const cursor = skipHyphensBackward(next, next.cursor);
+  const cursor = skipFixedBackward(next, next.cursor);
   const cell = next.cells[cursor.row]?.[cursor.column];
-  if (!cell || cell.hyphen) {
+  if (!cell || cell.fixed) {
     return state;
   }
 
@@ -318,7 +304,7 @@ export function clickCell(
     return state;
   }
 
-  if (cell.hyphen) {
+  if (cell.fixed) {
     const direction: CrosswordDirection =
       (state.direction === 'across' && cell.acrossNumber !== null) ||
       (state.direction === 'down' && cell.downNumber !== null)
@@ -381,7 +367,7 @@ export function moveArrow(
   let column = state.cursor.column + delta.column;
   while (row >= 0 && row < state.document.rows && column >= 0 && column < state.document.columns) {
     const cell = state.cells[row]![column];
-    if (cell && !cell.hyphen) {
+    if (cell && !cell.fixed) {
       const direction = directionForMove(cell, key);
       return { ...state, cursor: { row, column }, direction };
     }
@@ -424,7 +410,7 @@ export function check(state: CrosswordPlayState): CrosswordPlayState {
   const next = cloneState(state);
   for (const row of next.cells) {
     for (const cell of row) {
-      if (!cell || cell.hyphen) {
+      if (!cell || cell.fixed) {
         continue;
       }
 
@@ -444,9 +430,9 @@ export function check(state: CrosswordPlayState): CrosswordPlayState {
 
 export function hint(state: CrosswordPlayState): CrosswordPlayState {
   const next = cloneState(state);
-  const cursor = skipHyphensForward(next, next.cursor);
+  const cursor = skipFixedForward(next, next.cursor);
   const cell = next.cells[cursor.row]?.[cursor.column];
-  if (!cell || cell.hyphen) {
+  if (!cell || cell.fixed) {
     return state;
   }
 
@@ -493,7 +479,7 @@ function placeWord(
           row,
           column,
           answer: letter,
-          hyphen: letter === '-',
+          fixed: isFixedSeparator(letter),
           number: null,
           acrossNumber: null,
           downNumber: null,
@@ -523,11 +509,11 @@ function placeWord(
   };
 }
 
-function fillHyphens(cells: (GridCell | null)[][], letters: string[][]): void {
+function fillFixedSeparators(cells: (GridCell | null)[][], letters: string[][]): void {
   for (const row of cells) {
     for (const cell of row) {
-      if (cell?.hyphen) {
-        letters[cell.row]![cell.column] = '-';
+      if (cell?.fixed) {
+        letters[cell.row]![cell.column] = cell.answer;
       }
     }
   }
@@ -537,6 +523,7 @@ function applyStoredLetters(
   cells: (GridCell | null)[][],
   letters: string[][],
   stored: Readonly<Record<string, string>>,
+  foldYoToE: boolean,
 ): void {
   for (const [key, value] of Object.entries(stored)) {
     const parsed = parseCellKey(key);
@@ -545,11 +532,14 @@ function applyStoredLetters(
     }
 
     const cell = cells[parsed.row]?.[parsed.column];
-    if (!cell || cell.hyphen) {
+    if (!cell || cell.fixed) {
       continue;
     }
 
-    letters[parsed.row]![parsed.column] = value;
+    const normalized = normalizeTypedChar(value, foldYoToE);
+    if (normalized) {
+      letters[parsed.row]![parsed.column] = normalized;
+    }
   }
 }
 
@@ -560,7 +550,7 @@ function firstEditableCell(
   for (const word of words) {
     for (const position of word.cells) {
       const cell = cells[position.row]![position.column]!;
-      if (!cell.hyphen) {
+      if (!cell.fixed) {
         return position;
       }
     }
@@ -572,7 +562,7 @@ function firstEditableCell(
 function firstLetterCell(cells: (GridCell | null)[][]): CrosswordCursor | null {
   for (const row of cells) {
     for (const cell of row) {
-      if (cell && !cell.hyphen) {
+      if (cell && !cell.fixed) {
         return { row: cell.row, column: cell.column };
       }
     }
@@ -581,18 +571,18 @@ function firstLetterCell(cells: (GridCell | null)[][]): CrosswordCursor | null {
   return null;
 }
 
-function skipHyphensForward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
+function skipFixedForward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
   const cell = state.cells[cursor.row]?.[cursor.column];
-  if (cell && !cell.hyphen) {
+  if (cell && !cell.fixed) {
     return cursor;
   }
 
   return advanceInWord(state, cursor) ?? previousEditableInWord(state, cursor) ?? cursor;
 }
 
-function skipHyphensBackward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
+function skipFixedBackward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
   const cell = state.cells[cursor.row]?.[cursor.column];
-  if (cell && !cell.hyphen) {
+  if (cell && !cell.fixed) {
     return cursor;
   }
 
@@ -610,7 +600,7 @@ function advanceInWord(state: CrosswordPlayState, cursor: CrosswordCursor): Cros
   );
   for (let next = index + 1; next < word.cells.length; next += 1) {
     const position = word.cells[next]!;
-    if (!state.cells[position.row]![position.column]!.hyphen) {
+    if (!state.cells[position.row]![position.column]!.fixed) {
       return position;
     }
   }
@@ -632,7 +622,7 @@ function previousEditableInWord(
   );
   for (let previous = index - 1; previous >= 0; previous -= 1) {
     const position = word.cells[previous]!;
-    if (!state.cells[position.row]![position.column]!.hyphen) {
+    if (!state.cells[position.row]![position.column]!.fixed) {
       return position;
     }
   }
@@ -646,7 +636,7 @@ function firstEmptyEditable(
 ): CrosswordCursor | null {
   for (const position of word.cells) {
     const cell = state.cells[position.row]![position.column]!;
-    if (!cell.hyphen && state.letters[position.row]![position.column]!.length === 0) {
+    if (!cell.fixed && state.letters[position.row]![position.column]!.length === 0) {
       return position;
     }
   }
@@ -659,7 +649,7 @@ function firstEditableInWord(
   word: CrosswordWord,
 ): CrosswordCursor | null {
   for (const position of word.cells) {
-    if (!state.cells[position.row]![position.column]!.hyphen) {
+    if (!state.cells[position.row]![position.column]!.fixed) {
       return position;
     }
   }

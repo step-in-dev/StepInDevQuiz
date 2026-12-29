@@ -30,14 +30,14 @@ export function typeInto(state: CrosswordPlayState, raw: string): CrosswordPlayS
   return next;
 }
 
-export function sameTypedText(left: string, right: string): boolean {
-  const expected = typedText(left);
-  return expected.length > 0 && expected === typedText(right);
+export function sameTypedText(left: string, right: string, foldYoToE = true): boolean {
+  const expected = typedText(left, foldYoToE);
+  return expected.length > 0 && expected === typedText(right, foldYoToE);
 }
 
-function typedText(raw: string): string {
+function typedText(raw: string, foldYoToE: boolean): string {
   return [...raw]
-    .map((ch) => normalizeTypedChar(ch))
+    .map((ch) => normalizeTypedChar(ch, foldYoToE))
     .filter((ch): ch is string => ch !== null)
     .join('');
 }

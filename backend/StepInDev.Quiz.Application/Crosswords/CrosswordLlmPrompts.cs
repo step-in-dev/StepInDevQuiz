@@ -49,13 +49,14 @@ internal static class CrosswordLlmPrompts
             - title and every word and clue must be non-empty.
             - Return exactly the requested number of entries.
             - Output compact minified JSON on a single line without indentation or extra whitespace outside string values.
-            - Each word is one token: letters, digits, and hyphen only. No spaces.
+            - Each word is one token: letters, digits, hyphen (-), and apostrophe (', when orthographically required, e.g. Belarusian КАМП'ЮТАР or Ukrainian ПАМ'ЯТЬ) only. No spaces.
             - Pick only standalone single-word terms. If a concept is a multi-word phrase whose modifier carries the meaning, skip it. Do not drop an adjective or qualifier, and do not glue the words together.
             - Prefer the canonical base form: a singular nominative noun, or an established single-token term or abbreviation written in the crossword's alphabet. Do not use a plural or a standalone adjective unless the term itself is only used that way.
             - Word length is {{CrosswordLimits.MinWordLength}} to {{CrosswordLimits.MaxWordLength}} characters after trimming.
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
             - Each clue is a single line: no CR or LF characters.
-            - Words are unique after uppercasing and replacing Ё with Е.
+            - Words are unique after uppercasing (and removing Spanish vowel accents).
+            - Language orthography: in Russian crosswords replace Ё with Е; in Belarusian keep Ё distinct from Е and preserve required apostrophes ('); in Ukrainian preserve required apostrophes ('); in Spanish keep Ñ distinct and write vowels without acute or diaeresis accents (A, E, I, O, U — e.g. CODIGO, FUNCION, PINGUINO, DISEÑO).
             - Prefer words that share letters so they can intersect in a crossword grid.
             - A clue must not contain its own answer or any other answer from the crossword — neither verbatim nor as an inflected or same-root form (for example, if AFRICA is in the crossword, do not mention "in Africa" in the clue for LIMPOPO).
             - Write each clue independently: do not mirror wording or cross-reference another entry's clue (for example, do not define FOX via "bitten by a wasp" and WASP via "bit the red predator"), and vary phrasing across clues instead of repeating the same stock noun.

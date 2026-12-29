@@ -243,7 +243,13 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         if (!answer.All(CrosswordText.IsAllowedAnswerChar))
         {
             throw new QuizGenerationException(
-                $"Слово «{answer}» может содержать только буквы, цифры и дефис.");
+                $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.");
+        }
+
+        if (!answer.Any(CrosswordText.IsEditableAnswerChar))
+        {
+            throw new QuizGenerationException(
+                $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.");
         }
 
         if (answer.Length < CrosswordLimits.MinWordLength)
@@ -297,9 +303,9 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var index = 0;
         while ((index = haystack.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
         {
-            var beforeOk = index == 0 || !CrosswordText.IsAllowedAnswerChar(haystack[index - 1]);
+            var beforeOk = index == 0 || !CrosswordText.IsEditableAnswerChar(haystack[index - 1]);
             var after = index + needle.Length;
-            var afterOk = after == haystack.Length || !CrosswordText.IsAllowedAnswerChar(haystack[after]);
+            var afterOk = after == haystack.Length || !CrosswordText.IsEditableAnswerChar(haystack[after]);
             if (beforeOk && afterOk)
             {
                 return true;

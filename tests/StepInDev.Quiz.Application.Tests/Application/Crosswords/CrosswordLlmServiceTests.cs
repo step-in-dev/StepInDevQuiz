@@ -63,6 +63,9 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(prompt, Does.Contain("HTML-ТЕГ"));
         Assert.That(prompt, Does.Contain("skip it as a crossword word"));
         Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Contain("Language orthography:"));
+        Assert.That(prompt, Does.Contain("Belarusian keep Ё distinct"));
+        Assert.That(prompt, Does.Contain("Spanish keep Ñ distinct"));
         Assert.That(prompt, Does.Contain("any other answer from the crossword"));
         Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(prompt, Does.Not.Contain("language of the materials"));
@@ -85,6 +88,9 @@ public sealed class CrosswordLlmServiceTests
             Does.Contain("If the teacher's topic text under \"Topic and focus\" explicitly asks for another language"));
         Assert.That(prompt, Does.Contain("single alphabet/script"));
         Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Contain("Language orthography:"));
+        Assert.That(prompt, Does.Contain("Belarusian keep Ё distinct"));
+        Assert.That(prompt, Does.Contain("Spanish keep Ñ distinct"));
         Assert.That(prompt, Does.Contain("any other answer from the crossword"));
         Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(prompt, Does.Not.Contain("same language as the teacher's topic text under \"Topic and focus\""));
@@ -500,6 +506,15 @@ public sealed class CrosswordLlmServiceTests
     {
         Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "это кот дома"), Is.True);
         Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "который живёт дома"), Is.False);
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("LOOP", "The 'loop' statement"), Is.True);
+    }
+
+    [Test]
+    public void ValidateGeneratedEntry_AcceptsMultilingualAnswers()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        Assert.DoesNotThrow(() => CrosswordLlmService.ValidateGeneratedEntry("КАМП'ЮТАР", "прылада", seen));
+        Assert.DoesNotThrow(() => CrosswordLlmService.ValidateGeneratedEntry("DISEÑO", "plan visual", seen));
     }
 
     private static CrosswordWordsGenerationRequest WordsRequest(

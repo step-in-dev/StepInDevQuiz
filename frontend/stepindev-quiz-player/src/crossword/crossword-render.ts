@@ -105,6 +105,7 @@ export function renderCrossword(
   }
 
   let ignoreNextDelete = false;
+  let isComposing = false;
   let pendingInsertId = 0;
   const pendingInserts: Array<{
     id: number;
@@ -130,7 +131,33 @@ export function renderCrossword(
     commit(nextState);
   };
 
+  const onCompositionStart = (): void => {
+    isComposing = true;
+  };
+
+  const onCompositionEnd = (event: CompositionEvent): void => {
+    isComposing = false;
+    const composed = event.data || input.value;
+    input.value = '';
+    ignoreNextDelete = false;
+    if (!composed) {
+      return;
+    }
+
+    rememberInsert(composed);
+    commit(typeInto(current, composed));
+  };
+
   const onBeforeInput = (event: InputEvent): void => {
+    if (
+      isComposing ||
+      event.isComposing ||
+      event.inputType === 'insertCompositionText' ||
+      event.inputType === 'insertFromComposition'
+    ) {
+      return;
+    }
+
     if (event.inputType.startsWith('insert') && event.data) {
       event.preventDefault();
       rememberInsert(event.data);
@@ -149,7 +176,11 @@ export function renderCrossword(
     }
   };
 
-  const onInput = (): void => {
+  const onInput = (event: Event): void => {
+    if (isComposing || (event instanceof InputEvent && event.isComposing)) {
+      return;
+    }
+
     const typed = input.value;
     input.value = '';
     ignoreNextDelete = false;
@@ -189,6 +220,8 @@ export function renderCrossword(
 
   ownerDocument.addEventListener('keydown', onDocumentKeyDown);
   input.addEventListener('keydown', onKeyDown);
+  input.addEventListener('compositionstart', onCompositionStart);
+  input.addEventListener('compositionend', onCompositionEnd);
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
   input.addEventListener('pointerdown', onInputPointerDown);
@@ -216,7 +249,9 @@ export function renderCrossword(
   }
 
   function consumePendingInsert(raw: string): boolean {
-    const index = pendingInserts.findIndex((item) => sameTypedText(raw, item.text));
+    const index = pendingInserts.findIndex((item) =>
+      sameTypedText(raw, item.text, current.foldYoToE),
+    );
     if (index < 0) {
       return false;
     }
@@ -328,6 +363,8 @@ export function renderCrossword(
       resizeObserver?.disconnect();
       ownerDocument.removeEventListener('keydown', onDocumentKeyDown);
       input.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('compositionstart', onCompositionStart);
+      input.removeEventListener('compositionend', onCompositionEnd);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);
       input.removeEventListener('pointerdown', onInputPointerDown);
@@ -392,8 +429,8 @@ function renderBoard(
       letter.className = 'cell-letter';
       button.append(letter);
 
-      if (cell.hyphen) {
-        button.classList.add('hyphen');
+      if (cell.fixed) {
+        button.classList.add('fixed');
       }
 
       button.addEventListener('click', (event) => {

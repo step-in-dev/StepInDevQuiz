@@ -206,7 +206,7 @@ h1 {
   pointer-events: none;
 }
 
-.cell.hyphen {
+.cell.fixed {
   color: var(--muted);
 }
 

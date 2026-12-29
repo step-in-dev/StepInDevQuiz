@@ -203,7 +203,7 @@ public static class CrosswordDocxWriter
         properties.AppendChild(letterBorders);
         cell.AppendChild(properties);
 
-        if (fillLetters || letter.Value == '-')
+        if (fillLetters || CrosswordText.IsFixedSeparator(letter.Value))
         {
             // Reserve the number strip in every filled cell so characters share a baseline.
             var numberText = number > 0
@@ -213,7 +213,7 @@ public static class CrosswordDocxWriter
                 [CreateRun(numberText, ClueNumberFontSize, bold: number > 0)],
                 JustificationValues.Left));
             cell.AppendChild(CreateCellParagraph(
-                [CreateRun(letter.Value.ToString(), LetterFontSize, bold: true)],
+                [CreateRun(letter.Value.ToString(), LetterFontSize, bold: true, includeSpellcheckLanguage: false)],
                 JustificationValues.Center));
         }
         else if (number > 0)
@@ -301,7 +301,7 @@ public static class CrosswordDocxWriter
         return paragraph;
     }
 
-    private static Run CreateRun(string text, string fontSize, bool bold)
+    private static Run CreateRun(string text, string fontSize, bool bold, bool includeSpellcheckLanguage = true)
     {
         var run = new Run();
         var runProperties = new RunProperties();
@@ -314,12 +314,15 @@ public static class CrosswordDocxWriter
         });
         runProperties.AppendChild(new FontSize { Val = fontSize });
         runProperties.AppendChild(new FontSizeComplexScript { Val = fontSize });
-        runProperties.AppendChild(new Languages
+        if (includeSpellcheckLanguage)
         {
-            Val = DocumentLanguage,
-            EastAsia = DocumentLanguage,
-            Bidi = DocumentLanguage
-        });
+            runProperties.AppendChild(new Languages
+            {
+                Val = DocumentLanguage,
+                EastAsia = DocumentLanguage,
+                Bidi = DocumentLanguage
+            });
+        }
         if (bold)
         {
             runProperties.AppendChild(new Bold());
