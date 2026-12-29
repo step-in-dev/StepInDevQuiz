@@ -154,7 +154,7 @@ describe('stepindev-crossword multilingual input', () => {
     input.dispatchEvent(processEvent);
     expect(processEvent.defaultPrevented).toBe(false);
 
-    input.value = '´';
+    input.value = 'а';
     input.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
 
     expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
