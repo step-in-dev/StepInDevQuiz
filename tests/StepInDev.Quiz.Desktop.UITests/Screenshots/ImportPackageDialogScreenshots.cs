@@ -93,4 +93,36 @@ public sealed class ImportPackageDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "import-package-dialog-all-existing"));
         window.Close();
     }
+
+    [AvaloniaTest]
+    public void ImportPackageDialog_NumberedPackWithVersionMetadata()
+    {
+        var vm = new ImportPackageViewModel(
+            "Импорт кроссвордов",
+            "Выберите кроссворды и папки для импорта",
+            ["Информатика 6 класс"],
+            [
+                new ImportPackageItem(0, "1. Информация и информатика", 12, "Информатика 6 класс"),
+                new ImportPackageItem(1, "2. Основы работы с компьютером", 14, "Информатика 6 класс"),
+                new ImportPackageItem(2, "3. Обработка растровых изображений", 12, "Информатика 6 класс"),
+                new ImportPackageItem(3, "4. Создание текстовых документов", 14, "Информатика 6 класс"),
+                new ImportPackageItem(4, "5. Компьютерные презентации", 12, "Информатика 6 класс"),
+                new ImportPackageItem(5, "6. Алгоритмы и исполнители", 12, "Информатика 6 класс"),
+                new ImportPackageItem(6, "7. Интернет и электронная почта", 14, "Информатика 6 класс"),
+                new ImportPackageItem(7, "8. Итоговый за 6 класс", 18, "Информатика 6 класс")
+            ],
+            packageMetadata: new ImportPackageMetadata(
+                FileName: "informatics-rb-crosswords-ru-v1.2.0.sidcross",
+                PackageTitle: "Информатика 6–8 классы — все кроссворды",
+                PackageVersion: "v1.2.0",
+                ExportedAt: new DateTimeOffset(2026, 12, 29, 12, 0, 0, TimeSpan.Zero),
+                DisplayOffset: TimeSpan.Zero));
+
+        var window = new ImportPackageWindow { DataContext = vm };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "import-package-dialog-versioned-pack"));
+        window.Close();
+    }
 }

@@ -243,4 +243,64 @@ public sealed class CrosswordPackageServiceTests
         var ex = Assert.Throws<InvalidCrosswordException>(() => service.Read(oversized));
         Assert.That(ex!.Message, Is.EqualTo("Файл пакета слишком большой."));
     }
+
+    [Test]
+    public void Read_OptionalPackageMetadata_DeserializesAndIgnoresUnknownPackageId()
+    {
+        const string json = """
+            {
+              "format": "stepindev.crossword.package",
+              "version": 1,
+              "exportedAt": "2026-12-29T16:49:00Z",
+              "packageId": "informatics-rb-crosswords",
+              "packageTitle": "Информатика 6–8 классы — все кроссворды",
+              "packageVersion": "v1.2.0",
+              "folders": ["Информатика 6 класс"],
+              "crosswords": []
+            }
+            """;
+        var service = new CrosswordPackageService(
+            new FakeCrosswordRepository(),
+            new StubTimeProvider(DateTimeOffset.UtcNow));
+
+        var document = service.Read(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(document.PackageTitle, Is.EqualTo("Информатика 6–8 классы — все кроссворды"));
+            Assert.That(document.PackageVersion, Is.EqualTo("v1.2.0"));
+            Assert.That(document.ExportedAt, Is.EqualTo(new DateTimeOffset(2026, 12, 29, 16, 49, 0, TimeSpan.Zero)));
+        });
+    }
+
+    [Test]
+    public async Task Read_LegacyPackageWithoutMetadata_LeavesFieldsNull_AndExportOmitsThem()
+    {
+        const string json = """
+            {
+              "format": "stepindev.crossword.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00Z",
+              "folders": ["6 класс"],
+              "crosswords": []
+            }
+            """;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var repo = new FakeCrosswordRepository();
+        var service = new CrosswordService(repo, time);
+        var package = new CrosswordPackageService(repo, time);
+
+        var legacy = package.Read(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+        var id = await service.Create("Кроссворд", folderId: null, SampleLayouts.CatAndCurrent());
+        var exportedBytes = await package.Export([id], []);
+        var exportedJson = Encoding.UTF8.GetString(exportedBytes);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(legacy.PackageTitle, Is.Null);
+            Assert.That(legacy.PackageVersion, Is.Null);
+            Assert.That(exportedJson, Does.Not.Contain("packageTitle"));
+            Assert.That(exportedJson, Does.Not.Contain("packageVersion"));
+        });
+    }
 }

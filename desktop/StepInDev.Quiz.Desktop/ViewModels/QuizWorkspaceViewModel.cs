@@ -431,7 +431,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
                 var resultAnalysis = await service.AnalyzeImport(doc);
                 return (doc, resultAnalysis);
             });
-            var selection = await ShellDialogs.ShowImportPackageAsync(document, analysis);
+            var selection = await ShellDialogs.ShowImportPackageAsync(document, analysis, Path.GetFileName(path));
             if (selection is null)
             {
                 return;

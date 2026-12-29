@@ -6,6 +6,9 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels.Dialogs;
 [TestFixture]
 public sealed class ImportPackageViewModelTests
 {
+    private static readonly string[] ExpectedNaturalFolders = ["Информатика 6 класс", "Информатика 10 класс"];
+    private static readonly string[] ExpectedNaturalItems = ["1. Введение", "2. Основы", "10. Итоговый"];
+
     [Test]
     public void InitialState_AppliesNewIdenticalAndChangedDefaults()
     {
@@ -202,6 +205,77 @@ public sealed class ImportPackageViewModelTests
             Assert.That(ImportPackageViewModel.FormatSuccessMessage(3, 0, 1), Is.EqualTo("Импортировано: 3"));
             Assert.That(ImportPackageViewModel.FormatSuccessMessage(2, 2, 0), Is.EqualTo("Заменено: 2"));
             Assert.That(ImportPackageViewModel.FormatSuccessMessage(3, 1, 1), Is.EqualTo("Импортировано: 2, заменено: 1"));
+        });
+    }
+
+    [Test]
+    public void BuildTree_UsesNaturalSortForFoldersAndNumberedItems()
+    {
+        var vm = new ImportPackageViewModel(
+            "Импорт кроссвордов",
+            "Выберите",
+            ["Информатика 10 класс", "Информатика 6 класс"],
+            [
+                new ImportPackageItem(0, "10. Итоговый", 12, "Информатика 6 класс"),
+                new ImportPackageItem(1, "2. Основы", 10, "Информатика 6 класс"),
+                new ImportPackageItem(2, "1. Введение", 8, "Информатика 6 класс")
+            ]);
+
+        var folders = vm.Roots.OfType<ImportFolderNodeViewModel>().ToList();
+        var grade6Items = folders[0].Items.Select(item => item.Title).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.Select(f => f.Name), Is.EqualTo(ExpectedNaturalFolders));
+            Assert.That(grade6Items, Is.EqualTo(ExpectedNaturalItems));
+        });
+    }
+
+    [Test]
+    public void PackageMetadata_FormatsOfficialUserAndEmptyStates()
+    {
+        var exportedAt = new DateTimeOffset(2026, 12, 29, 16, 49, 0, TimeSpan.Zero);
+
+        var official = new ImportPackageViewModel(
+            "Импорт кроссвордов",
+            "Выберите",
+            [],
+            [],
+            packageMetadata: new ImportPackageMetadata(
+                FileName: "informatics-rb-crosswords-ru-v1.2.0.sidcross",
+                PackageTitle: "Информатика 6–8 классы — все кроссворды",
+                PackageVersion: "v1.2.0",
+                ExportedAt: exportedAt,
+                DisplayOffset: TimeSpan.Zero));
+
+        var userExport = new ImportPackageViewModel(
+            "Импорт тестов",
+            "Выберите",
+            [],
+            [],
+            packageMetadata: new ImportPackageMetadata(
+                FileName: "my-tests.sidquiz",
+                ExportedAt: exportedAt,
+                DisplayOffset: TimeSpan.Zero));
+
+        var empty = new ImportPackageViewModel("Импорт тестов", "Выберите", [], []);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(official.HasPackageMeta, Is.True);
+            Assert.That(official.PackageSourceLabel, Is.EqualTo("Информатика 6–8 классы — все кроссворды"));
+            Assert.That(official.PackageSourceToolTip, Is.EqualTo("informatics-rb-crosswords-ru-v1.2.0.sidcross"));
+            Assert.That(official.PackageVersionLabel, Is.EqualTo("v1.2.0"));
+            Assert.That(official.PackageDateLabel, Is.EqualTo("от 29.12.2026"));
+
+            Assert.That(userExport.HasPackageMeta, Is.True);
+            Assert.That(userExport.PackageSourceLabel, Is.EqualTo("my-tests.sidquiz"));
+            Assert.That(userExport.PackageSourceToolTip, Is.Null);
+            Assert.That(userExport.HasPackageVersion, Is.False);
+            Assert.That(userExport.HasPackageDate, Is.True);
+            Assert.That(userExport.PackageDateLabel, Is.EqualTo("от 29.12.2026"));
+
+            Assert.That(empty.HasPackageMeta, Is.False);
         });
     }
 }

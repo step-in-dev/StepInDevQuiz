@@ -207,7 +207,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 var resultAnalysis = await service.AnalyzeImport(doc);
                 return (doc, resultAnalysis);
             });
-            var selection = await ShellDialogs.ShowImportCrosswordPackageAsync(document, analysis);
+            var selection = await ShellDialogs.ShowImportCrosswordPackageAsync(
+                document,
+                analysis,
+                Path.GetFileName(path));
             if (selection is null)
             {
                 return;

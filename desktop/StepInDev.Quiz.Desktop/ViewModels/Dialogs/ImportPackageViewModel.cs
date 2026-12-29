@@ -1,8 +1,17 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application;
+using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public sealed record ImportPackageMetadata(
+    string? FileName = null,
+    string? PackageTitle = null,
+    string? PackageVersion = null,
+    DateTimeOffset? ExportedAt = null,
+    TimeSpan? DisplayOffset = null);
 
 public sealed record ImportPackageItem(
     int Index,
@@ -24,19 +33,37 @@ public partial class ImportPackageViewModel : ViewModelBase
         string headerText,
         IReadOnlyList<string>? folders,
         IReadOnlyList<ImportPackageItem> items,
-        IReadOnlySet<string>? existingFolderNames = null)
+        IReadOnlySet<string>? existingFolderNames = null,
+        ImportPackageMetadata? packageMetadata = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(windowTitle);
         ArgumentException.ThrowIfNullOrWhiteSpace(headerText);
         ArgumentNullException.ThrowIfNull(items);
         WindowTitle = windowTitle;
         HeaderText = headerText;
+        ApplyPackageMetadata(packageMetadata);
         BuildTree(folders ?? [], items, existingFolderNames);
     }
 
     public string WindowTitle { get; }
 
     public string HeaderText { get; }
+
+    public string? PackageSourceLabel { get; private set; }
+
+    public string? PackageSourceToolTip { get; private set; }
+
+    public string? PackageVersionLabel { get; private set; }
+
+    public string? PackageDateLabel { get; private set; }
+
+    public bool HasPackageSource => !string.IsNullOrEmpty(PackageSourceLabel);
+
+    public bool HasPackageVersion => !string.IsNullOrEmpty(PackageVersionLabel);
+
+    public bool HasPackageDate => !string.IsNullOrEmpty(PackageDateLabel);
+
+    public bool HasPackageMeta => HasPackageSource || HasPackageVersion || HasPackageDate;
 
     public ObservableCollection<ViewModelBase> Roots { get; } = [];
 
@@ -144,6 +171,35 @@ public partial class ImportPackageViewModel : ViewModelBase
         ImportCommand.NotifyCanExecuteChanged();
     }
 
+    private void ApplyPackageMetadata(ImportPackageMetadata? metadata)
+    {
+        if (metadata is null)
+        {
+            return;
+        }
+
+        var title = NormalizeOptionalText(metadata.PackageTitle);
+        var fileName = NormalizeOptionalText(metadata.FileName);
+        PackageSourceLabel = title ?? fileName;
+        PackageSourceToolTip = title is not null
+                               && fileName is not null
+                               && !string.Equals(title, fileName, StringComparison.OrdinalIgnoreCase)
+            ? fileName
+            : null;
+        PackageVersionLabel = NormalizeOptionalText(metadata.PackageVersion);
+        if (metadata.ExportedAt is DateTimeOffset exportedAt && exportedAt != default)
+        {
+            var offset = metadata.DisplayOffset ?? DateTimeOffset.Now.Offset;
+            PackageDateLabel = "от " + exportedAt.ToOffset(offset).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
     private void BuildTree(
         IReadOnlyList<string> folders,
         IReadOnlyList<ImportPackageItem> items,
@@ -153,7 +209,7 @@ public partial class ImportPackageViewModel : ViewModelBase
             .Select(name => name?.Trim() ?? string.Empty)
             .Where(name => name.Length > 0)
             .Distinct(StringComparer.Ordinal)
-            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(name => name, NaturalStringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
         var itemsByFolder = new Dictionary<string, List<ImportPackageItem>>(StringComparer.Ordinal);
@@ -178,7 +234,7 @@ public partial class ImportPackageViewModel : ViewModelBase
         }
 
         foreach (var folderName in folderNames.Union(itemsByFolder.Keys, StringComparer.Ordinal)
-                     .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
+                     .OrderBy(name => name, NaturalStringComparer.CurrentCultureIgnoreCase))
         {
             var hasItems = itemsByFolder.TryGetValue(folderName, out var nested) && nested.Count > 0;
             var isExistingEmpty = !hasItems && existingFolderNames?.Contains(folderName) == true;
@@ -186,7 +242,7 @@ public partial class ImportPackageViewModel : ViewModelBase
             if (hasItems)
             {
                 foreach (var item in nested!
-                             .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
+                             .OrderBy(entry => entry.Title, NaturalStringComparer.CurrentCultureIgnoreCase)
                              .ThenBy(entry => entry.Index))
                 {
                     folder.Items.Add(new ImportItemNodeViewModel(item, this, folder));
@@ -198,7 +254,7 @@ public partial class ImportPackageViewModel : ViewModelBase
         }
 
         foreach (var item in rootItems
-                     .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
+                     .OrderBy(entry => entry.Title, NaturalStringComparer.CurrentCultureIgnoreCase)
                      .ThenBy(entry => entry.Index))
         {
             Roots.Add(new ImportItemNodeViewModel(item, this, parent: null));

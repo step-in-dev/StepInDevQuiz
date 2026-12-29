@@ -7,7 +7,12 @@ public sealed record CrosswordPackageDocument(
     int Version,
     DateTimeOffset ExportedAt,
     IReadOnlyList<string> Folders,
-    IReadOnlyList<CrosswordPackageEntry> Crosswords);
+    IReadOnlyList<CrosswordPackageEntry> Crosswords)
+{
+    public string? PackageVersion { get; init; }
+
+    public string? PackageTitle { get; init; }
+}
 
 public sealed record CrosswordPackageEntry(
     string? FolderName,

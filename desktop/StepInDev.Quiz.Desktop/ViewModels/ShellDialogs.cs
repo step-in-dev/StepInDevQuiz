@@ -362,7 +362,8 @@ public static class ShellDialogs
 
     public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(
         QuizPackageDocument document,
-        PackageImportAnalysis analysis)
+        PackageImportAnalysis analysis,
+        string? fileName = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(analysis);
@@ -381,7 +382,8 @@ public static class ShellDialogs
             "Выберите тесты и папки для импорта",
             document.Folders ?? [],
             items,
-            analysis.ExistingFolderNames);
+            analysis.ExistingFolderNames,
+            new ImportPackageMetadata(fileName, document.PackageTitle, document.PackageVersion, document.ExportedAt));
         return selection is null
             ? null
             : new QuizPackageImportSelection(
@@ -392,7 +394,8 @@ public static class ShellDialogs
 
     public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
         CrosswordPackageDocument document,
-        PackageImportAnalysis analysis)
+        PackageImportAnalysis analysis,
+        string? fileName = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(analysis);
@@ -411,7 +414,8 @@ public static class ShellDialogs
             "Выберите кроссворды и папки для импорта",
             document.Folders ?? [],
             items,
-            analysis.ExistingFolderNames);
+            analysis.ExistingFolderNames,
+            new ImportPackageMetadata(fileName, document.PackageTitle, document.PackageVersion, document.ExportedAt));
         return selection is null
             ? null
             : new CrosswordPackageImportSelection(
@@ -444,7 +448,8 @@ public static class ShellDialogs
         string headerText,
         IReadOnlyList<string> folders,
         IReadOnlyList<ImportPackageItem> items,
-        IReadOnlySet<string> existingFolderNames)
+        IReadOnlySet<string> existingFolderNames,
+        ImportPackageMetadata? packageMetadata = null)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -457,7 +462,8 @@ public static class ShellDialogs
             headerText,
             folders,
             items,
-            existingFolderNames);
+            existingFolderNames,
+            packageMetadata);
         var window = new ImportPackageWindow
         {
             DataContext = viewModel

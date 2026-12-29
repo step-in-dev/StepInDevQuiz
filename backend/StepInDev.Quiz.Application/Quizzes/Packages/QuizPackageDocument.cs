@@ -10,6 +10,10 @@ public sealed record QuizPackageDocument(
     IReadOnlyList<string> Folders,
     IReadOnlyList<QuizPackageEntry> Quizzes)
 {
+    public string? PackageVersion { get; init; }
+
+    public string? PackageTitle { get; init; }
+
     /// <summary>Zip image bytes keyed by package-relative path (e.g. images/abc…png). Filled by Read.</summary>
     [JsonIgnore]
     public IReadOnlyDictionary<string, byte[]> Images { get; init; } =
