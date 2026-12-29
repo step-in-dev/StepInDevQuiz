@@ -108,19 +108,14 @@ After implementing or changing code, leave the tree build-clean and warning-clea
 
 **Sandbox:** run `dotnet restore` / `dotnet build` / `dotnet test` (and Avalonia headless UITests) **outside the sandbox** (`required_permissions: ["all"]` on the Shell tool). The default sandbox cannot write `~/.local/share/NuGet/http-cache` or Avalonia build-service logs, which produces slow “Access … is denied / Failed to download package …” retry storms. Playwright E2E tests also need the host browser cache (`~/.cache/ms-playwright`) and Chromium launch permissions — run them outside the sandbox, and unset `PLAYWRIGHT_BROWSERS_PATH` if it points at a sandbox temp directory, instead of running `playwright.ps1 install chromium`. Prefer `--no-restore` when packages are already restored. The desktop project restores Avalonia developer tools only for Debug, and `project.assets.json` is shared across configurations — after `./desktop/publish.sh` or any `-c Release` build, run `dotnet restore` again so Debug builds get developer tools back.
 
-1. Self-review `git diff` before the final build/test pass:
-   - Remove dead leftovers (unused DTO fields, interface members, parameters, helpers, exports, or test fixtures).
-   - Unify duplicated logic introduced or exposed across 2+ files (e.g., identical HTTP error parsing, retry loops, or mapping helpers) when a single shared helper is clearly simpler.
-   - Check that no backend-owned domain rules or derived taxonomy leaked into TypeScript or Desktop ViewModels.
-   - Trim speculative indirection, unused flags, or unnecessary abstractions not needed by current callers.
-2. Build the solution successfully:
+1. Build the solution successfully:
    `dotnet build StepInDev.Quiz.sln`
-3. Run the solution tests when the change can affect covered behavior:
+2. Run the solution tests when the change can affect covered behavior:
    `dotnet test StepInDev.Quiz.sln`
-4. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
-5. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
-6. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
-7. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
+3. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
+4. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
+5. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
+6. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
 
 Prefer fixing warnings in files you changed or that your change caused. If a pre-existing warning blocks a clean build and is quick to fix in place, fix it; otherwise call it out rather than suppressing it.
 
