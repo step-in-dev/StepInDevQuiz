@@ -64,7 +64,23 @@ public static class CrosswordText
         return answer.Length > CrosswordLimits.MaxWordLength ? CrosswordAnswerError.TooLong : null;
     }
 
-    public static string FormatAnswerRuleMessage(CrosswordAnswerError error) =>
+    public static string FormatAnswerError(string answer, CrosswordAnswerError error, string emptyMessage) =>
+        error switch
+        {
+            CrosswordAnswerError.Empty => emptyMessage,
+            CrosswordAnswerError.ContainsSpace => $"Слово «{answer}» должно быть одним словом без пробелов.",
+            _ => $"Слово «{answer}» {FormatAnswerRuleMessage(error)}"
+        };
+
+    public static string FormatLineAnswerError(int lineNumber, CrosswordAnswerError error) =>
+        error switch
+        {
+            CrosswordAnswerError.Empty => $"Строка {lineNumber}: пустое слово.",
+            CrosswordAnswerError.ContainsSpace => $"Строка {lineNumber}: ответ должен быть одним словом без пробелов.",
+            _ => $"Строка {lineNumber}: слово {FormatAnswerRuleMessage(error)}"
+        };
+
+    private static string FormatAnswerRuleMessage(CrosswordAnswerError error) =>
         error switch
         {
             CrosswordAnswerError.InvalidChars => "может содержать только буквы, цифры, дефис и апостроф.",
@@ -72,14 +88,6 @@ public static class CrosswordText
             CrosswordAnswerError.TooShort => $"слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
             CrosswordAnswerError.TooLong => $"слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
             _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
-        };
-
-    public static string FormatAnswerError(string answer, CrosswordAnswerError error, string emptyMessage) =>
-        error switch
-        {
-            CrosswordAnswerError.Empty => emptyMessage,
-            CrosswordAnswerError.ContainsSpace => $"Слово «{answer}» должно быть одним словом без пробелов.",
-            _ => $"Слово «{answer}» {FormatAnswerRuleMessage(error)}"
         };
 
     public static bool IsFixedSeparator(char ch) => ch is '-' or '\'';

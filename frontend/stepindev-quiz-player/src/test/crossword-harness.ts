@@ -22,8 +22,8 @@ export async function mountCrossword(
   return { element, root, input };
 }
 
-export function typeLetters(root: ShadowRoot | null | undefined, keys: string[]): void {
-  const input = root?.querySelector('.letter-input');
+export function typeLetters(root: ShadowRoot, keys: string[]): void {
+  const input = root.querySelector('.letter-input');
   for (const key of keys) {
     input?.dispatchEvent(
       new InputEvent('beforeinput', {

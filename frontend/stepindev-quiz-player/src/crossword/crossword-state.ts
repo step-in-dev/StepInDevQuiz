@@ -88,7 +88,7 @@ export function createCrosswordState(
     applyStoredLetters(cells, letters, storedLetters, foldYoToE);
   }
 
-  const start = firstEditableCell(words, cells) ?? firstLetterCell(cells);
+  const start = firstEditableCell(words, cells);
   if (!start) {
     throw new Error('В кроссворде нет клеток для ввода.');
   }
@@ -188,22 +188,12 @@ export function clearStoredLetters(id: string, storage: Storage | null = session
 }
 
 export function activeWord(state: CrosswordPlayState): CrosswordWord | null {
-  const cell = state.cells[state.cursor.row]?.[state.cursor.column];
-  if (!cell) {
-    return null;
-  }
-
-  const number = state.direction === 'across' ? cell.acrossNumber : cell.downNumber;
-  if (number === null) {
-    return null;
-  }
-
-  return wordByKey(state, wordKey(state.direction, number));
+  return wordAt(state, state.cursor, state.direction);
 }
 
 export function wordSolved(state: CrosswordPlayState, word: CrosswordWord): boolean {
   return word.cells.every(
-    ({ row, column }) => state.letters[row]![column] === wordLetter(word, row, column),
+    ({ row, column }) => state.letters[row]![column] === state.cells[row]![column]!.answer,
   );
 }
 
@@ -246,7 +236,7 @@ export function typeLetter(state: CrosswordPlayState, raw: string): CrosswordPla
   next.letters[cursor.row]![cursor.column] = typed;
   next.marks[cursor.row]![cursor.column] = null;
   next.hinted[cursor.row]![cursor.column] = false;
-  next.cursor = advanceInWord(next, cursor) ?? cursor;
+  next.cursor = stepEditableInWord(next, cursor, 1) ?? cursor;
   return next;
 }
 
@@ -266,7 +256,7 @@ export function backspace(state: CrosswordPlayState): CrosswordPlayState {
     return next;
   }
 
-  const previous = previousEditableInWord(next, cursor);
+  const previous = stepEditableInWord(next, cursor, -1);
   if (!previous) {
     next.cursor = cursor;
     return next;
@@ -301,9 +291,7 @@ export function clickCell(
   const direction = resolveCellDirection(cell, state.direction);
   if (cell.fixed) {
     const word = wordAt(state, { row, column }, direction);
-    const cursor = word
-      ? (firstEmptyEditable(state, word) ?? firstEditableInWord(state, word) ?? state.cursor)
-      : state.cursor;
+    const cursor = word ? wordCursor(state, word) : state.cursor;
     return { ...state, cursor, direction };
   }
 
@@ -334,8 +322,7 @@ export function selectWord(
     return state;
   }
 
-  const cursor =
-    firstEmptyEditable(state, word) ?? firstEditableInWord(state, word) ?? state.cursor;
+  const cursor = wordCursor(state, word);
   return { ...state, cursor, direction };
 }
 
@@ -428,7 +415,7 @@ export function hint(state: CrosswordPlayState): CrosswordPlayState {
   next.letters[cursor.row]![cursor.column] = cell.answer;
   next.hinted[cursor.row]![cursor.column] = true;
   next.marks[cursor.row]![cursor.column] = 'correct';
-  next.cursor = advanceInWord(next, cursor) ?? cursor;
+  next.cursor = stepEditableInWord(next, cursor, 1) ?? cursor;
   return next;
 }
 
@@ -548,25 +535,13 @@ function firstEditableCell(
   return null;
 }
 
-function firstLetterCell(cells: (GridCell | null)[][]): CrosswordCursor | null {
-  for (const row of cells) {
-    for (const cell of row) {
-      if (cell && !cell.fixed) {
-        return { row: cell.row, column: cell.column };
-      }
-    }
-  }
-
-  return null;
-}
-
 function skipFixedForward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
   const cell = state.cells[cursor.row]?.[cursor.column];
   if (cell && !cell.fixed) {
     return cursor;
   }
 
-  return advanceInWord(state, cursor) ?? previousEditableInWord(state, cursor) ?? cursor;
+  return stepEditableInWord(state, cursor, 1) ?? stepEditableInWord(state, cursor, -1) ?? cursor;
 }
 
 function skipFixedBackward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {
@@ -575,31 +550,13 @@ function skipFixedBackward(state: CrosswordPlayState, cursor: CrosswordCursor): 
     return cursor;
   }
 
-  return previousEditableInWord(state, cursor) ?? cursor;
+  return stepEditableInWord(state, cursor, -1) ?? cursor;
 }
 
-function advanceInWord(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor | null {
-  const word = wordAt(state, cursor, state.direction);
-  if (!word) {
-    return null;
-  }
-
-  const index = word.cells.findIndex(
-    (cell) => cell.row === cursor.row && cell.column === cursor.column,
-  );
-  for (let next = index + 1; next < word.cells.length; next += 1) {
-    const position = word.cells[next]!;
-    if (!state.cells[position.row]![position.column]!.fixed) {
-      return position;
-    }
-  }
-
-  return null;
-}
-
-function previousEditableInWord(
+function stepEditableInWord(
   state: CrosswordPlayState,
   cursor: CrosswordCursor,
+  step: 1 | -1,
 ): CrosswordCursor | null {
   const word = wordAt(state, cursor, state.direction);
   if (!word) {
@@ -609,14 +566,18 @@ function previousEditableInWord(
   const index = word.cells.findIndex(
     (cell) => cell.row === cursor.row && cell.column === cursor.column,
   );
-  for (let previous = index - 1; previous >= 0; previous -= 1) {
-    const position = word.cells[previous]!;
+  for (let next = index + step; next >= 0 && next < word.cells.length; next += step) {
+    const position = word.cells[next]!;
     if (!state.cells[position.row]![position.column]!.fixed) {
       return position;
     }
   }
 
   return null;
+}
+
+function wordCursor(state: CrosswordPlayState, word: CrosswordWord): CrosswordCursor {
+  return firstEmptyEditable(state, word) ?? firstEditableInWord(state, word) ?? state.cursor;
 }
 
 function firstEmptyEditable(
@@ -670,11 +631,6 @@ function wordByKey(state: CrosswordPlayState, key: string): CrosswordWord | null
 
 function wordKey(direction: CrosswordDirection, number: number): string {
   return `${direction}:${number}`;
-}
-
-function wordLetter(word: CrosswordWord, row: number, column: number): string {
-  const index = word.cells.findIndex((cell) => cell.row === row && cell.column === column);
-  return word.answer[index] ?? '';
 }
 
 function directionForMove(

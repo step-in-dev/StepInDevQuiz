@@ -266,7 +266,7 @@ public static class CrosswordInputParser
         answer = CrosswordText.NormalizeAnswer(rawAnswer);
         if (CrosswordText.ValidateAnswer(answer) is { } error)
         {
-            errors.Add(FormatLineAnswerError(lineNumber, error));
+            errors.Add(CrosswordText.FormatLineAnswerError(lineNumber, error));
             return false;
         }
 
@@ -278,14 +278,6 @@ public static class CrosswordInputParser
 
         return true;
     }
-
-    private static string FormatLineAnswerError(int lineNumber, CrosswordAnswerError error) =>
-        error switch
-        {
-            CrosswordAnswerError.Empty => $"Строка {lineNumber}: пустое слово.",
-            CrosswordAnswerError.ContainsSpace => $"Строка {lineNumber}: ответ должен быть одним словом без пробелов.",
-            _ => $"Строка {lineNumber}: слово {CrosswordText.FormatAnswerRuleMessage(error)}"
-        };
 
     private static bool TrySplit(string line, out string answer, out string clue)
     {
@@ -346,6 +338,8 @@ public static class CrosswordInputParser
         }
 
         var suffix = CrosswordText.NormalizeAnswer(right);
-        return suffix.Length == 1 || (suffix.Length > 0 && char.IsAsciiDigit(suffix[0]));
+        return suffix.Length > 0
+            && (char.IsAsciiDigit(suffix[0])
+                || (suffix.Length == 1 && CrosswordText.IsEditableAnswerChar(suffix[0])));
     }
 }

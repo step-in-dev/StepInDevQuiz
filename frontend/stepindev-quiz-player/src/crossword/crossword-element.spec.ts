@@ -30,7 +30,7 @@ afterEach(clearPlayerDom);
 
 describe('stepindev-crossword', () => {
   it('fetches, renders, accepts typing, and shows completion', async () => {
-    const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(sample);
 
     expect(root.querySelector('h1')?.textContent).toBe('Кот');
     expect(root.querySelector('.crossword')).toBeInstanceOf(HTMLElement);
@@ -51,7 +51,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('types a letter once when keydown bubbles from the input', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     input.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'к', bubbles: true, cancelable: true }),
@@ -62,7 +62,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('does not type twice when beforeinput data and input.value both carry the letter', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     input.value = 'к';
     typeLetters(root, ['к']);
@@ -72,7 +72,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('accepts a later input.value insert after a canceled beforeinput with no input event', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     typeLetters(root, ['к']);
     await Promise.resolve();
@@ -83,7 +83,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('does not type twice when a delayed input carries the same beforeinput letter', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     typeLetters(root, ['к']);
     await Promise.resolve();
@@ -94,7 +94,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('ignores a late input echo after the next beforeinput has already replaced the guard', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     typeLetters(root, ['к', 'о']);
     await Promise.resolve();
@@ -107,7 +107,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('types each character from a swipe beforeinput', async () => {
-    const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(sample);
 
     typeLetters(root, ['кот']);
 
@@ -115,7 +115,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('does not toggle direction when the overlay is clicked to focus', async () => {
-    const { root, input } = await mountCrossword(crossing, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(crossing);
 
     const checkButton = root.querySelector('[data-action="check"]') as HTMLButtonElement;
     checkButton.focus();
@@ -126,7 +126,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('scrolls the clue list container without calling scrollIntoView', async () => {
-    const { root } = await mountCrossword(crossing, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(crossing);
 
     const list = root.querySelector('.clue-lists') as HTMLElement;
     const downClue = root.querySelector('[data-clue="down:2"]') as HTMLButtonElement;
@@ -148,7 +148,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('toggles direction when the focused overlay is clicked again', async () => {
-    const { root, input } = await mountCrossword(crossing, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(crossing);
 
     input.focus();
     input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -158,7 +158,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('deletes a letter once when Backspace keydown and beforeinput both fire', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     typeLetters(root, ['к', 'о']);
     input.dispatchEvent(
@@ -176,7 +176,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('types from input.value when beforeinput has no data', async () => {
-    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root, input } = await mountCrossword(sample);
 
     input.value = 'к';
     input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
@@ -207,7 +207,7 @@ describe('stepindev-crossword', () => {
     globalThis.ResizeObserver = FakeResizeObserver as typeof ResizeObserver;
 
     try {
-      const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+      const { root, input } = await mountCrossword(sample);
 
       const cell = root.querySelector('.cell.cursor') as HTMLElement;
       input.style.left = '40px';
@@ -240,7 +240,7 @@ describe('stepindev-crossword', () => {
     });
 
     try {
-      const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+      const { root } = await mountCrossword(sample);
 
       typeLetters(root, ['к']);
       expect(scrollBy).toHaveBeenCalledWith(0, -68);
@@ -251,29 +251,26 @@ describe('stepindev-crossword', () => {
   });
 
   it('types from beforeinput on the hidden field', async () => {
-    const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(sample);
 
     typeLetters(root, ['к']);
     await waitFor(() => root.querySelector('.cell-letter')?.textContent === 'К');
   });
 
   it('restores letters from sessionStorage on a second mount', async () => {
-    const { element: first, root: firstRoot } = await mountCrossword(
-      sample,
-      '/api/crosswords/ABCDEF',
-    );
+    const { element: first, root: firstRoot } = await mountCrossword(sample);
     typeLetters(firstRoot, ['к']);
     await waitFor(
       () => sessionStorage.getItem(lettersStorageKey(sample.id))?.includes('К') === true,
     );
 
     first.remove();
-    const { root: secondRoot } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root: secondRoot } = await mountCrossword(sample);
     await waitFor(() => secondRoot.querySelector('.cell-letter')?.textContent === 'К');
   });
 
   it('keeps the current word highlighted after cells are marked correct or wrong', async () => {
-    const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(sample);
 
     typeLetters(root, ['к', 'х']);
     (root.querySelector('[data-action="check"]') as HTMLButtonElement).click();
@@ -289,7 +286,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('marks a hinted letter correct after leaving the word', async () => {
-    const { root } = await mountCrossword(crossing, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(crossing);
 
     const acrossOnly = root.querySelector(
       '.cell[data-row="0"][data-column="1"]',
@@ -309,7 +306,7 @@ describe('stepindev-crossword', () => {
   });
 
   it('keeps action buttons focused after check', async () => {
-    const { root } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(sample);
 
     const checkButton = root.querySelector('[data-action="check"]') as HTMLButtonElement;
     checkButton.focus();
@@ -334,7 +331,7 @@ describe('stepindev-crossword', () => {
       ...sample,
       across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: tableClue }],
     };
-    const { root } = await mountCrossword(withTableClue, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(withTableClue);
 
     const item = root.querySelector('[data-clue="across:1"]');
     expect(item?.querySelector('table')).toBeNull();
@@ -346,7 +343,7 @@ describe('stepindev-crossword', () => {
       ...sample,
       across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: 'животное `КОТ`' }],
     };
-    const { root } = await mountCrossword(withInline, '/api/crosswords/ABCDEF');
+    const { root } = await mountCrossword(withInline);
 
     const code = root.querySelector('.prompt code.inline');
     expect(code?.textContent).toBe('КОТ');

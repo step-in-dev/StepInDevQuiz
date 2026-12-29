@@ -109,6 +109,17 @@ public sealed class CrosswordInputParserTests
         Assert.That(inspection.Errors, Has.Exactly(1).Items);
     }
 
+    [TestCase("КОТ—-", "-")]
+    [TestCase("КОТ—'", "'")]
+    public void Parse_UnspacedEmDashWithSingleSeparatorSuffix_SplitsOnDash(string input, string expectedClue)
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill(input);
+
+        Assert.That(inspection.Errors, Is.Empty);
+        Assert.That(inspection.WordsNeedingClue, Is.Empty);
+        Assert.That(inspection.FilledEntries, Is.EqualTo(new[] { new CrosswordEntry("КОТ", expectedClue) }));
+    }
+
     [Test]
     public void Parse_MissingDescription_ReportsLineError()
     {
