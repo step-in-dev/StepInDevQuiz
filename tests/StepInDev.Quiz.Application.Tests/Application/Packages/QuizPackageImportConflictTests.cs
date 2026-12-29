@@ -430,7 +430,7 @@ public sealed class QuizPackageImportConflictTests
         IQuizRepository repo,
         IQuizImageRepository images,
         TimeProvider time) =>
-        new(repo, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        QuizPackageTestHelpers.CreateService(repo, images, time);
 
     private static QuizAggregate CreateQuiz(
         TimeProvider time,

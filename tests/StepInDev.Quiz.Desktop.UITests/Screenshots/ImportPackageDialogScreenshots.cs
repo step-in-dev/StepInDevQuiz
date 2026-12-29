@@ -125,4 +125,28 @@ public sealed class ImportPackageDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "import-package-dialog-versioned-pack"));
         window.Close();
     }
+
+    [AvaloniaTest]
+    public void ImportPackageDialog_UserExportWithoutVersion()
+    {
+        var vm = new ImportPackageViewModel(
+            "Импорт тестов",
+            "Выберите тесты и папки для импорта",
+            ["7 класс"],
+            [
+                new ImportPackageItem(0, "1. Переменные и типы", 8, "7 класс"),
+                new ImportPackageItem(1, "2. Условия и циклы", 10, "7 класс")
+            ],
+            packageMetadata: new ImportPackageMetadata(
+                FileName: "my-tests.sidquiz",
+                ExportedAt: new DateTimeOffset(2026, 12, 29, 12, 0, 0, TimeSpan.Zero),
+                DisplayOffset: TimeSpan.Zero));
+
+        var window = new ImportPackageWindow { DataContext = vm };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "import-package-dialog-user-export"));
+        window.Close();
+    }
 }

@@ -1,5 +1,3 @@
-using System.IO.Compression;
-using System.Text;
 using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -94,7 +92,7 @@ public sealed class OpenTextPackageAndDocxTests
             """;
         var target = new FakeQuizRepository();
         var package = new QuizPackageService(target, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-        var document = package.Read(new MemoryStream(ZipRawJson(json)));
+        var document = package.Read(new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json)));
         var imported = await package.Import(document, SelectAll(document));
         var loaded = await new QuizService(target, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time)
             .GetById(imported.QuizIds[0]);
@@ -237,18 +235,5 @@ public sealed class OpenTextPackageAndDocxTests
     {
         var quizzes = document.Quizzes ?? [];
         return new QuizPackageImportSelection(Enumerable.Range(0, quizzes.Count).ToList(), []);
-    }
-
-    private static byte[] ZipRawJson(string json)
-    {
-        using var memory = new MemoryStream();
-        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var entry = archive.CreateEntry(QuizPackageService.PackageEntryName);
-            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            writer.Write(json);
-        }
-
-        return memory.ToArray();
     }
 }

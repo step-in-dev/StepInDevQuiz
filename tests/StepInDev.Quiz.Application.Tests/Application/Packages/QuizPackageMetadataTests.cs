@@ -1,8 +1,7 @@
-using System.IO.Compression;
-using System.Text;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
@@ -28,9 +27,12 @@ public sealed class QuizPackageMetadataTests
               "quizzes": []
             }
             """;
-        var service = CreatePackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), new StubTimeProvider(BaseTime));
+        var service = QuizPackageTestHelpers.CreateService(
+            new FakeQuizRepository(),
+            new FakeQuizImageRepository(),
+            new StubTimeProvider(BaseTime));
 
-        var document = service.Read(new MemoryStream(ZipJson(json)));
+        var document = service.Read(new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json)));
 
         Assert.Multiple(() =>
         {
@@ -54,9 +56,9 @@ public sealed class QuizPackageMetadataTests
             """;
         var time = new StubTimeProvider(BaseTime);
         var repo = new FakeQuizRepository();
-        var service = CreatePackageService(repo, new FakeQuizImageRepository(), time);
+        var service = QuizPackageTestHelpers.CreateService(repo, new FakeQuizImageRepository(), time);
 
-        var legacy = service.Read(new MemoryStream(ZipJson(json)));
+        var legacy = service.Read(new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json)));
         var quiz = QuizAggregate.Create(time, folderId: null, QuizMode.Practice, 15, markScaleId: null, QuestionShuffle.None);
         quiz.ReplaceContent(
             "Тест",
@@ -65,7 +67,7 @@ public sealed class QuizPackageMetadataTests
         await repo.Add(quiz);
 
         var exportedBytes = await service.Export([quiz.Id], []);
-        var exportedJson = ReadPackageJson(exportedBytes);
+        var exportedJson = QuizPackageTestHelpers.ReadPackageJson(exportedBytes);
 
         Assert.Multiple(() =>
         {
@@ -74,33 +76,5 @@ public sealed class QuizPackageMetadataTests
             Assert.That(exportedJson, Does.Not.Contain("packageTitle"));
             Assert.That(exportedJson, Does.Not.Contain("packageVersion"));
         });
-    }
-
-    private static QuizPackageService CreatePackageService(
-        FakeQuizRepository repo,
-        FakeQuizImageRepository images,
-        TimeProvider time) =>
-        new(repo, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-
-    private static byte[] ZipJson(string packageJson)
-    {
-        using var stream = new MemoryStream();
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var entry = archive.CreateEntry("package.json");
-            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            writer.Write(packageJson);
-        }
-
-        return stream.ToArray();
-    }
-
-    private static string ReadPackageJson(byte[] zipBytes)
-    {
-        using var stream = new MemoryStream(zipBytes);
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        var entry = archive.GetEntry("package.json")!;
-        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
     }
 }

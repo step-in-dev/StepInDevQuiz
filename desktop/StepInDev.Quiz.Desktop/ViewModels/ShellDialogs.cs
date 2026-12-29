@@ -368,15 +368,13 @@ public static class ShellDialogs
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(analysis);
 
-        var entryByIndex = analysis.Entries.ToDictionary(entry => entry.Index);
-        var items = (document.Quizzes ?? [])
-            .Select((entry, index) => MapImportItem(
-                index,
+        var items = MapImportItems(
+            document.Quizzes,
+            analysis,
+            entry => (
                 string.IsNullOrWhiteSpace(entry.Title) ? "Без названия" : entry.Title,
                 entry.Questions?.Count ?? 0,
-                entry.FolderName,
-                entryByIndex))
-            .ToList();
+                entry.FolderName));
         var selection = await ShowImportPackageCoreAsync(
             "Импорт тестов",
             "Выберите тесты и папки для импорта",
@@ -400,15 +398,13 @@ public static class ShellDialogs
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(analysis);
 
-        var entryByIndex = analysis.Entries.ToDictionary(entry => entry.Index);
-        var items = (document.Crosswords ?? [])
-            .Select((entry, index) => MapImportItem(
-                index,
+        var items = MapImportItems(
+            document.Crosswords,
+            analysis,
+            entry => (
                 CrosswordText.DisplayTitle(entry.Title),
                 entry.Placements?.Count ?? 0,
-                entry.FolderName,
-                entryByIndex))
-            .ToList();
+                entry.FolderName));
         var selection = await ShowImportPackageCoreAsync(
             "Импорт кроссвордов",
             "Выберите кроссворды и папки для импорта",
@@ -424,23 +420,23 @@ public static class ShellDialogs
                 selection.Choices);
     }
 
-    private static ImportPackageItem MapImportItem(
-        int index,
-        string title,
-        int itemCount,
-        string? folderName,
-        Dictionary<int, PackageImportEntryAnalysis> entryByIndex)
+    private static List<ImportPackageItem> MapImportItems<TEntry>(
+        IReadOnlyList<TEntry>? entries,
+        PackageImportAnalysis analysis,
+        Func<TEntry, (string Title, int ItemCount, string? FolderName)> describe)
     {
-        return entryByIndex.TryGetValue(index, out var entryAnalysis)
-            ? new ImportPackageItem(
-                index,
-                title,
-                itemCount,
-                folderName,
-                entryAnalysis.Status,
-                entryAnalysis.OverwriteTargetId,
-                entryAnalysis.TargetHasAttempts)
-            : new ImportPackageItem(index, title, itemCount, folderName);
+        var entryByIndex = analysis.Entries.ToDictionary(entry => entry.Index);
+        return (entries ?? [])
+            .Select((entry, index) =>
+            {
+                var (title, itemCount, folderName) = describe(entry);
+                return entryByIndex.TryGetValue(index, out var match)
+                    ? new ImportPackageItem(
+                        index, title, itemCount, folderName,
+                        match.Status, match.OverwriteTargetId, match.TargetHasAttempts)
+                    : new ImportPackageItem(index, title, itemCount, folderName);
+            })
+            .ToList();
     }
 
     private static async Task<ImportPackageSelection?> ShowImportPackageCoreAsync(

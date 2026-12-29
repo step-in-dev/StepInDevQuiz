@@ -173,7 +173,7 @@ public sealed class QuizPackageServiceTests
             """;
         var repository = new FakeQuizRepository();
         var service = new QuizPackageService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-        await using var stream = new MemoryStream(ZipRawJson(json));
+        await using var stream = new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json));
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
@@ -224,7 +224,7 @@ public sealed class QuizPackageServiceTests
                 time.GetUtcNow(),
                 isDefaultForNewQuizzes: true));
         var service = new QuizPackageService(repository, new FakeQuizImageRepository(), markScales, defaults, time);
-        await using var stream = new MemoryStream(ZipRawJson(json));
+        await using var stream = new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json));
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
@@ -270,7 +270,7 @@ public sealed class QuizPackageServiceTests
             """;
         var repository = new FakeQuizRepository();
         var service = new QuizPackageService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
-        await using var stream = new MemoryStream(ZipRawJson(json));
+        await using var stream = new MemoryStream(QuizPackageTestHelpers.ZipRawJson(json));
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
@@ -748,19 +748,6 @@ public sealed class QuizPackageServiceTests
     private static byte[] ZipDocument(QuizPackageDocument document)
     {
         var json = JsonSerializer.Serialize(document, PackageJsonOptions);
-        return ZipRawJson(json);
-    }
-
-    private static byte[] ZipRawJson(string json)
-    {
-        using var memory = new MemoryStream();
-        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var entry = archive.CreateEntry(QuizPackageService.PackageEntryName);
-            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            writer.Write(json);
-        }
-
-        return memory.ToArray();
+        return QuizPackageTestHelpers.ZipRawJson(json);
     }
 }

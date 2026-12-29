@@ -24,6 +24,10 @@ public static class LibraryItemFormatting
         value.ToOffset(displayOffset ?? DateTimeOffset.Now.Offset)
             .ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
+    public static string FormatDate(DateTimeOffset value, TimeSpan? displayOffset = null) =>
+        value.ToOffset(displayOffset ?? DateTimeOffset.Now.Offset)
+            .ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
     public static string FormatQuizToolTip(
         string displayTitle,
         DateTimeOffset? createdAt,

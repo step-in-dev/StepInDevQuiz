@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Quizzes;
@@ -189,8 +188,7 @@ public partial class ImportPackageViewModel : ViewModelBase
         PackageVersionLabel = NormalizeOptionalText(metadata.PackageVersion);
         if (metadata.ExportedAt is DateTimeOffset exportedAt && exportedAt != default)
         {
-            var offset = metadata.DisplayOffset ?? DateTimeOffset.Now.Offset;
-            PackageDateLabel = "от " + exportedAt.ToOffset(offset).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+            PackageDateLabel = "от " + LibraryItemFormatting.FormatDate(exportedAt, metadata.DisplayOffset);
         }
     }
 
@@ -207,10 +205,7 @@ public partial class ImportPackageViewModel : ViewModelBase
     {
         var folderNames = folders
             .Select(name => name?.Trim() ?? string.Empty)
-            .Where(name => name.Length > 0)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(name => name, NaturalStringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+            .Where(name => name.Length > 0);
 
         var itemsByFolder = new Dictionary<string, List<ImportPackageItem>>(StringComparer.Ordinal);
         var rootItems = new List<ImportPackageItem>();

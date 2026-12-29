@@ -19,7 +19,7 @@
   "tests/StepInDev.Quiz.Application.Tests/Application/Docx/QuizDocxWriterTests.cs": 672,
   "tests/StepInDev.Quiz.Application.Tests/Application/Generation/QuizGenerationServiceTests.cs": 771,
   "tests/StepInDev.Quiz.Application.Tests/Application/Generation/QuizVariantServiceTests.cs": 770,
-  "tests/StepInDev.Quiz.Application.Tests/Application/QuizPackageServiceTests.cs": 766,
+  "tests/StepInDev.Quiz.Application.Tests/Application/QuizPackageServiceTests.cs": 753,
   "tests/StepInDev.Quiz.Application.Tests/Domain/QuizTests.cs": 750,
   "tests/StepInDev.Quiz.Application.Tests/Infrastructure/FileAppSettingsStoreTests.cs": 752,
   "tests/StepInDev.Quiz.Desktop.Tests/ViewModels/Attempts/QuizAttemptsPanelAnswersWindowTests.cs": 899,
