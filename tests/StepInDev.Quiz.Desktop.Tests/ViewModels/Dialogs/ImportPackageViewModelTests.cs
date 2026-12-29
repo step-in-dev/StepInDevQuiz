@@ -218,16 +218,21 @@ public sealed class ImportPackageViewModelTests
             [
                 new ImportPackageItem(0, "10. Итоговый", 12, "Информатика 6 класс"),
                 new ImportPackageItem(1, "2. Основы", 10, "Информатика 6 класс"),
-                new ImportPackageItem(2, "1. Введение", 8, "Информатика 6 класс")
+                new ImportPackageItem(2, "1. Введение", 8, "Информатика 6 класс"),
+                new ImportPackageItem(3, "10. Итоговый", 12, null),
+                new ImportPackageItem(4, "2. Основы", 10, null),
+                new ImportPackageItem(5, "1. Введение", 8, null)
             ]);
 
         var folders = vm.Roots.OfType<ImportFolderNodeViewModel>().ToList();
         var grade6Items = folders[0].Items.Select(item => item.Title).ToList();
+        var rootItems = vm.Roots.OfType<ImportItemNodeViewModel>().Select(item => item.Title).ToList();
 
         Assert.Multiple(() =>
         {
             Assert.That(folders.Select(f => f.Name), Is.EqualTo(ExpectedNaturalFolders));
             Assert.That(grade6Items, Is.EqualTo(ExpectedNaturalItems));
+            Assert.That(rootItems, Is.EqualTo(ExpectedNaturalItems));
         });
     }
 
@@ -265,12 +270,14 @@ public sealed class ImportPackageViewModelTests
             Assert.That(official.HasPackageMeta, Is.True);
             Assert.That(official.PackageSourceLabel, Is.EqualTo("Информатика 6–8 классы — все кроссворды"));
             Assert.That(official.PackageSourceToolTip, Is.EqualTo("informatics-rb-crosswords-ru-v1.2.0.sidcross"));
+            Assert.That(official.ShowTrimmedSourceToolTip, Is.False);
             Assert.That(official.PackageVersionLabel, Is.EqualTo("v1.2.0"));
             Assert.That(official.PackageDateLabel, Is.EqualTo("от 29.12.2026"));
 
             Assert.That(userExport.HasPackageMeta, Is.True);
             Assert.That(userExport.PackageSourceLabel, Is.EqualTo("my-tests.sidquiz"));
             Assert.That(userExport.PackageSourceToolTip, Is.Null);
+            Assert.That(userExport.ShowTrimmedSourceToolTip, Is.True);
             Assert.That(userExport.HasPackageVersion, Is.False);
             Assert.That(userExport.HasPackageDate, Is.True);
             Assert.That(userExport.PackageDateLabel, Is.EqualTo("от 29.12.2026"));

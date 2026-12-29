@@ -39,6 +39,7 @@
                            IsVisible="{Binding HasPackageSource}"
                            Text="{Binding PackageSourceLabel}"
                            ToolTip.Tip="{Binding PackageSourceToolTip}"
+                           controls:TrimmedToolTipAssist.IsEnabled="{Binding ShowTrimmedSourceToolTip}"
                            FontSize="12"
                            Foreground="{StaticResource AppIconDisabledForegroundBrush}"
                            TextTrimming="CharacterEllipsis"

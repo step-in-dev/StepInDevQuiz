@@ -58,6 +58,8 @@ public partial class ImportPackageViewModel : ViewModelBase
 
     public bool HasPackageSource => !string.IsNullOrEmpty(PackageSourceLabel);
 
+    public bool ShowTrimmedSourceToolTip => HasPackageSource && PackageSourceToolTip is null;
+
     public bool HasPackageVersion => !string.IsNullOrEmpty(PackageVersionLabel);
 
     public bool HasPackageDate => !string.IsNullOrEmpty(PackageDateLabel);
