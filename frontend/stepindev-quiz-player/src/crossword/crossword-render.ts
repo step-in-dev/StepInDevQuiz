@@ -114,6 +114,10 @@ export function renderCrossword(
   }> = [];
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    if (isComposing || event.isComposing || event.key === 'Process') {
+      return;
+    }
+
     if (event.key.length === 1 && event.key !== ' ') {
       return;
     }

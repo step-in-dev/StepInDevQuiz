@@ -118,6 +118,50 @@ describe('stepindev-crossword multilingual input', () => {
     expect(readLetters(root)).toEqual(['Ñ', '']);
   });
 
+  it('ignores Backspace, Space, and navigation keys during active composition', async () => {
+    const doc: CrosswordDocument = {
+      id: 'ime-guard',
+      title: 'IME',
+      rows: 3,
+      columns: 3,
+      across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: 'животное' }],
+      down: [{ number: 2, row: 0, column: 0, answer: 'КИТ', clue: 'млекопитающее' }],
+    };
+    const { root, input } = await mountCrossword(doc);
+
+    input.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: 'к',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
+
+    input.dispatchEvent(new Event('compositionstart', { bubbles: true }));
+    for (const key of ['Backspace', ' ', 'ArrowRight', 'Tab']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+
+    const processEvent = new KeyboardEvent('keydown', {
+      key: 'Process',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(processEvent);
+    expect(processEvent.defaultPrevented).toBe(false);
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
+
+    expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
+    const cursor = root.querySelector('.cell.cursor') as HTMLElement | null;
+    expect(cursor?.dataset.row).toBe('0');
+    expect(cursor?.dataset.column).toBe('1');
+  });
+
   it('skips pre-filled apostrophe cell seamlessly when typing', async () => {
     const doc: CrosswordDocument = {
       id: 'be-apos',

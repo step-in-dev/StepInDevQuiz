@@ -13,7 +13,7 @@ public static partial class CrosswordGenerator
         public int Count => _sorted.Length;
 
         public static LetterTable FromSlots(List<WordSlot> slots) =>
-            new(slots.SelectMany(slot => slot.Answer).Distinct().Order().ToArray());
+            new(slots.SelectMany(slot => slot.Answer).Where(CrosswordText.IsEditableAnswerChar).Distinct().Order().ToArray());
 
         public int IdOf(char letter) => Array.BinarySearch(_sorted, letter);
     }

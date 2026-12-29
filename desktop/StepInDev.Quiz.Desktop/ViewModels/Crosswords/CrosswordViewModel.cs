@@ -119,7 +119,7 @@ public partial class CrosswordViewModel : ViewModelBase
     internal IReadOnlyList<string> Unplaced => _unplaced;
 
     public string LimitsHint { get; } =
-        $"До {CrosswordLimits.MaxWords} слов, длина слова {CrosswordLimits.MinWordLength}–{CrosswordLimits.MaxWordLength} символов (буквы, цифры и дефис), описание до {CrosswordLimits.MaxClueLength} символов.";
+        $"До {CrosswordLimits.MaxWords} слов, длина слова {CrosswordLimits.MinWordLength}–{CrosswordLimits.MaxWordLength} символов (буквы, цифры, дефис и апостроф), описание до {CrosswordLimits.MaxClueLength} символов.";
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();

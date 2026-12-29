@@ -300,6 +300,11 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             return false;
         }
 
+        if (!needle.Contains('Ё', StringComparison.Ordinal))
+        {
+            haystack = haystack.Replace('Ё', 'Е');
+        }
+
         var index = 0;
         while ((index = haystack.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
         {

@@ -378,7 +378,7 @@ public sealed class CrosswordGeneratorTests
         Assert.That(worstMs, Is.LessThan(2000), $"slowest seed took {worstMs:F0} ms");
     }
 
-    private static readonly string[] ExpectedSpanishAnswers = ["CODIGO", "MOTOR"];
+    private static readonly string[] ExpectedSpanishAnswers = ["ARBOL", "CASA"];
 
     [Test]
     public void Generate_WordsSharingOnlyApostropheOrHyphen_DoNotCrossOnSeparator()
@@ -390,6 +390,14 @@ public sealed class CrosswordGeneratorTests
         };
         var aposResult = CrosswordGenerator.Generate(aposEntries, new Random(1));
         Assert.That(aposResult.Layout.PlacedCount, Is.EqualTo(1));
+
+        var typographicAposEntries = new[]
+        {
+            new CrosswordEntry("АБ’ЁМ", "велічыня"),
+            new CrosswordEntry("В’ЮЦЬ", "плятуць")
+        };
+        var typographicAposResult = CrosswordGenerator.Generate(typographicAposEntries, new Random(1));
+        Assert.That(typographicAposResult.Layout.PlacedCount, Is.EqualTo(1));
 
         var hyphenEntries = new[]
         {
@@ -408,12 +416,12 @@ public sealed class CrosswordGeneratorTests
     }
 
     [Test]
-    public void Generate_SpanishAccentedWord_NormalizesAndIntersectsOnO()
+    public void Generate_SpanishAccentedWord_NormalizesBeforePlacementAndIntersectsOnFoldedVowel()
     {
         var entries = new[]
         {
-            new CrosswordEntry("CÓDIGO", "instrucciones"),
-            new CrosswordEntry("MOTOR", "máquina")
+            new CrosswordEntry("ÁRBOL", "planta con tronco"),
+            new CrosswordEntry("CASA", "vivienda")
         };
         var generated = CrosswordGenerator.Generate(entries, new Random(1));
         Assert.That(generated.Layout.PlacedCount, Is.EqualTo(2));

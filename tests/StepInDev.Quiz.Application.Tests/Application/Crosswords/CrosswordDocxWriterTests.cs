@@ -185,6 +185,7 @@ public sealed class CrosswordDocxWriterTests
             .ToList();
         Assert.That(answerLetterRuns, Has.Count.EqualTo(9));
         Assert.That(answerLetterRuns.All(run => run.RunProperties?.Languages is null), Is.True);
+        Assert.That(answerLetterRuns.All(run => run.RunProperties?.NoProof is not null), Is.True);
     }
 
     [Test]

@@ -323,6 +323,10 @@ public static class CrosswordDocxWriter
                 Bidi = DocumentLanguage
             });
         }
+        else
+        {
+            runProperties.AppendChild(new NoProof());
+        }
         if (bold)
         {
             runProperties.AppendChild(new Bold());

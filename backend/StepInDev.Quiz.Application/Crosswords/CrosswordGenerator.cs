@@ -161,7 +161,9 @@ public static partial class CrosswordGenerator
 
     private static List<WordSlot> CreateCanonicalSlots(IReadOnlyList<CrosswordEntry> entries) =>
         entries
-            .Select(entry => new WordSlot(entry.Answer, entry.Clue))
+            .Select(entry => new WordSlot(
+                CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty),
+                entry.Clue))
             .OrderByDescending(slot => slot.Answer.Length)
             .ThenBy(slot => slot.Answer, StringComparer.Ordinal)
             .ToList();
@@ -217,7 +219,7 @@ public static partial class CrosswordGenerator
         var letterWords = new Dictionary<char, int>();
         foreach (var slot in slots)
         {
-            foreach (var ch in slot.Answer.Distinct())
+            foreach (var ch in slot.Answer.Where(CrosswordText.IsEditableAnswerChar).Distinct())
             {
                 letterWords[ch] = letterWords.GetValueOrDefault(ch) + 1;
             }
@@ -227,7 +229,7 @@ public static partial class CrosswordGenerator
         for (var index = 0; index < slots.Count; index++)
         {
             var score = slots[index].Answer.Length;
-            foreach (var ch in slots[index].Answer.Distinct())
+            foreach (var ch in slots[index].Answer.Where(CrosswordText.IsEditableAnswerChar).Distinct())
             {
                 score += letterWords[ch] - 1;
             }
