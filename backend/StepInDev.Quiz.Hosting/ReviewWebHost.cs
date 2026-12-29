@@ -66,8 +66,7 @@ public static class ReviewWebHost
     private static WebApplication Build(WebApplicationBuilder builder, bool migrateDatabase)
     {
         var app = builder.Build();
-        app.UseHostedStaticAssets(useDefaultFiles: false);
-        app.UseResponseCompression();
+        app.UseHostedStaticAssetsAndCompression();
         app.MapReviewEndpoints();
         if (migrateDatabase)
         {

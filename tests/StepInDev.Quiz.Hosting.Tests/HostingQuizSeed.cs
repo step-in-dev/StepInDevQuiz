@@ -120,7 +120,7 @@ internal static class HostingQuizSeed
         attempt.AssignRun(seed.RunId);
         attempt.Submit(new QuizAttemptProgress(
             seed.Grade.Correct,
-            1,
+            seed.Grade.Total,
             JsonSerializer.Serialize(seed.Submission, QuizSnapshotJsonContext.Default.QuizSubmission),
             JsonSerializer.Serialize(seed.Grade, QuizSnapshotJsonContext.Default.QuizGrade),
             JsonSerializer.Serialize(seed.Snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),

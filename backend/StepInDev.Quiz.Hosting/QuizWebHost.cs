@@ -89,8 +89,7 @@ public static class QuizWebHost
 
     private static void ConfigurePipeline(WebApplication app)
     {
-        app.UseHostedStaticAssets(useDefaultFiles: true);
-        app.UseResponseCompression();
+        app.UseHostedStaticAssetsAndCompression();
         app.MapQuizEndpoints();
     }
 

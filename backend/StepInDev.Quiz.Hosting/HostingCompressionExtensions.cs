@@ -32,44 +32,39 @@ internal static class HostingCompressionExtensions
         return services;
     }
 
-    public static WebApplication UseHostedStaticAssets(this WebApplication app, bool useDefaultFiles)
+    public static WebApplication UseHostedStaticAssetsAndCompression(this WebApplication app)
     {
         var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-        if (!Directory.Exists(wwwroot))
+        if (Directory.Exists(wwwroot))
         {
-            return app;
-        }
+            var fileProvider = app.Environment.WebRootFileProvider;
+            var baseContentTypes = new FileExtensionContentTypeProvider();
 
-        if (useDefaultFiles)
-        {
-            app.UseDefaultFiles();
-        }
-
-        var fileProvider = app.Environment.WebRootFileProvider;
-        var baseContentTypes = new FileExtensionContentTypeProvider();
-
-        app.Use((context, next) =>
-        {
-            if (IsGetOrHead(context.Request) && context.Request.Path.Value is { Length: > 0 } path)
+            app.Use((context, next) =>
             {
-                if (path.EndsWith(GzipExtension, StringComparison.OrdinalIgnoreCase))
+                if (IsGetOrHead(context.Request) && context.Request.Path.Value is { Length: > 0 } path)
                 {
-                    context.Response.StatusCode = StatusCodes.Status404NotFound;
-                    return Task.CompletedTask;
+                    if (path.EndsWith(GzipExtension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return Task.CompletedTask;
+                    }
+
+                    TrySelectPrecompressed(context, fileProvider, baseContentTypes, path);
                 }
 
-                TrySelectPrecompressed(context, fileProvider, baseContentTypes, path);
-            }
+                return next(context);
+            });
 
-            return next(context);
-        });
+            var staticFileOptions = new StaticFileOptions
+            {
+                ContentTypeProvider = new PrecompressedContentTypeProvider(baseContentTypes),
+                OnPrepareResponse = PrepareStaticFileResponse
+            };
+            app.UseStaticFiles(staticFileOptions);
+        }
 
-        var staticFileOptions = new StaticFileOptions
-        {
-            ContentTypeProvider = new PrecompressedContentTypeProvider(baseContentTypes),
-            OnPrepareResponse = PrepareStaticFileResponse
-        };
-        app.UseStaticFiles(staticFileOptions);
+        app.UseResponseCompression();
         return app;
     }
 
@@ -82,6 +77,11 @@ internal static class HostingCompressionExtensions
         FileExtensionContentTypeProvider baseContentTypes,
         string path)
     {
+        if (!baseContentTypes.TryGetContentType(path, out _))
+        {
+            return;
+        }
+
         var gzPath = path + GzipExtension;
         var gzInfo = fileProvider.GetFileInfo(gzPath);
         if (!gzInfo.Exists || gzInfo.IsDirectory)
@@ -90,7 +90,7 @@ internal static class HostingCompressionExtensions
         }
 
         context.Items[HasPrecompressedKey] = true;
-        if (AcceptsGzip(context.Request) && baseContentTypes.TryGetContentType(path, out _))
+        if (AcceptsGzip(context.Request))
         {
             context.Items[ServedGzipKey] = true;
             context.Request.Path = gzPath;
