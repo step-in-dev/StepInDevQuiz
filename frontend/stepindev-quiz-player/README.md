@@ -38,6 +38,7 @@ corepack npm run build
 `npm run build` syncs limit constants from C# (`src/attempt-limits.ts`) and writes:
 
 - `dist/player.iife.js` — browser bundle (`format: iife`, no `import`)
+- `dist/player.iife.js.gz` — pre-compressed level-9 gzip sibling served when the client accepts `gzip`
 - `dist/shell.css` — join page and session gate styles (copied into host `wwwroot`)
 - `dist/page-chrome.css` — page chrome for Take, crossword, typing, and review pages
 

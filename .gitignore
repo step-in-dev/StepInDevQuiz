@@ -497,6 +497,7 @@ $RECYCLE.BIN/
 
 # Generated student player / branding copied into hosts
 **/wwwroot/player.iife.js
+**/wwwroot/player.iife.js.gz
 **/wwwroot/shell.css
 **/wwwroot/page-chrome.css
 **/wwwroot/favicon.ico

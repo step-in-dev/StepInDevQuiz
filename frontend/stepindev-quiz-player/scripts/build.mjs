@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import * as esbuild from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,12 +34,16 @@ await esbuild.build({
   loader: cssAsText,
 });
 
-const playerScript = readFileSync(join(dist, 'player.iife.js'), 'utf8');
+const playerBytes = readFileSync(join(dist, 'player.iife.js'));
+const playerScript = playerBytes.toString('utf8');
 if (/\bimport\s+|^\s*export\s+/m.test(playerScript)) {
   throw new Error('Player bundle must be a classic IIFE without ESM import/export.');
 }
+writeFileSync(join(dist, 'player.iife.js.gz'), gzipSync(playerBytes, { level: 9 }));
 
 copyFileSync(join(src, 'session/shell.css'), join(dist, 'shell.css'));
 copyFileSync(join(src, 'session/page-chrome.css'), join(dist, 'page-chrome.css'));
 
-console.log('Wrote dist/player.iife.js, dist/shell.css, and dist/page-chrome.css');
+console.log(
+  'Wrote dist/player.iife.js, dist/player.iife.js.gz, dist/shell.css, and dist/page-chrome.css',
+);

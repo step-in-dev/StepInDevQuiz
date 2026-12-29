@@ -60,17 +60,14 @@ public static class ReviewWebHost
         builder.Services.AddSingleton(new ReviewAccessToken(accessToken));
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
+        builder.Services.AddHostedResponseCompression();
     }
 
     private static WebApplication Build(WebApplicationBuilder builder, bool migrateDatabase)
     {
         var app = builder.Build();
-        var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-        if (Directory.Exists(wwwroot))
-        {
-            app.UseStaticFiles();
-        }
-
+        app.UseHostedStaticAssets(useDefaultFiles: false);
+        app.UseResponseCompression();
         app.MapReviewEndpoints();
         if (migrateDatabase)
         {

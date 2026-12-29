@@ -12,6 +12,7 @@ internal sealed class KestrelHostEnvironment : IDisposable
     private static readonly string[] PlayerDistFiles =
     [
         "player.iife.js",
+        "player.iife.js.gz",
         "shell.css",
         "page-chrome.css"
     ];

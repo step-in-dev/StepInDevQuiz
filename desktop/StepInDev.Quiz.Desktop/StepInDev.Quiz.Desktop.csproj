@@ -131,16 +131,19 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="$(_StudentPlayerDist)/player.iife.js" Link="wwwroot/player.iife.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(_StudentPlayerDist)/player.iife.js.gz" Link="wwwroot/player.iife.js.gz" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(_StudentPlayerDist)/shell.css" Link="wwwroot/shell.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(_StudentPlayerDist)/page-chrome.css" Link="wwwroot/page-chrome.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\app-icon.svg" Link="wwwroot/favicon.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\app-icon.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/player.iife.js" />
+    <UpToDateCheckInput Include="$(_StudentPlayerDist)/player.iife.js.gz" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/shell.css" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/page-chrome.css" />
   </ItemGroup>
   <Target Name="EnsureStudentPlayerDist" BeforeTargets="BeforeBuild;AssignTargetPaths">
     <Error Condition="!Exists('$(_StudentPlayerDist)/player.iife.js')" Text="Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <Error Condition="!Exists('$(_StudentPlayerDist)/player.iife.js.gz')" Text="Missing dist/player.iife.js.gz. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
     <Error Condition="!Exists('$(_StudentPlayerDist)/shell.css')" Text="Missing dist/shell.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
     <Error Condition="!Exists('$(_StudentPlayerDist)/page-chrome.css')" Text="Missing dist/page-chrome.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
   </Target>

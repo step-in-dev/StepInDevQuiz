@@ -41,6 +41,8 @@ public sealed class ReviewHostFactory : IDisposable
 
     public IServiceProvider Services => _app.Services;
 
+    public string WwwRoot => Path.Combine(_contentRoot, "wwwroot");
+
     public HttpClient CreateClient() => _app.GetTestClient();
 
     public void Dispose()

@@ -72,6 +72,7 @@ public static class QuizWebHost
     {
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
+        builder.Services.AddHostedResponseCompression();
         builder.Services.AddHostedService<ImagePurgeHostedService>();
         builder.Services.AddSingleton<ReverseDnsLookup>(ClientHostNameResolver.DefaultLookupAsync);
         builder.Services.AddSingleton<ClientHostNameResolver>();
@@ -88,13 +89,8 @@ public static class QuizWebHost
 
     private static void ConfigurePipeline(WebApplication app)
     {
-        var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-        if (Directory.Exists(wwwroot))
-        {
-            app.UseDefaultFiles();
-            app.UseStaticFiles();
-        }
-
+        app.UseHostedStaticAssets(useDefaultFiles: true);
+        app.UseResponseCompression();
         app.MapQuizEndpoints();
     }
 

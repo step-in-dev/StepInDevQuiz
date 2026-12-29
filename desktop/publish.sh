@@ -11,6 +11,7 @@ DESKTOP_ICON_SVG="$ROOT/desktop/StepInDev.Quiz.Desktop/Assets/app-icon.svg"
 DESKTOP_ICON_ICO="$ROOT/desktop/StepInDev.Quiz.Desktop/Assets/app-icon.ico"
 PLAYER_DIR="$ROOT/frontend/stepindev-quiz-player"
 PLAYER_JS="$PLAYER_DIR/dist/player.iife.js"
+PLAYER_JS_GZ="$PLAYER_DIR/dist/player.iife.js.gz"
 PLAYER_SHELL_CSS="$PLAYER_DIR/dist/shell.css"
 PLAYER_PAGE_CHROME_CSS="$PLAYER_DIR/dist/page-chrome.css"
 ARTIFACTS_DIR="$ROOT/artifacts"
@@ -43,6 +44,7 @@ publish_one() {
   # Content Link / CopyStudentPlayer land in OutputPath; publish output needs wwwroot explicitly.
   mkdir -p "$out_dir/wwwroot"
   cp -f "$PLAYER_JS" "$out_dir/wwwroot/player.iife.js"
+  cp -f "$PLAYER_JS_GZ" "$out_dir/wwwroot/player.iife.js.gz"
   cp -f "$PLAYER_SHELL_CSS" "$out_dir/wwwroot/shell.css"
   cp -f "$PLAYER_PAGE_CHROME_CSS" "$out_dir/wwwroot/page-chrome.css"
   cp -f "$DESKTOP_ICON_SVG" "$out_dir/wwwroot/favicon.svg"
@@ -87,6 +89,10 @@ if [[ "${SKIP_PLAYER_BUILD:-0}" != "1" ]]; then
 fi
 test -f "$PLAYER_JS" || {
   echo "Student player build missing: $PLAYER_JS" >&2
+  exit 1
+}
+test -f "$PLAYER_JS_GZ" || {
+  echo "Student player build missing: $PLAYER_JS_GZ" >&2
   exit 1
 }
 test -f "$PLAYER_SHELL_CSS" || {
