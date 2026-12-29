@@ -82,7 +82,7 @@ The helper script builds the student player (if needed) and launches the desktop
 ./run.sh
 ```
 
-Or run the steps manually. **Build the student player first** — `StepInDev.Quiz.Desktop` copies `dist/player.iife.js`, `dist/shell.css`, and `dist/page-chrome.css` into `wwwroot` during the .NET build:
+Or run the steps manually. **Build the student player first** — `StepInDev.Quiz.Desktop` copies `dist/player.iife.js`, `dist/player.iife.js.gz`, `dist/shell.css`, and `dist/page-chrome.css` into `wwwroot` during the .NET build:
 
 ```bash
 # 1. Build and test the student player

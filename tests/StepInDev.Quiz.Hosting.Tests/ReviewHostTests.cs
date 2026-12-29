@@ -1,10 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
-using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Attempts;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Hosting.Tests;
 
@@ -147,91 +143,12 @@ public sealed class ReviewHostTests
         Assert.That(api.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    private static async Task<Guid> SeedSubmittedQuiz(ReviewHostFactory factory, string fullName = "Hidden Student")
-    {
-        var questionId = Guid.NewGuid();
-        var correctId = Guid.NewGuid();
-        Guid quizId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-            quizId = await quizService.Create();
-            var existing = await quizService.GetById(quizId);
-            var now = DateTimeOffset.UtcNow;
-            await quizService.Save(new QuizContent(
-                quizId,
-                "Арифметика",
-                existing.Code,
-                now,
-                now,
-                [
-                    new QuestionContent(
-                        questionId,
-                        "2 + 2?",
-                        QuestionType.SingleChoice,
-                        string.Empty,
-                        [
-                            new ChoiceContent(correctId, "4", true),
-                            new ChoiceContent(Guid.NewGuid(), "5", false)
-                        ])
-                ]));
-        }
-
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
-            var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
-            var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
-            var quiz = await quizzes.GetById(quizId) ?? throw new InvalidOperationException();
-            var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
-            var submission = new QuizSubmission([new SubmittedAnswer(questionId, [correctId], null)]);
-            var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
-            var attempt = QuizAttempt.Open(quizId, fullName, DateTimeOffset.UtcNow);
-            attempt.AssignRun((await runs.EnsureActiveRun(quizId, DateTimeOffset.UtcNow)).Id);
-            attempt.Submit(new QuizAttemptProgress(
-                1,
-                1,
-                JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
-                JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
-                JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-                DateTimeOffset.UtcNow));
-            await attempts.Add(attempt);
-        }
-
-        return quizId;
-    }
+    private static Task<Guid> SeedSubmittedQuiz(ReviewHostFactory factory, string fullName = "Hidden Student") =>
+        HostingQuizSeed.SubmittedQuizAsync(factory.Services, fullName);
 
     private static async Task<(Guid QuizId, string ImageId)> SeedQuizWithImage(ReviewHostFactory factory)
     {
-        Guid quizId;
-        string imageId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-            var images = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
-            var stored = await images.Store(Convert.FromBase64String(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
-            imageId = stored.Id;
-            quizId = await quizService.Create();
-            var existing = await quizService.GetById(quizId);
-            var now = DateTimeOffset.UtcNow;
-            await quizService.Save(new QuizContent(
-                quizId,
-                "Рисунок",
-                existing.Code,
-                now,
-                now,
-                [
-                    new QuestionContent(
-                        Guid.NewGuid(),
-                        "Что изображено?",
-                        QuestionType.OpenText,
-                        "точка",
-                        [],
-                        ImageId: imageId)
-                ]));
-        }
-
-        return (quizId, imageId);
+        var seeded = await HostingQuizSeed.QuizWithImageAsync(factory.Services);
+        return (seeded.QuizId, seeded.ImageId);
     }
 }

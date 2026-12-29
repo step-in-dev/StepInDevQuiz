@@ -62,7 +62,7 @@ test "$health" = '{"status":"ok"}'
 
 health_gz_headers="$(curl -sf -D - -o "$SMOKE_HOME/health.gz" -H "Accept-Encoding: gzip" "http://127.0.0.1:$PORT/health")"
 grep -qi '^content-encoding: gzip' <<<"$health_gz_headers"
-health_gz="$(curl -sf --compressed -H "Accept-Encoding: gzip" "http://127.0.0.1:$PORT/health")"
+health_gz="$(gzip -dc "$SMOKE_HOME/health.gz")"
 test "$health_gz" = '{"status":"ok"}'
 
 player_gz_headers="$(curl -sf -D - -o "$SMOKE_HOME/player.gz" -H "Accept-Encoding: gzip" "http://127.0.0.1:$PORT/player.iife.js?v=1")"
@@ -70,7 +70,7 @@ grep -qi '^content-encoding: gzip' <<<"$player_gz_headers"
 grep -qi '^vary: .*accept-encoding' <<<"$player_gz_headers"
 grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$player_gz_headers"
 cmp -s "$SMOKE_HOME/player.gz" "$ROOT/artifacts/linux-x64/wwwroot/player.iife.js.gz"
-curl -sf --compressed -o "$SMOKE_HOME/player.decompressed.js" -H "Accept-Encoding: gzip" "http://127.0.0.1:$PORT/player.iife.js?v=1"
+gzip -dc "$SMOKE_HOME/player.gz" > "$SMOKE_HOME/player.decompressed.js"
 cmp -s "$SMOKE_HOME/player.decompressed.js" "$ROOT/artifacts/linux-x64/wwwroot/player.iife.js"
 
 player_raw_headers="$(curl -sf -D - -o "$SMOKE_HOME/player.raw.js" "http://127.0.0.1:$PORT/player.iife.js?v=1")"

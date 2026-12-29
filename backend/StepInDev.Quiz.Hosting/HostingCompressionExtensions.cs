@@ -48,29 +48,20 @@ internal static class HostingCompressionExtensions
         var fileProvider = app.Environment.WebRootFileProvider;
         var baseContentTypes = new FileExtensionContentTypeProvider();
 
-        app.Use(async (context, next) =>
+        app.Use((context, next) =>
         {
-            if (!IsGetOrHead(context.Request))
+            if (IsGetOrHead(context.Request) && context.Request.Path.Value is { Length: > 0 } path)
             {
-                await next(context).ConfigureAwait(false);
-                return;
+                if (path.EndsWith(GzipExtension, StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return Task.CompletedTask;
+                }
+
+                TrySelectPrecompressed(context, fileProvider, baseContentTypes, path);
             }
 
-            var path = context.Request.Path.Value;
-            if (string.IsNullOrEmpty(path))
-            {
-                await next(context).ConfigureAwait(false);
-                return;
-            }
-
-            if (path.EndsWith(GzipExtension, StringComparison.OrdinalIgnoreCase))
-            {
-                context.Response.StatusCode = StatusCodes.Status404NotFound;
-                return;
-            }
-
-            TrySelectPrecompressed(context, fileProvider, baseContentTypes, path);
-            await next(context).ConfigureAwait(false);
+            return next(context);
         });
 
         var staticFileOptions = new StaticFileOptions
@@ -109,7 +100,7 @@ internal static class HostingCompressionExtensions
     private static void PrepareStaticFileResponse(StaticFileResponseContext context)
     {
         var headers = context.Context.Response.Headers;
-        headers.CacheControl = HasPositiveVersion(context.Context.Request.Query)
+        headers.CacheControl = HasNonZeroVersion(context.Context.Request.Query)
             ? ImmutableCacheControl
             : RevalidateCacheControl;
 
@@ -124,16 +115,16 @@ internal static class HostingCompressionExtensions
         }
     }
 
-    private static bool HasPositiveVersion(IQueryCollection query)
+    private static bool HasNonZeroVersion(IQueryCollection query)
     {
         if (!query.TryGetValue("v", out var version))
         {
             return false;
         }
 
-        var text = version.ToString();
-        return !string.IsNullOrWhiteSpace(text)
-            && !string.Equals(text, "0", StringComparison.Ordinal);
+        return version.Any(static value =>
+            !string.IsNullOrWhiteSpace(value)
+            && !string.Equals(value.Trim(), "0", StringComparison.Ordinal));
     }
 
     private static void AppendVaryAcceptEncoding(IHeaderDictionary headers)

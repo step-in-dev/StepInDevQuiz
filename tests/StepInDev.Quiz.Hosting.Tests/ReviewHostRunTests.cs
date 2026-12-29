@@ -3,8 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Attempts;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Hosting.Tests;
 
@@ -85,140 +83,63 @@ public sealed class ReviewHostRunTests
 
     private static async Task<SeededRuns> SeedTwoRunsAsync(ReviewHostFactory factory)
     {
-        var questionId = Guid.NewGuid();
-        var correctId = Guid.NewGuid();
-        var wrongId = Guid.NewGuid();
-        Guid quizId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-            quizId = await quizService.Create();
-            var existing = await quizService.GetById(quizId);
-            var now = DateTimeOffset.UtcNow;
-            await quizService.Save(new QuizContent(
-                quizId,
-                "Арифметика",
-                existing.Code,
+        var seeded = await HostingQuizSeed.ArithmeticQuizAsync(factory.Services);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
+        var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
+        var quiz = await quizzes.GetById(seeded.QuizId) ?? throw new InvalidOperationException();
+        var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
+        var now = DateTimeOffset.UtcNow;
+
+        var firstRunId = (await runs.EnsureActiveRun(seeded.QuizId, now)).Id;
+        await HostingQuizSeed.AddSubmittedAttemptAsync(
+            attempts,
+            new HostingQuizSeed.SeededSubmittedAttempt(
+                seeded.QuizId,
+                firstRunId,
                 now,
-                now,
-                [
-                    new QuestionContent(
-                        questionId,
-                        "2 + 2?",
-                        QuestionType.SingleChoice,
-                        string.Empty,
-                        [
-                            new ChoiceContent(correctId, "4", true),
-                            new ChoiceContent(wrongId, "5", false)
-                        ])
-                ]));
-        }
+                snapshot,
+                new QuizSubmission([new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)]),
+                new QuizGrade(1, 1, [new QuestionGrade(seeded.QuestionId, true)])));
 
-        Guid firstRunId;
-        Guid secondRunId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
-            var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
-            var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
-            var quiz = await quizzes.GetById(quizId) ?? throw new InvalidOperationException();
-            var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
-            var now = DateTimeOffset.UtcNow;
+        var secondRunId = (await runs.StartNewRun(seeded.QuizId, "5 «Б»", now.AddMinutes(1))).Id;
+        await HostingQuizSeed.AddSubmittedAttemptAsync(
+            attempts,
+            new HostingQuizSeed.SeededSubmittedAttempt(
+                seeded.QuizId,
+                secondRunId,
+                now.AddMinutes(1),
+                snapshot,
+                new QuizSubmission([new SubmittedAnswer(seeded.QuestionId, [seeded.WrongId], null)]),
+                new QuizGrade(0, 1, [new QuestionGrade(seeded.QuestionId, false)])));
 
-            firstRunId = (await runs.EnsureActiveRun(quizId, now)).Id;
-            await AddSubmittedAsync(
-                attempts, quizId, firstRunId, now, snapshot,
-                new QuizSubmission([new SubmittedAnswer(questionId, [correctId], null)]),
-                new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]));
-
-            secondRunId = (await runs.StartNewRun(quizId, "5 «Б»", now.AddMinutes(1))).Id;
-            await AddSubmittedAsync(
-                attempts, quizId, secondRunId, now.AddMinutes(1), snapshot,
-                new QuizSubmission([new SubmittedAnswer(questionId, [wrongId], null)]),
-                new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]));
-        }
-
-        return new SeededRuns(quizId, firstRunId, secondRunId);
+        return new SeededRuns(seeded.QuizId, firstRunId, secondRunId);
     }
 
     private static async Task<(Guid QuizId, Guid RunId, string ImageId)> SeedQuizWithImageAndRunAsync(
         ReviewHostFactory factory)
     {
-        var questionId = Guid.NewGuid();
-        Guid quizId;
-        string imageId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-            var images = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
-            var stored = await images.Store(Convert.FromBase64String(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
-            imageId = stored.Id;
-            quizId = await quizService.Create();
-            var existing = await quizService.GetById(quizId);
-            var now = DateTimeOffset.UtcNow;
-            await quizService.Save(new QuizContent(
-                quizId,
-                "Рисунок",
-                existing.Code,
+        var seeded = await HostingQuizSeed.QuizWithImageAsync(factory.Services);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
+        var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
+        var quiz = await quizzes.GetById(seeded.QuizId) ?? throw new InvalidOperationException();
+        var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
+        var now = DateTimeOffset.UtcNow;
+        var runId = (await runs.EnsureActiveRun(seeded.QuizId, now)).Id;
+        await HostingQuizSeed.AddSubmittedAttemptAsync(
+            attempts,
+            new HostingQuizSeed.SeededSubmittedAttempt(
+                seeded.QuizId,
+                runId,
                 now,
-                now,
-                [
-                    new QuestionContent(
-                        questionId,
-                        "Что изображено?",
-                        QuestionType.OpenText,
-                        "точка",
-                        [],
-                        ImageId: imageId)
-                ]));
-        }
+                snapshot,
+                new QuizSubmission([new SubmittedAnswer(seeded.QuestionId, null, "точка")]),
+                new QuizGrade(1, 1, [new QuestionGrade(seeded.QuestionId, true)]),
+                FullName: "Ann"));
 
-        Guid runId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
-            var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
-            var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
-            var quiz = await quizzes.GetById(quizId) ?? throw new InvalidOperationException();
-            var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
-            var now = DateTimeOffset.UtcNow;
-            runId = (await runs.EnsureActiveRun(quizId, now)).Id;
-            var attempt = QuizAttempt.Open(quizId, "Ann", now);
-            attempt.AssignRun(runId);
-            var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "точка")]);
-            var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
-            attempt.Submit(new QuizAttemptProgress(
-                1,
-                1,
-                JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
-                JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
-                JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-                now));
-            await attempts.Add(attempt);
-        }
-
-        return (quizId, runId, imageId);
-    }
-
-    private static async Task AddSubmittedAsync(
-        IQuizAttemptRepository attempts,
-        Guid quizId,
-        Guid runId,
-        DateTimeOffset at,
-        QuizSnapshot snapshot,
-        QuizSubmission submission,
-        QuizGrade grade)
-    {
-        var attempt = QuizAttempt.Open(quizId, "Student", at);
-        attempt.AssignRun(runId);
-        attempt.Submit(new QuizAttemptProgress(
-            grade.Correct,
-            1,
-            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
-            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
-            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-            at.AddSeconds(30)));
-        await attempts.Add(attempt);
+        return (seeded.QuizId, runId, seeded.ImageId);
     }
 }

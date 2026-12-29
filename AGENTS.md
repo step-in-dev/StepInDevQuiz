@@ -54,7 +54,7 @@ Keep responsibilities on the right side of each boundary (enforced structurally 
 ## Student player and .NET contract sync
 
 - `frontend/stepindev-quiz-player/src/attempt-limits.ts` is generated from `QuizAttemptLimits.cs` / `QuizLimits.cs` / `CrosswordLimits.cs`. After changing limits in C#, run `corepack npm run sync-limits` (or `corepack npm run build`, which runs it) in `frontend/stepindev-quiz-player`.
-- Rebuild the player (`corepack npm run build`) before running or testing host/desktop static asset serving so `player.iife.js`, `shell.css`, and `page-chrome.css` are up to date.
+- Rebuild the player (`corepack npm run build`) before running or testing host/desktop static asset serving so `player.iife.js`, `player.iife.js.gz`, `shell.css`, and `page-chrome.css` are up to date.
 
 ## User-facing language and copy
 
