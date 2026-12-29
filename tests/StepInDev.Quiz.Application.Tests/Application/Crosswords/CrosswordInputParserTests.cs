@@ -101,6 +101,15 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void Parse_UnspacedEmDashWithOnlySeparators_DoesNotTreatAsIdentifier()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("-—-");
+
+        Assert.That(inspection.WordsNeedingClue, Is.Empty);
+        Assert.That(inspection.Errors, Has.Exactly(1).Items);
+    }
+
+    [Test]
     public void Parse_MissingDescription_ReportsLineError()
     {
         var result = CrosswordInputParser.Parse("кот");

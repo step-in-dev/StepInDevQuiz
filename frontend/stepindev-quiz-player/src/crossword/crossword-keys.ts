@@ -30,7 +30,7 @@ export function typeInto(state: CrosswordPlayState, raw: string): CrosswordPlayS
   return next;
 }
 
-export function sameTypedText(left: string, right: string, foldYoToE = true): boolean {
+export function sameTypedText(left: string, right: string, foldYoToE: boolean): boolean {
   const expected = typedText(left, foldYoToE);
   return expected.length > 0 && expected === typedText(right, foldYoToE);
 }

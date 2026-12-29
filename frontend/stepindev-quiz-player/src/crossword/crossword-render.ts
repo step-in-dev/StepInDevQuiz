@@ -139,6 +139,11 @@ export function renderCrossword(
     isComposing = true;
   };
 
+  const commitInsert = (raw: string): void => {
+    rememberInsert(raw);
+    commit(typeInto(current, raw));
+  };
+
   const onCompositionEnd = (event: CompositionEvent): void => {
     isComposing = false;
     const composed = event.data;
@@ -148,8 +153,7 @@ export function renderCrossword(
       return;
     }
 
-    rememberInsert(composed);
-    commit(typeInto(current, composed));
+    commitInsert(composed);
   };
 
   const onBeforeInput = (event: InputEvent): void => {
@@ -164,8 +168,7 @@ export function renderCrossword(
 
     if (event.inputType.startsWith('insert') && event.data) {
       event.preventDefault();
-      rememberInsert(event.data);
-      commit(typeInto(current, event.data));
+      commitInsert(event.data);
       return;
     }
 

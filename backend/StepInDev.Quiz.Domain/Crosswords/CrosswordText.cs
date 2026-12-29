@@ -64,16 +64,22 @@ public static class CrosswordText
         return answer.Length > CrosswordLimits.MaxWordLength ? CrosswordAnswerError.TooLong : null;
     }
 
+    public static string FormatAnswerRuleMessage(CrosswordAnswerError error) =>
+        error switch
+        {
+            CrosswordAnswerError.InvalidChars => "может содержать только буквы, цифры, дефис и апостроф.",
+            CrosswordAnswerError.NoEditableChar => "должно содержать хотя бы одну букву или цифру.",
+            CrosswordAnswerError.TooShort => $"слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
+            CrosswordAnswerError.TooLong => $"слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
+            _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
+        };
+
     public static string FormatAnswerError(string answer, CrosswordAnswerError error, string emptyMessage) =>
         error switch
         {
             CrosswordAnswerError.Empty => emptyMessage,
             CrosswordAnswerError.ContainsSpace => $"Слово «{answer}» должно быть одним словом без пробелов.",
-            CrosswordAnswerError.InvalidChars => $"Слово «{answer}» может содержать только буквы, цифры, дефис и апостроф.",
-            CrosswordAnswerError.NoEditableChar => $"Слово «{answer}» должно содержать хотя бы одну букву или цифру.",
-            CrosswordAnswerError.TooShort => $"Слово «{answer}» слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
-            CrosswordAnswerError.TooLong => $"Слово «{answer}» слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
-            _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
+            _ => $"Слово «{answer}» {FormatAnswerRuleMessage(error)}"
         };
 
     public static bool IsFixedSeparator(char ch) => ch is '-' or '\'';

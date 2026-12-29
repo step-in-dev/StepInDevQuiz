@@ -150,8 +150,8 @@ public sealed class CrosswordDocxWriterTests
         var tables = word.MainDocumentPart!.Document!.Body!.Elements<Table>().ToList();
         Assert.That(tables, Has.Count.EqualTo(2));
 
-        var blankHyphens = ExtractHyphenCells(tables[0]);
-        var answerHyphens = ExtractHyphenCells(tables[1]);
+        var blankHyphens = ExtractSeparatorCells(tables[0], "-");
+        var answerHyphens = ExtractSeparatorCells(tables[1], "-");
         Assert.That(blankHyphens, Has.Count.EqualTo(1));
         Assert.That(answerHyphens, Has.Count.EqualTo(1));
         Assert.That(ExtractLetterRuns(tables[0]), Is.Empty);
@@ -326,9 +326,6 @@ public sealed class CrosswordDocxWriterTests
 
         return letters;
     }
-
-    private static List<TableCell> ExtractHyphenCells(Table table) =>
-        ExtractSeparatorCells(table, "-");
 
     private static List<TableCell> ExtractSeparatorCells(Table table, string separator) =>
         table.Elements<TableRow>()

@@ -1,36 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CROSSWORD_TAG } from '../constants';
-import { jsonResponse, stubFetch, waitFor } from '../test/player-harness';
-import type { CrosswordDocument } from './crossword-document';
-import { defineCrosswordElement } from './crossword-element';
+import type { CrosswordDocument } from '../crossword/crossword-document';
+import { defineCrosswordElement } from '../crossword/crossword-element';
+import { mountCrossword, readCrosswordLetters, typeLetters } from '../test/crossword-harness';
+import { clearPlayerDom, waitFor } from '../test/player-harness';
 
 defineCrosswordElement();
 
-afterEach(() => {
-  document.body.innerHTML = '';
-  sessionStorage.clear();
-  localStorage.clear();
-});
-
-async function mountCrossword(doc: CrosswordDocument): Promise<{
-  root: ShadowRoot;
-  input: HTMLInputElement;
-}> {
-  stubFetch(async () => jsonResponse(doc));
-  const element = document.createElement(CROSSWORD_TAG);
-  element.setAttribute('src', '/api/crosswords/MULTI1');
-  document.body.append(element);
-  await waitFor(
-    () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
-  );
-  const root = element.shadowRoot!;
-  const input = root.querySelector('.letter-input') as HTMLInputElement;
-  return { root, input };
-}
-
-function readLetters(root: ShadowRoot): string[] {
-  return [...root.querySelectorAll('.cell-letter')].map((node) => node.textContent ?? '');
-}
+afterEach(clearPlayerDom);
 
 describe('stepindev-crossword multilingual input', () => {
   it('commits dead-key accented vowel once without echoing trailing input', async () => {
@@ -73,17 +49,12 @@ describe('stepindev-crossword multilingual input', () => {
       }),
     );
     input.value = 'ó';
-    input.dispatchEvent(
-      new CompositionEvent('compositionend', {
-        data: 'ó',
-        bubbles: true,
-      }),
-    );
+    input.dispatchEvent(new CompositionEvent('compositionend', { data: 'ó', bubbles: true }));
     // Trailing echo input event should be suppressed by pending insert tracking.
     input.value = 'ó';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
-    expect(readLetters(root)).toEqual(['O', '', '']);
+    expect(readCrosswordLetters(root)).toEqual(['O', '', '']);
   });
 
   it('commits dead-key Ñ once', async () => {
@@ -106,16 +77,11 @@ describe('stepindev-crossword multilingual input', () => {
         bubbles: true,
       }),
     );
-    input.dispatchEvent(
-      new CompositionEvent('compositionend', {
-        data: 'ñ',
-        bubbles: true,
-      }),
-    );
+    input.dispatchEvent(new CompositionEvent('compositionend', { data: 'ñ', bubbles: true }));
     input.value = 'ñ';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
-    expect(readLetters(root)).toEqual(['Ñ', '']);
+    expect(readCrosswordLetters(root)).toEqual(['Ñ', '']);
   });
 
   it('ignores Backspace, Space, and navigation keys during active composition', async () => {
@@ -129,15 +95,8 @@ describe('stepindev-crossword multilingual input', () => {
     };
     const { root, input } = await mountCrossword(doc);
 
-    input.dispatchEvent(
-      new InputEvent('beforeinput', {
-        inputType: 'insertText',
-        data: 'к',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-    expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
+    typeLetters(root, ['к']);
+    expect(readCrosswordLetters(root).slice(0, 3)).toEqual(['К', '', '']);
 
     input.dispatchEvent(new Event('compositionstart', { bubbles: true }));
     for (const key of ['Backspace', ' ', 'ArrowRight', 'Tab']) {
@@ -157,7 +116,7 @@ describe('stepindev-crossword multilingual input', () => {
     input.value = 'а';
     input.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
 
-    expect(readLetters(root).slice(0, 3)).toEqual(['К', '', '']);
+    expect(readCrosswordLetters(root).slice(0, 3)).toEqual(['К', '', '']);
     const cursor = root.querySelector('.cell.cursor') as HTMLElement | null;
     expect(cursor?.dataset.row).toBe('0');
     expect(cursor?.dataset.column).toBe('1');
@@ -172,18 +131,11 @@ describe('stepindev-crossword multilingual input', () => {
       across: [{ number: 1, row: 0, column: 0, answer: 'ÑO', clue: 'test' }],
       down: [],
     };
-    const { root, input } = await mountCrossword(doc);
+    const { root } = await mountCrossword(doc);
 
-    input.dispatchEvent(
-      new InputEvent('beforeinput', {
-        inputType: 'insertText',
-        data: 'n\u0303o\u0301',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    typeLetters(root, ['n\u0303o\u0301']);
 
-    expect(readLetters(root)).toEqual(['Ñ', 'O']);
+    expect(readCrosswordLetters(root)).toEqual(['Ñ', 'O']);
   });
 
   it('skips pre-filled apostrophe cell seamlessly when typing', async () => {
@@ -195,26 +147,17 @@ describe('stepindev-crossword multilingual input', () => {
       across: [{ number: 1, row: 0, column: 0, answer: "КАМП'ЮТАР", clue: 'прылада' }],
       down: [],
     };
-    const { root, input } = await mountCrossword(doc);
+    const { root } = await mountCrossword(doc);
 
     const aposCell = root.querySelector('.cell[data-row="0"][data-column="4"]');
     expect(aposCell?.classList.contains('fixed')).toBe(true);
     expect(aposCell?.querySelector('.cell-letter')?.textContent).toBe("'");
 
-    for (const ch of ['к', 'а', 'м', 'п', 'ю', 'т', 'а', 'р']) {
-      input.dispatchEvent(
-        new InputEvent('beforeinput', {
-          inputType: 'insertText',
-          data: ch,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    }
+    typeLetters(root, ['к', 'а', 'м', 'п', 'ю', 'т', 'а', 'р']);
 
     await waitFor(
       () => root.querySelector('.status:not([hidden])')?.textContent === 'Кроссворд разгадан!',
     );
-    expect(readLetters(root)).toEqual(['К', 'А', 'М', 'П', "'", 'Ю', 'Т', 'А', 'Р']);
+    expect(readCrosswordLetters(root)).toEqual(['К', 'А', 'М', 'П', "'", 'Ю', 'Т', 'А', 'Р']);
   });
 });

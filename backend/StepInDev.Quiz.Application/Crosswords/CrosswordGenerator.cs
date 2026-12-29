@@ -174,7 +174,7 @@ public static partial class CrosswordGenerator
         int attempt,
         int[] overlapScores)
     {
-        var slots = canonical.Select(slot => new WordSlot(slot.Answer, slot.Clue)).ToList();
+        var slots = CloneSlots(canonical);
         if (attempt > 0 && slots.Count > 1)
         {
             var seedIndex = WeightedSeedIndex(overlapScores, random);

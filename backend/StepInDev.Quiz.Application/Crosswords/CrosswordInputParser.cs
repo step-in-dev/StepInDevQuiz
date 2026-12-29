@@ -284,11 +284,7 @@ public static class CrosswordInputParser
         {
             CrosswordAnswerError.Empty => $"Строка {lineNumber}: пустое слово.",
             CrosswordAnswerError.ContainsSpace => $"Строка {lineNumber}: ответ должен быть одним словом без пробелов.",
-            CrosswordAnswerError.InvalidChars => $"Строка {lineNumber}: слово может содержать только буквы, цифры, дефис и апостроф.",
-            CrosswordAnswerError.NoEditableChar => $"Строка {lineNumber}: слово должно содержать хотя бы одну букву или цифру.",
-            CrosswordAnswerError.TooShort => $"Строка {lineNumber}: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.",
-            CrosswordAnswerError.TooLong => $"Строка {lineNumber}: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.",
-            _ => throw new ArgumentOutOfRangeException(nameof(error), error, null)
+            _ => $"Строка {lineNumber}: слово {CrosswordText.FormatAnswerRuleMessage(error)}"
         };
 
     private static bool TrySplit(string line, out string answer, out string clue)
@@ -344,10 +340,7 @@ public static class CrosswordInputParser
         }
 
         var joined = CrosswordText.NormalizeAnswer(left + "-" + right);
-        if (joined.Contains(' ', StringComparison.Ordinal)
-            || joined.Length < CrosswordLimits.MinWordLength
-            || joined.Length > CrosswordLimits.MaxWordLength
-            || !joined.All(CrosswordText.IsAllowedAnswerChar))
+        if (CrosswordText.ValidateAnswer(joined) is not null)
         {
             return false;
         }

@@ -38,7 +38,7 @@ export function normalizeTypedChar(raw: string, foldYoToE = true): string | null
 
   ch = SPANISH_VOWEL_FOLDS[ch] ?? ch;
 
-  if (/^\p{L}$/u.test(ch) || /^[0-9]$/.test(ch)) {
+  if (/^[\p{L}0-9]$/u.test(ch)) {
     return ch;
   }
 

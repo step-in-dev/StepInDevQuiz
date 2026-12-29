@@ -53,19 +53,6 @@
       }
     },
     {
-      "includes": ["src/crossword/crossword-element.spec.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": { "maxLines": 619 }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["src/crossword/crossword-state.ts"],
       "linter": {
         "rules": {

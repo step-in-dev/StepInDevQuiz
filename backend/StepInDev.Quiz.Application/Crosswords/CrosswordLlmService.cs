@@ -306,12 +306,12 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             return false;
         }
 
-        if (ch != '\'')
+        if (!CrosswordText.IsFixedSeparator(ch))
         {
             return true;
         }
 
-        // Treat word-internal apostrophes (can't, комп'ютар) as part of the word, not as quotes ('loop').
+        // Treat word-internal apostrophes and hyphens (can't, комп'ютар, по-разному) as part of the word, not as quotes ('loop').
         var neighbor = index + step;
         return neighbor < 0
             || neighbor >= text.Length

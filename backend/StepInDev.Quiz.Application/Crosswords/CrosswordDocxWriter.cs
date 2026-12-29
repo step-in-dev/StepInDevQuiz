@@ -312,6 +312,16 @@ public static class CrosswordDocxWriter
             ComplexScript = BodyFont,
             EastAsia = BodyFont
         });
+        if (bold)
+        {
+            runProperties.AppendChild(new Bold());
+        }
+
+        if (!includeSpellcheckLanguage)
+        {
+            runProperties.AppendChild(new NoProof());
+        }
+
         runProperties.AppendChild(new FontSize { Val = fontSize });
         runProperties.AppendChild(new FontSizeComplexScript { Val = fontSize });
         if (includeSpellcheckLanguage)
@@ -322,14 +332,6 @@ public static class CrosswordDocxWriter
                 EastAsia = DocumentLanguage,
                 Bidi = DocumentLanguage
             });
-        }
-        else
-        {
-            runProperties.AppendChild(new NoProof());
-        }
-        if (bold)
-        {
-            runProperties.AppendChild(new Bold());
         }
 
         run.AppendChild(runProperties);

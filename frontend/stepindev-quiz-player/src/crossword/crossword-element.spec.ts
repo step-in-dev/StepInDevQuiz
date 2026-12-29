@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CROSSWORD_TAG } from '../constants';
-import { jsonResponse, stubFetch, waitFor } from '../test/player-harness';
+import { mountCrossword, readCrosswordLetters, typeLetters } from '../test/crossword-harness';
+import { clearPlayerDom, jsonResponse, stubFetch, waitFor } from '../test/player-harness';
 import type { CrosswordDocument } from './crossword-document';
 import { defineCrosswordElement } from './crossword-element';
 import { lettersStorageKey } from './crossword-state';
@@ -25,11 +26,7 @@ const crossing: CrosswordDocument = {
   down: [{ number: 2, row: 0, column: 0, answer: 'КИТ', clue: 'млекопитающее' }],
 };
 
-afterEach(() => {
-  document.body.innerHTML = '';
-  sessionStorage.clear();
-  localStorage.clear();
-});
+afterEach(clearPlayerDom);
 
 describe('stepindev-crossword', () => {
   it('fetches, renders, accepts typing, and shows completion', async () => {
@@ -60,32 +57,14 @@ describe('stepindev-crossword', () => {
   });
 
   it('types a letter once when keydown bubbles from the input', async () => {
-    stubFetch(async () => jsonResponse(sample));
+    const { root, input } = await mountCrossword(sample, '/api/crosswords/ABCDEF');
 
-    const element = document.createElement(CROSSWORD_TAG);
-    element.setAttribute('src', '/api/crosswords/ABCDEF');
-    document.body.append(element);
-    await waitFor(
-      () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
-    );
-
-    const input = element.shadowRoot?.querySelector('.letter-input');
-    input?.dispatchEvent(
+    input.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'к', bubbles: true, cancelable: true }),
     );
-    input?.dispatchEvent(
-      new InputEvent('beforeinput', {
-        inputType: 'insertText',
-        data: 'к',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    typeLetters(root, ['к']);
 
-    const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
-      (node) => node.textContent,
-    );
-    expect(letters).toEqual(['К', '', '']);
+    expect(readCrosswordLetters(root)).toEqual(['К', '', '']);
   });
 
   it('does not type twice when beforeinput data and input.value both carry the letter', async () => {
@@ -602,17 +581,3 @@ describe('stepindev-crossword', () => {
     expect(sheet).toContain('--inline-bg');
   });
 });
-
-function typeLetters(root: ShadowRoot | null | undefined, keys: string[]): void {
-  const input = root?.querySelector('.letter-input');
-  for (const key of keys) {
-    input?.dispatchEvent(
-      new InputEvent('beforeinput', {
-        inputType: 'insertText',
-        data: key,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-  }
-}
