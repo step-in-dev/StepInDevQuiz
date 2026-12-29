@@ -380,25 +380,20 @@ public sealed class CrosswordGeneratorTests
 
     private static readonly string[] ExpectedSpanishAnswers = ["ARBOL", "CASA"];
 
-    [Test]
-    public void Generate_WordsSharingOnlyApostropheOrHyphen_DoNotCrossOnSeparator()
+    [TestCase("АБ'ЁМ", "В'ЮЦЬ")]
+    [TestCase("АБ’ЁМ", "В’ЮЦЬ")]
+    [TestCase("АБ-ЁМ", "В-ЮЦЬ")]
+    public void Generate_WordsSharingOnlyFixedSeparator_DoNotCrossOnSeparator(string first, string second)
     {
-        var aposEntries = new[]
-        {
-            new CrosswordEntry("АБ'ЁМ", "велічыня"),
-            new CrosswordEntry("В'ЮЦЬ", "плятуць")
-        };
-        var aposResult = CrosswordGenerator.Generate(aposEntries, new Random(1));
-        Assert.That(aposResult.Layout.PlacedCount, Is.EqualTo(1));
+        var result = CrosswordGenerator.Generate(
+            [new CrosswordEntry(first, "первое"), new CrosswordEntry(second, "второе")],
+            new Random(1));
+        Assert.That(result.Layout.PlacedCount, Is.EqualTo(1));
+    }
 
-        var typographicAposEntries = new[]
-        {
-            new CrosswordEntry("АБ’ЁМ", "велічыня"),
-            new CrosswordEntry("В’ЮЦЬ", "плятуць")
-        };
-        var typographicAposResult = CrosswordGenerator.Generate(typographicAposEntries, new Random(1));
-        Assert.That(typographicAposResult.Layout.PlacedCount, Is.EqualTo(1));
-
+    [Test]
+    public void Generate_HyphenatedWordsSharingLetters_DoNotCrossOnHyphen()
+    {
         var hyphenEntries = new[]
         {
             new CrosswordEntry("ЧАТ-БОТ", "ассистент"),

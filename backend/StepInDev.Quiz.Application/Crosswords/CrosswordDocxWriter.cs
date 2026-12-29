@@ -41,7 +41,7 @@ public static class CrosswordDocxWriter
             wordDocument.AppendChild(body);
             main.Document = wordDocument;
 
-            var displayTitle = string.IsNullOrWhiteSpace(title) ? "Кроссворд" : title.Trim();
+            var displayTitle = CrosswordText.DisplayTitle(title);
             body.AppendChild(CreateTextParagraph(displayTitle, bold: true, fontSize: TitleFontSize));
             body.AppendChild(CreateEmptyParagraph());
 

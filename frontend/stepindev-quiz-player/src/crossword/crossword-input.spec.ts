@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CrosswordDocument } from '../crossword/crossword-document';
-import { defineCrosswordElement } from '../crossword/crossword-element';
 import { mountCrossword, readCrosswordLetters, typeLetters } from '../test/crossword-harness';
 import { clearPlayerDom, waitFor } from '../test/player-harness';
+import type { CrosswordDocument } from './crossword-document';
+import { defineCrosswordElement } from './crossword-element';
 
 defineCrosswordElement();
 

@@ -346,11 +346,6 @@ public static class CrosswordInputParser
         }
 
         var suffix = CrosswordText.NormalizeAnswer(right);
-        return suffix.Length == 1
-            || (char.IsAsciiDigit(suffix[0]) && suffix.All(CrosswordText.IsAllowedAnswerChar));
+        return suffix.Length == 1 || (suffix.Length > 0 && char.IsAsciiDigit(suffix[0]));
     }
-
-    internal static string NormalizeAnswer(string raw) => CrosswordText.NormalizeAnswer(raw);
-
-    internal static string NormalizeClue(string raw) => CrosswordText.NormalizeClue(raw);
 }

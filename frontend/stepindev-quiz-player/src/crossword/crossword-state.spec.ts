@@ -269,6 +269,11 @@ describe('crossword state', () => {
     state = check(state);
     expect(state.marks[3]![1]).toBe('correct');
     expect(isComplete(state)).toBe(true);
+
+    persistLetters(state);
+    const restored = createCrosswordState(belarusian, readStoredLetters(belarusian));
+    expect(restored.letters[3]![1]).toBe('Ё');
+    expect(isComplete(restored)).toBe(true);
   });
 
   it('folds typed Ё to Е when crossword has no Ё', () => {

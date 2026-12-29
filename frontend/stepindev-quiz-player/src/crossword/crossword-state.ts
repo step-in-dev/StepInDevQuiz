@@ -298,14 +298,8 @@ export function clickCell(
     return state;
   }
 
+  const direction = resolveCellDirection(cell, state.direction);
   if (cell.fixed) {
-    const direction: CrosswordDirection =
-      (state.direction === 'across' && cell.acrossNumber !== null) ||
-      (state.direction === 'down' && cell.downNumber !== null)
-        ? state.direction
-        : cell.acrossNumber !== null
-          ? 'across'
-          : 'down';
     const word = wordAt(state, { row, column }, direction);
     const cursor = word
       ? (firstEmptyEditable(state, word) ?? firstEditableInWord(state, word) ?? state.cursor)
@@ -317,16 +311,17 @@ export function clickCell(
     return toggleDirection(state);
   }
 
-  const keepDirection =
-    (state.direction === 'across' && cell.acrossNumber !== null) ||
-    (state.direction === 'down' && cell.downNumber !== null);
-  const direction: CrosswordDirection = keepDirection
-    ? state.direction
-    : cell.acrossNumber !== null
-      ? 'across'
-      : 'down';
-
   return { ...state, cursor: { row, column }, direction };
+}
+
+function resolveCellDirection(
+  cell: GridCell,
+  currentDirection: CrosswordDirection,
+): CrosswordDirection {
+  const keepDirection =
+    (currentDirection === 'across' && cell.acrossNumber !== null) ||
+    (currentDirection === 'down' && cell.downNumber !== null);
+  return keepDirection ? currentDirection : cell.acrossNumber !== null ? 'across' : 'down';
 }
 
 export function selectWord(

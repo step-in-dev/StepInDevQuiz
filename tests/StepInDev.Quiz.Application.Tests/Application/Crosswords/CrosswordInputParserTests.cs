@@ -219,6 +219,15 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void Parse_UnspacedEmDashTrailingSpace_ReportsEmptyDescriptionWithoutCrashing()
+    {
+        var result = CrosswordInputParser.Parse("КОТ— ");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(result.Errors[0], Is.EqualTo("Строка 1: пустое описание."));
+    }
+
+    [Test]
     public void Parse_UnspacedTrailingEmDash_ReportsEmptyDescription()
     {
         var result = CrosswordInputParser.Parse("процессор—");
