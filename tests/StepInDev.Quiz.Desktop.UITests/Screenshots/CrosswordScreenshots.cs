@@ -293,17 +293,11 @@ public sealed class CrosswordScreenshots
     }
 
     [AvaloniaTest]
-    public async Task CrosswordWorkspace_BuiltInSelected()
+    public async Task CrosswordWorkspace_EmptyState()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.CrosswordWorkspace;
         await workspace.LoadAsync();
-        var firstItem = workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .First()
-            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
-            .First();
-        await workspace.SelectBuiltInNodeAsync(firstItem);
 
         var window = new Window
         {
@@ -314,79 +308,34 @@ public sealed class CrosswordScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(workspace.SelectedDetails, Is.Not.Null);
-        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-workspace-builtin"));
+        Assert.That(workspace.ShowCustomEmptyState, Is.True);
+        var emptyState = window.GetVisualDescendants().OfType<LibraryEmptyStateView>().Single();
+        Assert.That(emptyState.IsVisible, Is.True);
+        Assert.That(emptyState.Title, Is.EqualTo("Пока нет кроссвордов"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-workspace-empty"));
     }
 
     [AvaloniaTest]
-    public async Task CrosswordDetails_BuiltInMoreMenu_ShowsOnlyCopyUrl()
+    public async Task QuizWorkspace_EmptyState()
     {
         using var host = new EditorTestHost();
-        var workspace = host.Shell.CrosswordWorkspace;
+        await host.QuizService.Delete(host.Seed.Id);
+        var workspace = host.Shell.QuizWorkspace;
         await workspace.LoadAsync();
-        var firstItem = workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .First()
-            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
-            .First();
-        await workspace.SelectBuiltInNodeAsync(firstItem);
 
         var window = new Window
         {
-            Width = 800,
-            Height = 480,
-            Content = new CrosswordDetailsView { DataContext = workspace.SelectedDetails }
+            Width = 1100,
+            Height = 720,
+            Content = new QuizWorkspaceView { DataContext = workspace }
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var moreButton = window.GetVisualDescendants()
-            .OfType<Button>()
-            .Single(button => string.Equals(ToolTip.GetTip(button) as string, "Ещё", StringComparison.Ordinal));
-        var flyout = moreButton.Flyout as MenuFlyout
-            ?? throw new AssertionException("More button should use MenuFlyout");
-
-        flyout.ShowAt(moreButton);
-        Dispatcher.UIThread.RunJobs();
-
-        var headers = flyout.Items
-            .OfType<MenuItem>()
-            .Where(item => item.IsVisible)
-            .Select(item => item.Header?.ToString())
-            .ToList();
-
-        Assert.That(headers, Is.EqualTo(["Копировать адрес"]));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-more-menu"));
-    }
-
-    [AvaloniaTest]
-    public async Task CrosswordDetails_BuiltInNarrowPane()
-    {
-        using var host = new EditorTestHost();
-        var workspace = host.Shell.CrosswordWorkspace;
-        await workspace.LoadAsync();
-        var grade8 = workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .Single(group => group.Title == "8 класс");
-        grade8.IsExpanded = true;
-        var item = grade8.Items
-            .OfType<CrosswordBuiltInItemNodeViewModel>()
-            .Single(node => node.Crossword.Id == "g8-01-algorithms");
-        await workspace.SelectBuiltInNodeAsync(item);
-
-        var window = new Window
-        {
-            Width = 420,
-            Height = 520,
-            Content = new CrosswordDetailsView { DataContext = workspace.SelectedDetails }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.That(workspace.SelectedDetails, Is.Not.Null);
-        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
-        Assert.That(workspace.SelectedDetails.Title, Is.EqualTo("Алгоритмы, условия и циклы"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-builtin-narrow"));
+        Assert.That(workspace.ShowCustomEmptyState, Is.True);
+        var emptyState = window.GetVisualDescendants().OfType<LibraryEmptyStateView>().Single();
+        Assert.That(emptyState.IsVisible, Is.True);
+        Assert.That(emptyState.Title, Is.EqualTo("Пока нет тестов"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "quiz-workspace-empty"));
     }
 }

@@ -70,11 +70,21 @@
                           Background="Transparent" />
 
             <Panel Grid.Column="2">
-                <TextBlock Text="Выберите тест слева"
-                           IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
-                           Opacity="0.7"
-                           VerticalAlignment="Center"
-                           HorizontalAlignment="Center" />
+                <Panel IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}">
+                    <views:LibraryEmptyStateView IsVisible="{Binding ShowCustomEmptyState}"
+                                                 Icon="{StaticResource DocumentIcon}"
+                                                 Title="Пока нет тестов"
+                                                 Description="Создайте тест с нуля, сгенерируйте с помощью ИИ или импортируйте готовый пакет (.sidquiz)."
+                                                 PrimaryActionText="Создать тест"
+                                                 PrimaryActionCommand="{Binding NewQuizCommand}"
+                                                 ImportCommand="{Binding ImportPackageCommand}"
+                                                 OpenPacksCommand="{Binding OpenPacksReleasesCommand}" />
+                    <TextBlock Text="Выберите тест слева"
+                               IsVisible="{Binding !ShowCustomEmptyState}"
+                               Opacity="0.7"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center" />
+                </Panel>
                 <Panel IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <views:QuizEditorView DataContext="{Binding SelectedEditor}" />
                 </Panel>

@@ -152,8 +152,7 @@ public sealed class CrosswordServiceTests
         var crosswords = new FakeCrosswordRepository();
         var joinCodes = new JoinCodeService(
             new FakeJoinCodeRepository(quizzes, crosswords, new FakeTypingTextRepository()),
-            new BuiltInTypingTexts(),
-            new BuiltInCrosswords());
+            new BuiltInTypingTexts());
         await quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
         var service = new CrosswordService(crosswords, time, joinCodes);
 

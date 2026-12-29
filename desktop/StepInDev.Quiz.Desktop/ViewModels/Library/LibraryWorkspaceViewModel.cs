@@ -9,6 +9,8 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 {
+    public const string PacksReleasesUrl = "https://github.com/step-in-dev/StepInDevQuizData/releases";
+
     private bool _suppressCollapsedFolderSave;
     private bool _suppressSearchProjection;
     private readonly LibraryTreeState _tree = new();
@@ -81,6 +83,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         ShellDialogs.PromptTextAsync;
 
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
+
+    internal Func<string, Task> OpenUriAsync { get; set; } = ShellDialogs.OpenUriAsync;
 
     public string SortButtonTooltip => SortOrder switch
     {
@@ -214,6 +218,19 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
+
+    [RelayCommand]
+    private async Task OpenPacksReleasesAsync()
+    {
+        try
+        {
+            await OpenUriAsync(PacksReleasesUrl);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
 
     [RelayCommand]
     private void SetSortOrder(LibrarySortOrder order) => SortOrder = order;

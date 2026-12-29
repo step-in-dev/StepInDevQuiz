@@ -11,7 +11,6 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class CrosswordWorkspaceViewModelTests
 {
     private static readonly string[] ExpectedReorderedTitles = ["Beta", "Zebra"];
-    private static readonly string[] ExpectedBuiltInGrades = ["6 класс", "7 класс", "8 класс"];
 
     [Test]
     public async Task TitleChange_ReordersRootCrosswordAndAutosaves()
@@ -288,121 +287,75 @@ public sealed class CrosswordWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task Load_PopulatesBuiltInGradeGroupsAndOpensReadOnlyDetails()
+    public async Task EmptyLibrary_ShowsCustomEmptyStateUntilItemFolderOrSearchIsPresent()
     {
         using var host = new EditorTestHost();
         var workspace = host.Shell.CrosswordWorkspace;
         await workspace.LoadAsync();
 
-        var groups = workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>().ToList();
-        Assert.That(groups.Select(group => group.Title).ToList(), Is.EqualTo(ExpectedBuiltInGrades));
-        Assert.That(groups[0].IsExpanded, Is.True);
-        Assert.That(groups[1].IsExpanded, Is.False);
-        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(24));
+        Assert.That(workspace.HasBuiltInCatalog, Is.False);
+        Assert.That(workspace.ShowCustomEmptyState, Is.True);
 
-        var firstItem = groups[0].Items.OfType<CrosswordBuiltInItemNodeViewModel>().First();
-        await workspace.SelectBuiltInNodeAsync(firstItem);
-
-        Assert.That(workspace.SelectedDetails, Is.Not.Null);
-        Assert.That(workspace.SelectedDetails!.IsBuiltIn, Is.True);
-        Assert.That(workspace.SelectedDetails.IsCustom, Is.False);
-        Assert.That(workspace.SelectedDetails.GradeLabel, Is.EqualTo("6 класс"));
-        Assert.That(workspace.SelectedDetails.Code, Is.EqualTo(firstItem.Crossword.Code));
-        Assert.That(workspace.SelectedDetails.Preview.HasLayout, Is.True);
-
-        workspace.SelectedDetails.Title = "Изменённое";
-        await workspace.EnsureCurrentSavedAsync();
-        await workspace.SelectedDetails.RegenerateCodeCommand.ExecuteAsync(null);
-        Assert.That(host.CrosswordService.RenameCallCount, Is.EqualTo(0));
-        Assert.That(workspace.SelectedDetails.Code, Is.EqualTo(firstItem.Crossword.Code));
-    }
-
-    [Test]
-    public async Task DuplicateBuiltIn_CreatesEditableCustomCopyAndSelectsIt()
-    {
-        using var host = new EditorTestHost();
-        var workspace = host.Shell.CrosswordWorkspace;
-        await workspace.LoadAsync();
-
-        var firstItem = workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .First()
-            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
-            .First();
-        await workspace.SelectBuiltInNodeAsync(firstItem);
-
-        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
-
-        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(1));
-        Assert.That(workspace.SelectedDetails, Is.Not.Null);
-        Assert.That(workspace.SelectedDetails!.IsCustom, Is.True);
-        Assert.That(workspace.SelectedDetails.IsBuiltIn, Is.False);
-        Assert.That(workspace.SelectedDetails.Title, Is.EqualTo(firstItem.Crossword.Title));
-        Assert.That(workspace.SelectedDetails.Code, Is.Not.EqualTo(firstItem.Crossword.Code));
-        Assert.That(workspace.SelectedDetails.Layout.PlacedCount, Is.EqualTo(firstItem.Crossword.Layout.PlacedCount));
-    }
-
-    [Test]
-    public async Task ExportBuiltInDocx_WritesValidDocxFile()
-    {
-        using var host = new EditorTestHost();
-        var workspace = host.Shell.CrosswordWorkspace;
-        var tempPath = Path.Combine(Path.GetTempPath(), $"builtin-cw-{Guid.NewGuid():N}.docx");
-        workspace.PickSaveDocxPathAsync = _ => Task.FromResult<string?>(tempPath);
-        try
-        {
-            await workspace.LoadAsync();
-            var firstItem = workspace.BuiltInRoots
-                .OfType<LibraryBuiltInGroupNodeViewModel>()
-                .First()
-                .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
-                .First();
-            await workspace.SelectBuiltInNodeAsync(firstItem);
-
-            await workspace.ExportBuiltInDocxCommand.ExecuteAsync(null);
-
-            Assert.That(File.Exists(tempPath), Is.True);
-            Assert.That(new FileInfo(tempPath).Length, Is.GreaterThan(0));
-            Assert.That(host.Notifier.Successes, Does.Contain($"Экспортировано в Word: «{firstItem.Crossword.Title}»"));
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-        }
-    }
-
-    [Test]
-    public async Task Search_FiltersBuiltInCrosswordsByTitleCodeGradeAndSource()
-    {
-        using var host = new EditorTestHost();
-        var workspace = host.Shell.CrosswordWorkspace;
-        await workspace.LoadAsync();
-        var sample = BuiltInItems(workspace).Single(item => item.Crossword.Id == "g8-03-ai").Crossword;
-
-        workspace.SearchText = sample.Title;
-        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Is.EqualTo(new[] { sample.Id }));
-
-        workspace.SearchText = sample.Code.ToLowerInvariant();
-        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Is.EqualTo(new[] { sample.Id }));
-
-        workspace.SearchText = "8 класс";
-        Assert.That(BuiltInItems(workspace), Has.Count.EqualTo(8));
-        Assert.That(BuiltInItems(workspace).All(item => item.Crossword.Grade == 8), Is.True);
-
-        workspace.SearchText = sample.Source;
-        Assert.That(BuiltInItems(workspace).Select(item => item.Crossword.Id), Does.Contain(sample.Id));
-        Assert.That(BuiltInItems(workspace).All(item => item.Crossword.Source.Contains(sample.Source, StringComparison.CurrentCultureIgnoreCase)), Is.True);
+        workspace.SearchText = "алгоритм";
+        Assert.That(workspace.ShowCustomEmptyState, Is.False);
 
         workspace.SearchText = string.Empty;
-        Assert.That(BuiltInItems(workspace), Has.Count.EqualTo(24));
+        Assert.That(workspace.ShowCustomEmptyState, Is.True);
+
+        host.CrosswordService.Seed(CrosswordFixtures.Details("Информатика"));
+        await workspace.LoadAsync();
+        Assert.That(workspace.ShowCustomEmptyState, Is.False);
     }
 
-    private static List<CrosswordBuiltInItemNodeViewModel> BuiltInItems(CrosswordWorkspaceViewModel workspace) =>
-        workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .SelectMany(group => group.Items.OfType<CrosswordBuiltInItemNodeViewModel>())
-            .ToList();
+    [Test]
+    public async Task EmptyLibrary_FolderAloneHidesCustomEmptyState()
+    {
+        using var host = new EditorTestHost();
+        host.CrosswordFolders.Seed(new CrosswordFolderSummary(Guid.NewGuid(), "6 класс", DateTimeOffset.UtcNow));
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        Assert.That(workspace.ShowCustomEmptyState, Is.False);
+    }
+
+    [Test]
+    public async Task OpenPacksReleasesCommand_OpensReleasesUrl_ForQuizzesAndCrosswords()
+    {
+        using var host = new EditorTestHost();
+        var opened = new List<string>();
+        host.Shell.QuizWorkspace.OpenUriAsync = url =>
+        {
+            opened.Add(url);
+            return Task.CompletedTask;
+        };
+        host.Shell.CrosswordWorkspace.OpenUriAsync = url =>
+        {
+            opened.Add(url);
+            return Task.CompletedTask;
+        };
+
+        await host.Shell.QuizWorkspace.OpenPacksReleasesCommand.ExecuteAsync(null);
+        await host.Shell.CrosswordWorkspace.OpenPacksReleasesCommand.ExecuteAsync(null);
+
+        Assert.That(
+            opened,
+            Is.EqualTo(new[]
+            {
+                LibraryWorkspaceViewModel.PacksReleasesUrl,
+                LibraryWorkspaceViewModel.PacksReleasesUrl
+            }));
+    }
+
+    [Test]
+    public async Task OpenPacksReleasesCommand_WhenLaunchFails_NotifiesError()
+    {
+        using var host = new EditorTestHost();
+        host.Shell.CrosswordWorkspace.OpenUriAsync = _ => throw new InvalidOperationException("Нет браузера");
+
+        await host.Shell.CrosswordWorkspace.OpenPacksReleasesCommand.ExecuteAsync(null);
+
+        var errors = host.Notifier.Errors.ToList();
+        Assert.That(errors, Has.Count.EqualTo(1));
+        Assert.That(errors[0], Does.Contain("Нет браузера"));
+    }
 }

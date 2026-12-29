@@ -20,8 +20,8 @@ The teacher runs a single cross-platform desktop application that embeds a local
 
 ### Crosswords & Touch-Typing Tutor
 
-![Built-in Informatics Crosswords](docs/screenshots/desktop-crossword.webp)
-*Crossword library with 24 built-in Grade 6–8 informatics crosswords and interactive grid preview.*
+![Informatics Crosswords Library](docs/screenshots/desktop-crossword.webp)
+*Crossword library with folders, interactive grid preview, and ready-to-import packs.*
 
 ![Student Typing Tutor](docs/screenshots/student-typing-tutor.webp)
 *Strict inline typing tutor with live speed (chars/min), accuracy, wrong-layout detection, finger-zone keyboard, and hand guides.*
@@ -40,11 +40,11 @@ The teacher runs a single cross-platform desktop application that embeds a local
 - **Practice & Control modes:** untimed repeatable practice vs. timed Control mode with question shuffling, custom mark scales, live question progress, focus-loss tracking, and automatic answer recovery after disconnects.
 - **Class groups & error analysis:** organize attempts by class or subgroup, review per-question accuracy, and open a projector-ready class-discussion view on loopback.
 - **Variants, packages & printing:** generate parallel quiz variants, import/export lossless `.sidquiz` packages, and export printable `.docx` sheets with answer keys.
+- **Ready-to-import packs:** download `.sidquiz` and `.sidcross` curriculum packs from [StepInDevQuizData Releases](https://github.com/step-in-dev/StepInDevQuizData/releases).
 
 ### Crosswords
 - **Visual crossword builder:** enter `WORD - clue` lines, auto-generate compact grids, and share via join code for browser solving.
-- **Built-in library:** 24 ready-to-use Grade 6–8 informatics crosswords (can be duplicated and customized).
-- **Import/export:** `.sidcross` packages and printable `.docx` export.
+- **Import/export & ready-to-import packs:** `.sidcross` packages (including Grade 6–8 informatics packs on [StepInDevQuizData Releases](https://github.com/step-in-dev/StepInDevQuizData/releases)) and printable `.docx` export.
 
 ### Touch-Typing Tutor
 - **Built-in courses:** 95 texts across **RU**, **EN**, and **BE**, including a progressive 10-finger touch-typing track.

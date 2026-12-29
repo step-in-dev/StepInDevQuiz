@@ -58,16 +58,6 @@
                                   Command="{Binding DeleteSelectedCommand}" />
                     </ContextMenu>
                 </views:LibraryTreeView.TreeContextMenu>
-                <views:LibraryTreeView.BuiltInContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Экспорт в Word…"
-                                  Command="{Binding ExportBuiltInDocxCommand}"
-                                  IsVisible="{Binding IsBuiltInItemSelected}" />
-                        <MenuItem Header="Дублировать в мои кроссворды"
-                                  Command="{Binding DuplicateBuiltInCommand}"
-                                  IsVisible="{Binding IsBuiltInItemSelected}" />
-                    </ContextMenu>
-                </views:LibraryTreeView.BuiltInContextMenu>
             </views:LibraryTreeView>
 
             <GridSplitter Grid.Column="1"
@@ -75,11 +65,21 @@
                           Background="Transparent" />
 
             <Panel Grid.Column="2">
-                <TextBlock Text="Выберите кроссворд слева"
-                           IsVisible="{Binding SelectedDetails, Converter={x:Static ObjectConverters.IsNull}}"
-                           Opacity="0.7"
-                           VerticalAlignment="Center"
-                           HorizontalAlignment="Center" />
+                <Panel IsVisible="{Binding SelectedDetails, Converter={x:Static ObjectConverters.IsNull}}">
+                    <views:LibraryEmptyStateView IsVisible="{Binding ShowCustomEmptyState}"
+                                                 Icon="{StaticResource GridIcon}"
+                                                 Title="Пока нет кроссвордов"
+                                                 Description="Создайте кроссворд или импортируйте готовый пакет (.sidcross)."
+                                                 PrimaryActionText="Создать кроссворд"
+                                                 PrimaryActionCommand="{Binding NewCrosswordCommand}"
+                                                 ImportCommand="{Binding ImportPackageCommand}"
+                                                 OpenPacksCommand="{Binding OpenPacksReleasesCommand}" />
+                    <TextBlock Text="Выберите кроссворд слева"
+                               IsVisible="{Binding !ShowCustomEmptyState}"
+                               Opacity="0.7"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center" />
+                </Panel>
                 <ContentControl Content="{Binding SelectedDetails}"
                                 IsVisible="{Binding SelectedDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </Panel>

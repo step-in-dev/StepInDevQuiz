@@ -29,15 +29,6 @@
     <EmbeddedResource Include="Typing\BuiltIn\be.json">
       <LogicalName>StepInDev.Quiz.Application.Typing.BuiltIn.be.json</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="Crosswords\BuiltIn\grade6.json">
-      <LogicalName>StepInDev.Quiz.Application.Crosswords.BuiltIn.grade6.json</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Crosswords\BuiltIn\grade7.json">
-      <LogicalName>StepInDev.Quiz.Application.Crosswords.BuiltIn.grade7.json</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Crosswords\BuiltIn\grade8.json">
-      <LogicalName>StepInDev.Quiz.Application.Crosswords.BuiltIn.grade8.json</LogicalName>
-    </EmbeddedResource>
   </ItemGroup>
 
   <!-- Bundle the built-in material packs (materials/) as an embedded zip so

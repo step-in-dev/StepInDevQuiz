@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             x:Class="StepInDev.Quiz.Desktop.Views.LibraryEmptyStateView"
+             x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="Button.empty-state-secondary">
+            <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+        <Style Selector="Button.empty-state-secondary /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.empty-state-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        </Style>
+        <Style Selector="Button.empty-state-secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        </Style>
+        <Style Selector="Button.empty-state-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Button.empty-state-link /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        </Style>
+        <Style Selector="Button.empty-state-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        </Style>
+        <Style Selector="Button.empty-state-link PathIcon">
+            <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="420"
+                Margin="24"
+                Spacing="12">
+        <PathIcon Data="{Binding #Root.Icon}"
+                  Width="36"
+                  Height="36"
+                  Foreground="{StaticResource AppPrimaryBrush}"
+                  Opacity="0.45"
+                  HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding #Root.Title}"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource AppPrimaryBrush}"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding #Root.Description}"
+                   FontSize="13"
+                   Foreground="#5B6B7A"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center"
+                   Margin="0,-4,0,4" />
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Center">
+            <Button Classes="primary"
+                    Content="{Binding #Root.PrimaryActionText}"
+                    Command="{Binding #Root.PrimaryActionCommand}" />
+            <Button Classes="empty-state-secondary"
+                    Command="{Binding #Root.ImportCommand}">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource ArrowImportIcon}"
+                              Width="15"
+                              Height="15"
+                              VerticalAlignment="Center"
+                              Foreground="{StaticResource AppPrimaryBrush}" />
+                    <TextBlock Text="Импортировать пакет…"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+        <Button Classes="empty-state-link"
+                HorizontalAlignment="Center"
+                ToolTip.Tip="{x:Static vm:LibraryWorkspaceViewModel.PacksReleasesUrl}"
+                Command="{Binding #Root.OpenPacksCommand}">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                          Width="13"
+                          Height="13"
+                          VerticalAlignment="Center" />
+                <TextBlock Text="Скачать готовые пакеты"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</UserControl>

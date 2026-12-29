@@ -165,11 +165,16 @@ public sealed class CrosswordDocxWriterTests
     [Test]
     public void Write_ScalesTwentyColumnGridToFitPortraitWidth()
     {
-        var catalog = new BuiltInCrosswords();
-        Assert.That(catalog.TryGetById("g6-08-final", out var wide), Is.True);
-        Assert.That(wide.Layout.Columns, Is.EqualTo(20));
+        var wide = CrosswordLayout.FromPlacements(
+            rows: 1,
+            columns: 20,
+            [
+                new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "АЛГОРИТМ", "План действий"),
+                new CrosswordPlacement(2, 0, 9, CrosswordDirection.Across, "ИНФОРМАТИКА", "Наука об информации")
+            ]);
+        Assert.That(wide.Columns, Is.EqualTo(20));
 
-        var wideBytes = CrosswordDocxWriter.Write(wide.Layout, wide.Title);
+        var wideBytes = CrosswordDocxWriter.Write(wide, "Широкий кроссворд");
         using (var stream = new MemoryStream(wideBytes))
         using (var word = WordprocessingDocument.Open(stream, false))
         {

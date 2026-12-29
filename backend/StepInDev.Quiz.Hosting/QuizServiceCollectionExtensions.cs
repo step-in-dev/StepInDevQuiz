@@ -42,7 +42,6 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<ICrosswordFolderService, CrosswordFolderService>();
         services.AddScoped<ICrosswordPackageService, CrosswordPackageService>();
         services.AddScoped<ICrosswordTakingService, CrosswordTakingService>();
-        services.AddSingleton<IBuiltInCrosswords, BuiltInCrosswords>();
         services.AddSingleton<IBuiltInTypingTexts, BuiltInTypingTexts>();
         services.AddScoped<ITypingTextRepository, EfTypingTextRepository>();
         services.AddScoped<ITypingAttemptRepository, EfTypingAttemptRepository>();

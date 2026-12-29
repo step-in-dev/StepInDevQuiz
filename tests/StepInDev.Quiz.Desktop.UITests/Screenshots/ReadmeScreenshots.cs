@@ -1,11 +1,13 @@
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -60,17 +62,61 @@ public sealed class ReadmeScreenshots
     [AvaloniaTest]
     public async Task Readme_DesktopCrossword()
     {
+        var now = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
         using var host = new EditorTestHost();
         ConfigureRunningServer(host);
 
+        var grade6 = new CrosswordFolderSummary(Guid.NewGuid(), "Информатика 6 класс", now);
+        var grade7 = new CrosswordFolderSummary(Guid.NewGuid(), "Информатика 7 класс", now);
+        var grade8 = new CrosswordFolderSummary(Guid.NewGuid(), "Информатика 8 класс", now);
+        host.CrosswordFolders.Seed(grade6);
+        host.CrosswordFolders.Seed(grade7);
+        host.CrosswordFolders.Seed(grade8);
+
+        var featuredLayout = CrosswordGenerator.Generate(
+            [
+                new CrosswordEntry("АЛГОРИТМ", "Понятное и точное предписание исполнителю"),
+                new CrosswordEntry("ИНФОРМАЦИЯ", "Сведения об окружающем мире"),
+                new CrosswordEntry("КОМПЬЮТЕР", "Устройство для обработки информации"),
+                new CrosswordEntry("МОНИТОР", "Устройство вывода изображения"),
+                new CrosswordEntry("КЛАВИАТУРА", "Устройство ввода текста"),
+                new CrosswordEntry("ПРОГРАММА", "Последовательность команд для компьютера"),
+                new CrosswordEntry("ФАЙЛ", "Поименованная область данных на диске"),
+                new CrosswordEntry("ПАПКА", "Контейнер для хранения файлов"),
+                new CrosswordEntry("ПИКСЕЛЬ", "Наименьший элемент изображения"),
+                new CrosswordEntry("МЫШЬ", "Манипулятор для управления курсором"),
+            ],
+            new Random(42)).Layout;
+        var simpleLayout = CrosswordGenerator.Generate(
+            [
+                new CrosswordEntry("БИТ", "Минимальная единица информации"),
+                new CrosswordEntry("БАЙТ", "Восемь бит"),
+            ],
+            new Random(1)).Layout;
+
+        var featured = new CrosswordDetails(
+            Guid.NewGuid(),
+            "Компьютер и информация",
+            "CW6K4A",
+            grade6.Id,
+            featuredLayout,
+            now,
+            now);
+        host.CrosswordService.Seed(featured);
+        host.CrosswordService.Seed(new CrosswordDetails(
+            Guid.NewGuid(), "Файлы и папки", "CW6F2B", grade6.Id, simpleLayout, now, now));
+        host.CrosswordService.Seed(new CrosswordDetails(
+            Guid.NewGuid(), "Кодирование текста", "CW7C3D", grade7.Id, simpleLayout, now, now));
+        host.CrosswordService.Seed(new CrosswordDetails(
+            Guid.NewGuid(), "Алгоритмы, условия и циклы", "CW8A9E", grade8.Id, simpleLayout, now, now));
+
         var workspace = host.Shell.CrosswordWorkspace;
         await workspace.LoadAsync();
-        var firstItem = workspace.BuiltInRoots
-            .OfType<LibraryBuiltInGroupNodeViewModel>()
-            .First()
-            .Items.OfType<CrosswordBuiltInItemNodeViewModel>()
-            .First();
-        await workspace.SelectBuiltInNodeAsync(firstItem);
+        var featuredNode = workspace.TreeRoots
+            .OfType<LibraryFolderNodeViewModel>()
+            .SelectMany(folder => folder.Items.OfType<CrosswordNodeViewModel>())
+            .Single(node => node.Id == featured.Id);
+        await workspace.SelectNodeAsync(featuredNode);
 
         host.Shell.SelectedSection = WorkspaceSection.Crosswords;
         host.Shell.CurrentPage = workspace;

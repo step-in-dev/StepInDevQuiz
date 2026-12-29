@@ -4,9 +4,6 @@
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              x:Class="StepInDev.Quiz.Desktop.Views.CrosswordDetailsView"
              x:DataType="vm:CrosswordDetailsViewModel">
-    <UserControl.Styles>
-        <StyleInclude Source="/Views/Styles/BuiltInDetailsStyles.axaml" />
-    </UserControl.Styles>
     <DockPanel>
         <Border DockPanel.Dock="Top"
                 Background="{StaticResource AppCardBrush}"
@@ -17,32 +14,11 @@
                 Margin="0,0,0,8">
             <controls:PairWrapPanel Spacing="12"
                                     StretchFirstChild="True">
-                <Panel>
-                    <TextBox Text="{Binding Title}"
-                             PlaceholderText="Кроссворд"
-                             IsVisible="{Binding IsCustom}"
-                             MinWidth="220"
-                             HorizontalAlignment="Stretch"
-                             VerticalAlignment="Center" />
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="10"
-                          MinWidth="220"
-                          HorizontalAlignment="Left"
-                          IsVisible="{Binding IsBuiltIn}"
-                          VerticalAlignment="Center">
-                        <TextBlock Grid.Column="0"
-                                   Text="{Binding Title}"
-                                   FontSize="17"
-                                   FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"
-                                   controls:TrimmedToolTipAssist.IsEnabled="True"
-                                   VerticalAlignment="Center" />
-                        <Border Grid.Column="1"
-                                Classes="builtin-badge">
-                            <TextBlock Text="{Binding GradeLabel}" />
-                        </Border>
-                    </Grid>
-                </Panel>
+                <TextBox Text="{Binding Title}"
+                         PlaceholderText="Кроссворд"
+                         MinWidth="220"
+                         HorizontalAlignment="Stretch"
+                         VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
                             VerticalAlignment="Center">
@@ -72,41 +48,11 @@
                                 <MenuItem Header="Копировать адрес"
                                           Command="{Binding CopyCrosswordUrlCommand}" />
                                 <MenuItem Header="Сменить код"
-                                          Command="{Binding RegenerateCodeCommand}"
-                                          IsVisible="{Binding IsCustom}" />
+                                          Command="{Binding RegenerateCodeCommand}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-            </controls:PairWrapPanel>
-        </Border>
-        <Border DockPanel.Dock="Top"
-                IsVisible="{Binding IsBuiltIn}"
-                Background="{StaticResource AppStripeBrush}"
-                BorderBrush="{StaticResource AppBorderSubtleBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Padding="12,6"
-                Margin="0,0,0,8">
-            <controls:PairWrapPanel Spacing="12"
-                                    StretchFirstChild="True">
-                <TextBlock Text="{Binding BuiltInBannerText}"
-                           MinWidth="200"
-                           Foreground="#4A5568"
-                           TextTrimming="CharacterEllipsis"
-                           controls:TrimmedToolTipAssist.IsEnabled="True"
-                           VerticalAlignment="Center" />
-                <Button Classes="builtin-secondary"
-                        Command="{Binding DuplicateToMyCrosswordsCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="{StaticResource CopyIcon}"
-                                  Width="14"
-                                  Height="14"
-                                  VerticalAlignment="Center" />
-                        <TextBlock Text="Дублировать в мои кроссворды"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
             </controls:PairWrapPanel>
         </Border>
         <controls:CrosswordPreview DataContext="{Binding Preview}" />

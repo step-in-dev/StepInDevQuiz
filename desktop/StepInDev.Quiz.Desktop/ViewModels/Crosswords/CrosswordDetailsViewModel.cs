@@ -10,7 +10,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly CrosswordWorkspaceViewModel _workspace;
-    private readonly DebouncedSaveController? _save;
+    private readonly DebouncedSaveController _save;
     private bool _suppressTitle;
     private bool _dirty;
     private int _editVersion;
@@ -30,7 +30,6 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         Id = details.Id;
         Layout = details.Layout;
-        BuiltInBannerText = string.Empty;
         _savedTitle = details.Title;
         _suppressTitle = true;
         Title = details.Title;
@@ -40,31 +39,6 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         Preview.ApplyLayout(details.Layout);
     }
 
-    public CrosswordDetailsViewModel(
-        MainViewModel shell,
-        CrosswordWorkspaceViewModel workspace,
-        BuiltInCrossword builtIn)
-    {
-        ArgumentNullException.ThrowIfNull(shell);
-        ArgumentNullException.ThrowIfNull(workspace);
-        ArgumentNullException.ThrowIfNull(builtIn);
-
-        _shell = shell;
-        _workspace = workspace;
-        IsBuiltIn = true;
-        BuiltInId = builtIn.Id;
-        GradeLabel = BuiltInCrosswords.GradeLabel(builtIn.Grade);
-        BuiltInBannerText = $"Встроенный кроссворд (только чтение) · {builtIn.Source}";
-        Layout = builtIn.Layout;
-        _savedTitle = builtIn.Title;
-        _suppressTitle = true;
-        Title = builtIn.Title;
-        Code = builtIn.Code;
-        _suppressTitle = false;
-        Preview = new CrosswordPreviewViewModel();
-        Preview.ApplyLayout(builtIn.Layout);
-    }
-
     internal Func<string, Task<bool>>? CopyTextAsync { get; set; }
 
     internal Func<string, Task>? OpenUriAsync { get; set; }
@@ -72,16 +46,6 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     public Guid Id { get; }
-
-    public bool IsBuiltIn { get; }
-
-    public bool IsCustom => !IsBuiltIn;
-
-    public string? BuiltInId { get; }
-
-    public string GradeLabel { get; } = string.Empty;
-
-    public string BuiltInBannerText { get; }
 
     public CrosswordLayout Layout { get; }
 
@@ -95,7 +59,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     partial void OnTitleChanged(string value)
     {
-        if (_suppressTitle || IsBuiltIn)
+        if (_suppressTitle)
         {
             return;
         }
@@ -103,12 +67,12 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _editVersion++;
         _dirty = true;
         _workspace.UpdateItemTitleAndReorder(Id, value);
-        _ = _save?.SaveDebouncedAsync(PersistNowAsync);
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
     public async Task SaveQuietAsync()
     {
-        if (IsBuiltIn || !_dirty || _save is null)
+        if (!_dirty)
         {
             return;
         }
@@ -118,12 +82,12 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
     public void Detach()
     {
-        _save?.CancelPending();
+        _save.CancelPending();
     }
 
     internal void ResumeAutosave()
     {
-        if (!_dirty || _save is null)
+        if (!_dirty)
         {
             return;
         }
@@ -160,24 +124,8 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
             OpenUriAsync);
 
     [RelayCommand]
-    private async Task DuplicateToMyCrosswordsAsync()
-    {
-        if (!IsBuiltIn)
-        {
-            return;
-        }
-
-        await _workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
-    }
-
-    [RelayCommand]
     private async Task RegenerateCodeAsync()
     {
-        if (IsBuiltIn)
-        {
-            return;
-        }
-
         var confirmed = await ConfirmAsync(
             "Сменить код",
             "Адрес кроссворда изменится. Старая ссылка перестанет работать. Продолжить?");

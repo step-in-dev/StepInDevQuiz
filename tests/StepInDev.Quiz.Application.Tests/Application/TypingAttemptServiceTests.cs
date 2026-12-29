@@ -1,4 +1,3 @@
-using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -435,8 +434,7 @@ public sealed class TypingAttemptServiceTests
         var builtIn = new BuiltInTypingTexts();
         var joinCodes = new JoinCodeService(
             new FakeJoinCodeRepository(new FakeQuizRepository(), new FakeCrosswordRepository(), textRepo),
-            builtIn,
-            new BuiltInCrosswords());
+            builtIn);
         var texts = new TypingTextService(textRepo, builtIn, time, joinCodes);
         var taking = new TypingTakingService(textRepo, attemptRepo, builtIn);
         var attempts = new TypingAttemptService(textRepo, attemptRepo, runRepo, builtIn, time);
