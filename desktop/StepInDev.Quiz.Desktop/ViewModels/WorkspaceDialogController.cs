@@ -143,7 +143,10 @@ internal sealed class WorkspaceDialogController
             .Where(entry => entry.FolderId == folderId)
             .Select(entry => entry.Title)
             .ToList();
-        var title = QuizVariantTitle.Next(source.Title, titlesInFolder);
+        var title = QuizVariantTitle.Next(
+            source.Title,
+            titlesInFolder,
+            source.Questions.Select(question => question.Prompt));
 
         var id = await quizService.Create(folderId, cancellationToken);
         var existing = await quizService.GetById(id, cancellationToken);

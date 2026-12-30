@@ -62,6 +62,55 @@ public sealed class QuizVariantBadgeResolverTests
     }
 
     [Test]
+    public void Apply_BelarusianVariants_StripSuffixIntoBadge()
+    {
+        const string belarusianBase = "1. Першыя крокі і рэдагаванне кода";
+        var folderId = Guid.NewGuid();
+        var baseQuiz = Node(belarusianBase, folderId);
+        var variant = Node(belarusianBase + " — варыянт 2", folderId);
+
+        QuizVariantBadgeResolver.Apply([baseQuiz, variant]);
+
+        Assert.That(baseQuiz.VariantBadgeText, Is.EqualTo("В1"));
+        Assert.That(baseQuiz.TreeTitle, Is.EqualTo(belarusianBase));
+        Assert.That(variant.VariantBadgeText, Is.EqualTo("В2"));
+        Assert.That(variant.TreeTitle, Is.EqualTo(belarusianBase));
+        Assert.That(variant.DisplayTitle, Is.EqualTo(belarusianBase + " — варыянт 2"));
+    }
+
+    [Test]
+    public void Apply_BelarusianAmbiguousTitle_StripSuffixIntoBadge()
+    {
+        const string belarusianBase = "8. Цыкл for";
+        var folderId = Guid.NewGuid();
+        var baseQuiz = Node(belarusianBase, folderId);
+        var variant = Node(belarusianBase + " — варыянт 2", folderId);
+
+        QuizVariantBadgeResolver.Apply([baseQuiz, variant]);
+
+        Assert.That(baseQuiz.VariantBadgeText, Is.EqualTo("В1"));
+        Assert.That(variant.VariantBadgeText, Is.EqualTo("В2"));
+        Assert.That(variant.TreeTitle, Is.EqualTo(belarusianBase));
+        Assert.That(variant.DisplayTitle, Is.EqualTo(belarusianBase + " — варыянт 2"));
+    }
+
+    [Test]
+    public void Apply_EnglishVariants_StripSuffixIntoBadge()
+    {
+        const string englishBase = "Python Loops";
+        var folderId = Guid.NewGuid();
+        var baseQuiz = Node(englishBase, folderId);
+        var variant = Node(englishBase + " — variant 2", folderId);
+
+        QuizVariantBadgeResolver.Apply([baseQuiz, variant]);
+
+        Assert.That(baseQuiz.VariantBadgeText, Is.EqualTo("В1"));
+        Assert.That(variant.VariantBadgeText, Is.EqualTo("В2"));
+        Assert.That(variant.TreeTitle, Is.EqualTo(englishBase));
+        Assert.That(variant.DisplayTitle, Is.EqualTo(englishBase + " — variant 2"));
+    }
+
+    [Test]
     public void Apply_AfterVariantRenamed_RemovesInferredFirstVariant()
     {
         var baseQuiz = Node(BaseTitle);

@@ -32,6 +32,16 @@ public sealed class LibraryTreeScreenshots
     }
 
     [AvaloniaTest]
+    public async Task QuizLibrary_BelarusianVariants()
+    {
+        using var host = CreateBelarusianQuizHost();
+        await host.Workspace.LoadAsync();
+        var window = ShowQuizWorkspace(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "library-tree-belarusian-variants"));
+    }
+
+    [AvaloniaTest]
     public async Task QuizLibrary_ActiveSearchAndSort()
     {
         using var host = CreateQuizHost();
@@ -124,6 +134,20 @@ public sealed class LibraryTreeScreenshots
         host.Shell.CrosswordWorkspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         Dispatcher.UIThread.RunJobs();
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "library-tree-crosswords-date-grouped"));
+    }
+
+    private static EditorTestHost CreateBelarusianQuizHost()
+    {
+        const string folderName = "StepInDev. Python з чарапашкай";
+        const string baseTitle = "1. Першыя крокі і рэдагаванне кода";
+        var folderId = Guid.Parse("a3c8e1d0-4b27-4f91-9c6a-7e2d5b8f0a14");
+        var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Черновик") with { UpdatedAt = Now.AddDays(-1) });
+        host.Folders.Seed(new QuizFolderSummary(folderId, folderName, Now));
+        Seed(host, baseTitle, Now, folderId);
+        Seed(host, baseTitle + " — варыянт 2", Now.AddMinutes(-1), folderId);
+        Seed(host, "8. Цыкл for", Now.AddMinutes(-2), folderId);
+        Seed(host, "8. Цыкл for — варыянт 2", Now.AddMinutes(-3), folderId);
+        return host;
     }
 
     private static EditorTestHost CreateQuizHost()

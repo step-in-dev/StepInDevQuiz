@@ -3,8 +3,8 @@ using StepInDev.Quiz.Application.Quizzes;
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 /// <summary>
-/// Moves «— вариант N» into a pinned «ВN» badge and marks the base quiz «В1» when a sibling
-/// variant lives in the same folder (or the root).
+/// Moves «— вариант N» / «— варыянт N» / «— variant N» into a pinned «ВN» badge and marks
+/// the base quiz «В1» when a sibling variant lives in the same folder (or the root).
 /// </summary>
 public static class QuizVariantBadgeResolver
 {
