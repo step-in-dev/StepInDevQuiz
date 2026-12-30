@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using StepInDev.Quiz.Application.Typing;
@@ -124,6 +126,7 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 0");
 
         var baseline = await CaptureHudGeometry(typing);
+        Assert.That(baseline.Progress.Left, Is.GreaterThan(baseline.Errors.Left));
 
         await TypeKey(_page, "к");
         await TypeKey(_page, "а");
@@ -135,14 +138,14 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Точность: 66.7%");
         await AssertHudGeometryStable(typing, baseline);
 
-        await TypeWrongKeys(_page, "а", 9);
+        await TypeBody(_page, new string('а', 9));
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 10");
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Точность: 16.7%");
         await AssertHudGeometryStable(typing, baseline);
 
-        await _page.WaitForTimeoutAsync(550);
         await TypeKey(_page, "т");
-        await AssertSpeedIsPositive(typing);
+        await Assertions.Expect(typing.Locator(".hud-stat").First)
+            .ToHaveTextAsync(new Regex(@"^Скорость: [1-9]\d* зн/мин$"));
         await AssertHudGeometryStable(typing, baseline);
 
         await _page.SetViewportSizeAsync(500, 800);
@@ -332,14 +335,6 @@ public sealed class TypingTakeE2ETests
         }
     }
 
-    private static async Task TypeWrongKeys(IPage page, string key, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            await TypeKey(page, key);
-        }
-    }
-
     private static async Task TypeKey(IPage page, string key)
     {
         await page.EvaluateAsync(
@@ -442,53 +437,50 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".hand-right .hand-svg")).ToBeVisibleAsync();
     }
 
-    private static Task<string> CaptureHudGeometry(ILocator typing) =>
-        typing.EvaluateAsync<string>(
+    private static async Task<HudGeometry> CaptureHudGeometry(ILocator typing)
+    {
+        var raw = await typing.EvaluateAsync<JsonElement>(
             @"el => {
                 const root = el.shadowRoot;
                 const box = (node) => {
                     const rect = node.getBoundingClientRect();
-                    return { left: rect.left, width: rect.width, height: rect.height };
+                    return { left: rect.left, width: rect.width };
                 };
                 const stats = [...root.querySelectorAll('.hud-stat')];
-                return JSON.stringify({
-                    statsHeight: box(root.querySelector('.hud-stats')).height,
+                return {
+                    statsHeight: root.querySelector('.hud-stats').getBoundingClientRect().height,
                     progress: box(root.querySelector('.progress')),
                     speed: box(stats[0]),
                     accuracy: box(stats[1]),
                     errors: box(stats[2]),
-                });
-            }");
-
-    private static async Task AssertHudGeometryStable(ILocator typing, string baseline)
-    {
-        var stable = await typing.EvaluateAsync<bool>(
-            @"(el, baselineJson) => {
-                const expected = JSON.parse(baselineJson);
-                const root = el.shadowRoot;
-                const box = (node) => {
-                    const rect = node.getBoundingClientRect();
-                    return { left: rect.left, width: rect.width, height: rect.height };
                 };
-                const close = (actual, baselineValue) => Math.abs(actual - baselineValue) <= 0.5;
-                const stats = [...root.querySelectorAll('.hud-stat')];
-                const progress = box(root.querySelector('.progress'));
-                const hudStats = box(root.querySelector('.hud-stats'));
-                const speed = box(stats[0]);
-                const accuracy = box(stats[1]);
-                const errors = box(stats[2]);
-                return close(hudStats.height, expected.statsHeight)
-                    && close(progress.left, expected.progress.left)
-                    && close(progress.width, expected.progress.width)
-                    && close(speed.left, expected.speed.left)
-                    && close(speed.width, expected.speed.width)
-                    && close(accuracy.left, expected.accuracy.left)
-                    && close(accuracy.width, expected.accuracy.width)
-                    && close(errors.left, expected.errors.left)
-                    && close(errors.width, expected.errors.width);
-            }",
-            baseline);
-        Assert.That(stable, Is.True);
+            }");
+        return new HudGeometry(
+            raw.GetProperty("statsHeight").GetDouble(),
+            ReadHudBox(raw.GetProperty("progress")),
+            ReadHudBox(raw.GetProperty("speed")),
+            ReadHudBox(raw.GetProperty("accuracy")),
+            ReadHudBox(raw.GetProperty("errors")));
+    }
+
+    private static HudBox ReadHudBox(JsonElement box) =>
+        new(box.GetProperty("left").GetDouble(), box.GetProperty("width").GetDouble());
+
+    private static async Task AssertHudGeometryStable(ILocator typing, HudGeometry baseline)
+    {
+        var actual = await CaptureHudGeometry(typing);
+        Assert.Multiple(() =>
+        {
+            Assert.That(actual.StatsHeight, Is.EqualTo(baseline.StatsHeight).Within(0.5));
+            Assert.That(actual.Progress.Left, Is.EqualTo(baseline.Progress.Left).Within(0.5));
+            Assert.That(actual.Progress.Width, Is.EqualTo(baseline.Progress.Width).Within(0.5));
+            Assert.That(actual.Speed.Left, Is.EqualTo(baseline.Speed.Left).Within(0.5));
+            Assert.That(actual.Speed.Width, Is.EqualTo(baseline.Speed.Width).Within(0.5));
+            Assert.That(actual.Accuracy.Left, Is.EqualTo(baseline.Accuracy.Left).Within(0.5));
+            Assert.That(actual.Accuracy.Width, Is.EqualTo(baseline.Accuracy.Width).Within(0.5));
+            Assert.That(actual.Errors.Left, Is.EqualTo(baseline.Errors.Left).Within(0.5));
+            Assert.That(actual.Errors.Width, Is.EqualTo(baseline.Errors.Width).Within(0.5));
+        });
     }
 
     private static Task<bool> HudHasNoHorizontalOverflow(ILocator typing) =>
@@ -498,14 +490,12 @@ public sealed class TypingTakeE2ETests
                 return !!hud && hud.scrollWidth <= hud.clientWidth + 1;
             }");
 
-    private static async Task AssertSpeedIsPositive(ILocator typing)
-    {
-        var positive = await typing.EvaluateAsync<bool>(
-            @"el => {
-                const speed = el.shadowRoot?.querySelectorAll('.hud-stat')[0]?.textContent ?? '';
-                const match = /^Скорость: (\d+) зн\/мин$/.exec(speed);
-                return match !== null && Number(match[1]) > 0;
-            }");
-        Assert.That(positive, Is.True);
-    }
+    private sealed record HudBox(double Left, double Width);
+
+    private sealed record HudGeometry(
+        double StatsHeight,
+        HudBox Progress,
+        HudBox Speed,
+        HudBox Accuracy,
+        HudBox Errors);
 }

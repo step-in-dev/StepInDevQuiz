@@ -44,25 +44,21 @@ describe('stepindev-typing', () => {
     document.body.append(element);
     await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
 
-    const stats = [...(element.shadowRoot?.querySelectorAll('.hud-stat') ?? [])];
-    expect(stats.map((stat) => (stat as HTMLElement).dataset.reserve)).toEqual([
+    const stats = [...(element.shadowRoot?.querySelectorAll<HTMLElement>('.hud-stat') ?? [])];
+    expect(stats.map((stat) => stat.dataset.reserve)).toEqual([
       'Скорость: 000 зн/мин',
       'Точность: 99.9%',
       'Ошибки: 000',
     ]);
-
-    const hud = element.shadowRoot?.querySelector('.hud');
-    expect(hud?.textContent).toContain('Ошибки: 0');
-    expect(hud?.textContent).not.toContain('Ошибки: 000');
-    expect(hud?.textContent).not.toContain('Скорость: 000 зн/мин');
-    expect(hud?.textContent).not.toContain('Точность: 99.9%');
+    expect(stats[0]?.textContent).toBe('Скорость: 0 зн/мин');
+    expect(stats[1]?.textContent).toBe('Точность: 100%');
+    expect(stats[2]?.textContent).toBe('Ошибки: 0');
 
     const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
     typeKey(input, 'к', 'KeyR');
     typeKey(input, 'и', 'KeyB');
-    expect(hud?.textContent).toContain('Ошибки: 1');
-    expect(hud?.textContent).not.toContain('Ошибки: 0');
-    expect(hud?.textContent).not.toContain('Ошибки: 000');
+    expect(stats[1]?.textContent).toBe('Точность: 50%');
+    expect(stats[2]?.textContent).toBe('Ошибки: 1');
   });
 
   it('shows speed in зн/мин without WPM for English texts', async () => {

@@ -14,9 +14,9 @@ export interface TypingHudNodes {
   handsBtn: HTMLButtonElement;
 }
 
-const SPEED_RESERVE = 'Скорость: 000 зн/мин';
-const ACCURACY_RESERVE = 'Точность: 99.9%';
-const ERRORS_RESERVE = 'Ошибки: 000';
+const SPEED_RESERVE = formatSpeed('000');
+const ACCURACY_RESERVE = formatAccuracy('99.9');
+const ERRORS_RESERVE = formatErrors('000');
 
 export function buildTypingHud(
   ownerDocument: Document,
@@ -49,9 +49,9 @@ export function setHudToggleState(button: HTMLButtonElement, on: boolean): void 
 
 export function paintTypingHud(hud: TypingHudNodes, state: TypingState): void {
   const metrics = computeMetrics(state, Date.now());
-  hud.speed.textContent = `Скорость: ${metrics.cpm} зн/мин`;
-  hud.accuracy.textContent = `Точность: ${metrics.accuracy}%`;
-  hud.errors.textContent = `Ошибки: ${state.errorCount}`;
+  hud.speed.textContent = formatSpeed(metrics.cpm);
+  hud.accuracy.textContent = formatAccuracy(metrics.accuracy);
+  hud.errors.textContent = formatErrors(state.errorCount);
   hud.progress.style.width = `${metrics.progress}%`;
 }
 
@@ -145,6 +145,18 @@ function createHudStat(ownerDocument: Document, reserve: string): HTMLSpanElemen
   stat.className = 'hud-stat';
   stat.dataset.reserve = reserve;
   return stat;
+}
+
+function formatSpeed(value: number | string): string {
+  return `Скорость: ${value} зн/мин`;
+}
+
+function formatAccuracy(value: number | string): string {
+  return `Точность: ${value}%`;
+}
+
+function formatErrors(value: number | string): string {
+  return `Ошибки: ${value}`;
 }
 
 function createToggleButton(
