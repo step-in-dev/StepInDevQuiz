@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Convert StepInDev SidTasks statements into plain text for quiz materials.
 
-Reads Russian `task.ru.html` files from selected courses and writes one `.txt`
+Reads `task.{lang}.html` files from selected courses and writes one `.txt`
 file per course. CoursePython, CourseMicrobitPython, and CourseP5 export every
 task; the other courses export introduction pages only.
 
     python3 tools/sid_tasks_to_llm.py
+    python3 tools/sid_tasks_to_llm.py --lang be
     python3 tools/sid_tasks_to_llm.py \\
         --source ~/projects/StepInDev/SidTasks \\
         --output ~/projects/quiz_data/StepInDev
@@ -29,6 +30,30 @@ COURSES: list[tuple[str, bool]] = [
     ("CourseMicrobitPython", False),
     ("CourseP5", False),
 ]
+LABELS: dict[str, dict[str, str]] = {
+    "ru": {
+        "image": "рисунок",
+        "program": "[программа из блоков]",
+        "microbit": "[плата micro:bit]",
+        "display": "Дисплей",
+        "task": "Задание",
+        "lesson": "Урок",
+        "intro": "Вводные тексты к урокам.",
+        "all": "Тексты всех заданий.",
+        "challenge": "испытание",
+    },
+    "be": {
+        "image": "малюнак",
+        "program": "[праграма з блокаў]",
+        "microbit": "[плата micro:bit]",
+        "display": "Дысплей",
+        "task": "Заданне",
+        "lesson": "Урок",
+        "intro": "Уводныя тэксты да ўрокаў.",
+        "all": "Тэксты ўсіх заданняў.",
+        "challenge": "выпрабаванне",
+    },
+}
 
 BLOCK_RE = re.compile(
     r"\[\[(py:p5|image|program|microbit|py):?(.*?)\]\]",
@@ -55,6 +80,21 @@ def load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def localized(mapping: object, lang: str) -> str:
+    if not isinstance(mapping, dict):
+        return ""
+    value = mapping.get(lang, "")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def labels_for(lang: str) -> dict[str, str]:
+    try:
+        return LABELS[lang]
+    except KeyError as exc:
+        supported = ", ".join(sorted(LABELS))
+        raise ValueError(f"unsupported language {lang!r}; use {supported}") from exc
+
+
 def task_type(task_dir: Path) -> str:
     raw = (task_dir / "task-details.json").read_text(encoding="utf-8-sig")
     match = re.search(r'"taskType"\s*:\s*"([^"]+)"', raw)
@@ -67,7 +107,8 @@ def cleanup_inline(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\xa0", " ")).strip()
 
 
-def render_block(kind: str, body: str) -> str:
+def render_block(kind: str, body: str, lang: str = "ru") -> str:
+    labels = labels_for(lang)
     body = body.replace("\r\n", "\n").replace("\r", "\n")
     if kind in ("py", "py:p5"):
         lines = body.split("\n")
@@ -79,18 +120,18 @@ def render_block(kind: str, body: str) -> str:
             lines = lines[1:]
         return textwrap.dedent("\n".join(lines)).strip("\n")
     if kind == "image":
-        name = body.strip().split()[0] if body.strip() else "рисунок"
-        return f"[рисунок: {name}]"
+        name = body.strip().split()[0] if body.strip() else labels["image"]
+        return f"[{labels['image']}: {name}]"
     if kind == "program":
-        return "[программа из блоков]"
+        return labels["program"]
     if kind == "microbit":
         token = body.strip()
         if not token:
-            return "[плата micro:bit]"
+            return labels["microbit"]
         rows = token.split(":")
         if len(rows) >= 5 and all(LED_RE.fullmatch(row) for row in rows):
-            return "Дисплей:\n" + "\n".join(rows)
-        return f"Дисплей: {token}"
+            return labels["display"] + ":\n" + "\n".join(rows)
+        return f"{labels['display']}: {token}"
     return body.strip()
 
 
@@ -217,12 +258,12 @@ def finish_text(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def html_to_text(source: str) -> tuple[str, str]:
+def html_to_text(source: str, lang: str = "ru") -> tuple[str, str]:
     blocks: list[str] = []
 
     def replace(match: re.Match[str]) -> str:
         kind = match.group(1)
-        blocks.append(render_block(kind, match.group(2)))
+        blocks.append(render_block(kind, match.group(2), lang))
         tag = "span" if kind == "image" else "div"
         return f'<{tag} data-sidblock="{len(blocks) - 1}"></{tag}>'
 
@@ -233,11 +274,11 @@ def html_to_text(source: str) -> tuple[str, str]:
     return parser.result()
 
 
-def is_challenge_unit(unit_name: str, unit_info: dict) -> bool:
+def is_challenge_unit(unit_name: str, unit_info: dict, lang: str = "ru") -> bool:
     if "challenge" in unit_name.lower():
         return True
-    name = (unit_info.get("name") or {}).get("ru", "")
-    return isinstance(name, str) and name.strip().lower() == "испытание"
+    name = localized(unit_info.get("name"), lang)
+    return name.lower() == labels_for(lang)["challenge"]
 
 
 def folder_number(unit_name: str) -> int | None:
@@ -245,22 +286,23 @@ def folder_number(unit_name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def task_heading(task_name: str, title: str = "") -> str:
+def task_heading(task_name: str, title: str = "", lang: str = "ru") -> str:
     """Format ``01`` / ``01. Вывод`` as «Задание 1» / «Задание 1. Вывод»."""
+    prefix = labels_for(lang)["task"]
     number = folder_number(task_name)
     if number is None:
         return f"{task_name}. {title}" if title else task_name
     if title:
-        return f"Задание {number}. {title}"
-    return f"Задание {number}"
+        return f"{prefix} {number}. {title}"
+    return f"{prefix} {number}"
 
 
-def lesson_numbers(course_dir: Path) -> dict[str, int]:
-    """Map unit folder names to Урок numbers.
+def lesson_numbers(course_dir: Path, lang: str = "ru") -> dict[str, int]:
+    """Map unit folder names to lesson numbers.
 
     Challenge units are omitted. Other units keep their folder number minus
     how many Challenge units come before them, so ``06 While2`` / ``07 Challenge``
-    / ``08 While3`` become Урок 6 and Урок 7.
+    / ``08 While3`` become lesson 6 and lesson 7.
     """
     units: list[tuple[str, dict]] = []
     for unit_name in sorted((p.name for p in course_dir.iterdir()), key=sort_key):
@@ -273,7 +315,7 @@ def lesson_numbers(course_dir: Path) -> dict[str, int]:
     numbers: dict[str, int] = {}
     challenges_before = 0
     for unit_name, info in units:
-        if is_challenge_unit(unit_name, info):
+        if is_challenge_unit(unit_name, info, lang):
             challenges_before += 1
             continue
         number = folder_number(unit_name)
@@ -286,15 +328,17 @@ def lesson_numbers(course_dir: Path) -> dict[str, int]:
 def selected_tasks(
     course_dir: Path,
     introductions_only: bool,
+    lang: str = "ru",
 ) -> list[tuple[str, dict, list[tuple[str, Path]]]]:
     units: list[tuple[str, dict, list[tuple[str, Path]]]] = []
+    statement_name = f"task.{lang}.html"
     for unit_name in sorted((p.name for p in course_dir.iterdir()), key=sort_key):
         unit_dir = course_dir / unit_name
         info_path = unit_dir / "UnitInfo.json"
         if not unit_dir.is_dir() or not info_path.exists():
             continue
         info = load_json(info_path)
-        if is_challenge_unit(unit_name, info):
+        if is_challenge_unit(unit_name, info, lang):
             continue
         tasks: list[tuple[str, Path]] = []
         for task_name in sorted((p.name for p in unit_dir.iterdir()), key=sort_key):
@@ -303,7 +347,7 @@ def selected_tasks(
                 continue
             if introductions_only and task_type(task_dir) != "Introduction":
                 continue
-            statement = task_dir / "task.ru.html"
+            statement = task_dir / statement_name
             if not statement.exists():
                 # Some practice tasks are checker-only and have no statement.
                 if task_type(task_dir) == "Introduction":
@@ -315,29 +359,38 @@ def selected_tasks(
     return units
 
 
-def render_course(course_dir: Path, introductions_only: bool) -> tuple[str, int]:
+def render_course(
+    course_dir: Path,
+    introductions_only: bool,
+    lang: str = "ru",
+) -> tuple[str, int]:
+    labels = labels_for(lang)
     info = load_json(course_dir / "CourseInfo.json")
-    title = info["name"]["ru"].strip()
-    subtitle = "Вводные тексты к урокам." if introductions_only else "Тексты всех заданий."
+    title = localized(info.get("name"), lang)
+    if not title:
+        raise ValueError(f"missing {lang} course name in {course_dir}")
+    subtitle = labels["intro"] if introductions_only else labels["all"]
     chunks = [title, subtitle, ""]
     count = 0
-    lessons = lesson_numbers(course_dir)
-    for unit_name, unit_info, tasks in selected_tasks(course_dir, introductions_only):
-        unit_title = unit_info["name"]["ru"].strip()
-        description = (unit_info.get("description") or {}).get("ru", "")
-        description = cleanup_inline(description) if isinstance(description, str) else ""
-        chunks.append(f"Урок {lessons[unit_name]}. {unit_title}")
+    lessons = lesson_numbers(course_dir, lang)
+    for unit_name, unit_info, tasks in selected_tasks(
+        course_dir, introductions_only, lang
+    ):
+        unit_title = localized(unit_info.get("name"), lang)
+        description = localized(unit_info.get("description"), lang)
+        description = cleanup_inline(description) if description else ""
+        chunks.append(f"{labels['lesson']} {lessons[unit_name]}. {unit_title}")
         if description:
             chunks.append(description)
         chunks.append("")
         for task_name, statement_path in tasks:
             source = statement_path.read_text(encoding="utf-8-sig")
-            task_title, body = html_to_text(source)
+            task_title, body = html_to_text(source, lang)
             # Introductions use <h1>; many practice conditions are plain text only.
             if task_title:
-                chunks.append(task_heading(task_name, task_title))
+                chunks.append(task_heading(task_name, task_title, lang))
             elif body:
-                chunks.append(task_heading(task_name))
+                chunks.append(task_heading(task_name, lang=lang))
             else:
                 raise ValueError(f"missing title in {statement_path}")
             chunks.append("")
@@ -354,7 +407,17 @@ def render_course(course_dir: Path, introductions_only: bool) -> tuple[str, int]
     return text, count
 
 
-def export_courses(source: Path, output: Path) -> list[tuple[str, int, Path]]:
+def default_output(lang: str) -> Path:
+    folder = "StepInDev" if lang == "ru" else f"StepInDev-{lang}"
+    return DEFAULT_PROJECTS / "quiz_data" / folder
+
+
+def export_courses(
+    source: Path,
+    output: Path,
+    lang: str = "ru",
+) -> list[tuple[str, int, Path]]:
+    labels_for(lang)
     if not source.is_dir():
         raise FileNotFoundError(f"SidTasks folder not found: {source}")
     output.mkdir(parents=True, exist_ok=True)
@@ -363,9 +426,9 @@ def export_courses(source: Path, output: Path) -> list[tuple[str, int, Path]]:
         course_dir = source / course_name
         if not course_dir.is_dir():
             raise FileNotFoundError(f"course folder not found: {course_dir}")
-        text, count = render_course(course_dir, introductions_only)
+        text, count = render_course(course_dir, introductions_only, lang)
         info = load_json(course_dir / "CourseInfo.json")
-        filename = info["name"]["ru"].strip().replace(":", "_") + ".txt"
+        filename = localized(info.get("name"), lang).replace(":", "_") + ".txt"
         path = output / filename
         path.write_text(text, encoding="utf-8")
         written.append((course_name, count, path))
@@ -374,7 +437,13 @@ def export_courses(source: Path, output: Path) -> list[tuple[str, int, Path]]:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Convert SidTasks Russian statements into plain text for quiz materials.",
+        description="Convert SidTasks statements into plain text for quiz materials.",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=sorted(LABELS),
+        default="ru",
+        help="Statement language (default: ru).",
     )
     parser.add_argument(
         "--source",
@@ -385,20 +454,21 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=DEFAULT_PROJECTS / "quiz_data" / "StepInDev",
-        help="Output folder (default: sibling quiz_data/StepInDev).",
+        default=None,
+        help="Output folder (default: sibling quiz_data/StepInDev or StepInDev-<lang>).",
     )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    written = export_courses(args.source.resolve(), args.output.resolve())
+    output = args.output.resolve() if args.output else default_output(args.lang)
+    written = export_courses(args.source.resolve(), output, args.lang)
     total = 0
     for course_name, count, path in written:
         total += count
         print(f"{count:3}  {path}", file=sys.stderr)
-    print(f"wrote {total} tasks into {args.output.resolve()}", file=sys.stderr)
+    print(f"wrote {total} tasks into {output}", file=sys.stderr)
     return 0
 
 

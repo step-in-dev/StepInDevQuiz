@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sid_tasks_to_llm import (
+    default_output,
     export_courses,
     html_to_text,
     lesson_numbers,
@@ -25,6 +26,8 @@ class TaskHeadingTests(unittest.TestCase):
         self.assertEqual(task_heading("01", "Вывод"), "Задание 1. Вывод")
         self.assertEqual(task_heading("02"), "Задание 2")
         self.assertEqual(task_heading("10", "Цикл"), "Задание 10. Цикл")
+        self.assertEqual(task_heading("01", "Вывад", "be"), "Заданне 1. Вывад")
+        self.assertEqual(task_heading("02", lang="be"), "Заданне 2")
 
 
 class HtmlToTextTests(unittest.TestCase):
@@ -95,6 +98,25 @@ class HtmlToTextTests(unittest.TestCase):
             "<h1>Блок</h1><p>Команда:</p>[[program:block.xml 30]]"
         )
         self.assertIn("[программа из блоков]", body)
+
+    def test_belarusian_placeholders(self) -> None:
+        self.assertEqual(
+            render_block("image", "turtle.png", "be"),
+            "[малюнак: turtle.png]",
+        )
+        self.assertEqual(render_block("program", "block.xml 30", "be"), "[праграма з блокаў]")
+        self.assertEqual(
+            render_block("microbit", "90000:00000:00000:00000:00000", "be"),
+            "Дысплей:\n90000\n00000\n00000\n00000\n00000",
+        )
+        _, body = html_to_text(
+            "<h1>Паварот</h1><p>Калі кірунак такі [[image:turtle.png]], то left(90) мяняе яго.</p>",
+            "be",
+        )
+        self.assertIn(
+            "Калі кірунак такі [малюнак: turtle.png], то left(90) мяняе яго.",
+            body,
+        )
 
 
 class ExportCoursesTests(unittest.TestCase):
@@ -273,6 +295,88 @@ class ExportCoursesTests(unittest.TestCase):
             self.assertIn("Урок 7. Пока. Часть 3", text)
             self.assertNotIn("Испытание", text)
             self.assertNotIn("Урок 8.", text)
+
+    def test_writes_belarusian_course_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "SidTasks"
+            output = root / "out"
+            course = source / "CoursePython"
+            unit = course / "01 Intro"
+            task = unit / "01"
+            task.mkdir(parents=True)
+            (course / "CourseInfo.json").write_text(
+                json.dumps({"name": {"ru": "Основы Python", "be": "Асновы Python"}}),
+                encoding="utf-8",
+            )
+            (unit / "UnitInfo.json").write_text(
+                json.dumps(
+                    {
+                        "name": {"ru": "Ввод/вывод", "be": "Увод/вывад"},
+                        "description": {
+                            "ru": "Знакомимся с print.",
+                            "be": "Знаёмімся з print.",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (task / "task-details.json").write_text(
+                '{"taskType": "Introduction"}',
+                encoding="utf-8",
+            )
+            (task / "task.ru.html").write_text(
+                "<h1>Вывод</h1><p>Текст.</p>",
+                encoding="utf-8",
+            )
+            (task / "task.be.html").write_text(
+                "<h1>Вывад</h1><p>Тэкст.</p>[[py:\nprint(1)\n]]",
+                encoding="utf-8",
+            )
+
+            stub_titles = {
+                "CourseTurtlePython": ("CourseTurtlePython", "CourseTurtlePython"),
+                "CourseBlockly": ("CourseBlockly", "CourseBlockly"),
+                "CourseRobotPython": ("CourseRobotPython", "CourseRobotPython"),
+                "CourseMicrobitPython": (
+                    "Программирование micro:bit на Python",
+                    "Праграмаванне micro:bit на Python",
+                ),
+                "CourseP5": ("CourseP5", "CourseP5"),
+            }
+            for name, (ru, be) in stub_titles.items():
+                stub = source / name
+                stub.mkdir()
+                (stub / "CourseInfo.json").write_text(
+                    json.dumps({"name": {"ru": ru, "be": be}}),
+                    encoding="utf-8",
+                )
+
+            written = export_courses(source, output, "be")
+            by_name = {course_name: (count, path) for course_name, count, path in written}
+            count, path = by_name["CoursePython"]
+            self.assertEqual(count, 1)
+            self.assertEqual(path.name, "Асновы Python.txt")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("Асновы Python", text)
+            self.assertIn("Тэксты ўсіх заданняў.", text)
+            self.assertIn("Урок 1. Увод/вывад", text)
+            self.assertIn("Знаёмімся з print.", text)
+            self.assertIn("Заданне 1. Вывад", text)
+            self.assertIn("Тэкст.", text)
+            self.assertIn("print(1)", text)
+            self.assertNotIn("Основы Python", text)
+            self.assertNotIn("Задание", text)
+
+            microbit_path = by_name["CourseMicrobitPython"][1]
+            self.assertEqual(
+                microbit_path.name,
+                "Праграмаванне micro_bit на Python.txt",
+            )
+
+    def test_default_output_depends_on_language(self) -> None:
+        self.assertEqual(default_output("ru").name, "StepInDev")
+        self.assertEqual(default_output("be").name, "StepInDev-be")
 
 
 if __name__ == "__main__":
