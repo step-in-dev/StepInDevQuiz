@@ -4,7 +4,7 @@ Vanilla TypeScript runtime for the student browser experience (quizzes, crosswor
 
 The teacher editor is the Avalonia desktop app. It does not render student-facing tests or exercises.
 
-Product overview and setup: [root README](../../README.md).
+Product overview (Russian): [root README](../../README.md). Full build, test, and architecture guide: [docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md).
 
 ## Why this package exists
 

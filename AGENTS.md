@@ -4,7 +4,8 @@
 
 | When working on… | Read |
 | --- | --- |
-| Product modes / overall design | [README.md](README.md) |
+| Product overview (Russian) | [README.md](README.md) |
+| Development, build & architecture | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | Terminology, Russian UI copy & UI regions | [GLOSSARY.md](GLOSSARY.md) |
 | Student player | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
 | Releases / release notes | [docs/releases/README.md](docs/releases/README.md) |

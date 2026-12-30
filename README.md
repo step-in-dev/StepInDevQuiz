@@ -1,190 +1,82 @@
 # StepInDev Quiz
 
-Offline-first classroom assessment, crossword, and touch-typing desktop app for schools.
+Настольное приложение для школьных уроков: тесты, кроссворды и клавиатурный тренажёр, работающие в локальной сети класса без интернета.
 
-The teacher runs a single cross-platform desktop application that embeds a local HTTP server. Students open the LAN address in any browser, enter a short join code, and complete quizzes, crosswords, or typing exercises — with no student accounts, cloud services, or internet connection required.
+Учитель запускает одно кроссплатформенное приложение со встроенным веб-сервером. Ученики открывают адрес в любом браузере, вводят короткий код и выполняют тесты, кроссворды или упражнения по печати — без учётных записей, облачных сервисов и подключения к интернету.
 
-> **UI language:** Both the teacher desktop app and the student web UI are currently in **Russian**. The built-in typing tutor includes courses and passages in **Russian (RU)**, **English (EN)**, and **Belarusian (BE)**.
-
----
-
-## Screenshots
-
-### Teacher Quiz Editor & Student Player
-
-![Teacher Quiz Editor](docs/screenshots/desktop-quiz-editor.webp)
-*Desktop quiz editor with folders, variant badges, Markdown code blocks, and Control-mode settings.*
-
-![Student Quiz Player](docs/screenshots/student-quiz-player.webp)
-*Student browser view served over the classroom LAN — syntax-highlighted code, timer, and automatic answer recovery.*
-
-### Crosswords & Touch-Typing Tutor
-
-![Informatics Crosswords Library](docs/screenshots/desktop-crossword.webp)
-*Crossword library with folders, interactive grid preview, and ready-to-import packs.*
-
-![Student Typing Tutor](docs/screenshots/student-typing-tutor.webp)
-*Strict inline typing tutor with live speed (chars/min), accuracy, wrong-layout detection, finger-zone keyboard, and hand guides.*
-
-![Control-Mode Typing Results](docs/screenshots/desktop-typing-results.webp)
-*Live Control-mode results grouped by class, showing real-time student progress alongside completed speed and accuracy.*
+> **Языки:** интерфейс приложения учителя и страниц для учеников — на **русском языке**. Встроенный клавиатурный тренажёр включает курсы и тексты на **русском (RU)**, **английском (EN)** и **белорусском (BE)** языках.
 
 ---
 
-## Features
+## Скачать и запустить
 
-### Quizzes
-- **Five question types:** single choice, multiple choice (with integer partial credit on multi-point questions), ordering, matching, and open text.
-- **Flexible open-text grading:** text, numeric (with tolerance), and multi-line program output modes, plus additional accepted answers, manual per-attempt score overrides, and one-click *promote to key* with automatic regrading.
-- **Rich question prompts:** inline code, syntax-highlighted fenced code blocks, Markdown tables (with a visual table editor and spreadsheet paste), attached images, and student-style preview.
-- **Practice & Control modes:** untimed repeatable practice vs. timed Control mode with question shuffling, custom mark scales, live question progress, focus-loss tracking, and automatic answer recovery after disconnects.
-- **Class groups & error analysis:** organize attempts by class or subgroup, review per-question accuracy, and open a projector-ready class-discussion view on loopback.
-- **Variants, packages & printing:** generate parallel quiz variants, import/export lossless `.sidquiz` packages, and export printable `.docx` sheets with answer keys.
-- **Ready-to-import packs:** download `.sidquiz` and `.sidcross` curriculum packs from [StepInDevQuizData Releases](https://github.com/step-in-dev/StepInDevQuizData/releases).
+Готовые автономные архивы для **Linux (`linux-x64`)** и **Windows (`win-x64`)** публикуются на странице [релизов](https://github.com/step-in-dev/StepInDevQuiz/releases) — устанавливать .NET отдельно не нужно.
 
-### Crosswords
-- **Visual crossword builder:** enter `WORD - clue` lines, auto-generate compact grids, and share via join code for browser solving.
-- **Import/export & ready-to-import packs:** `.sidcross` packages (including Grade 6–8 informatics packs on [StepInDevQuizData Releases](https://github.com/step-in-dev/StepInDevQuizData/releases)) and printable `.docx` export.
+1. Скачайте `StepInDev.Quiz-<версия>-linux-x64.zip` или `StepInDev.Quiz-<версия>-win-x64.zip` на странице [релизов](https://github.com/step-in-dev/StepInDevQuiz/releases).
+2. Распакуйте архив и запустите `stepindev-quiz` (Linux) или `stepindev-quiz.exe` (Windows).
+3. Нажмите **«Запустить веб-сервер»** в верхней панели и сообщите ученикам показанный адрес в локальной сети и код задания.
 
-### Touch-Typing Tutor
-- **Built-in courses:** 95 texts across **RU**, **EN**, and **BE**, including a progressive 10-finger touch-typing track.
-- **Student catalog & Control assignments:** share a single persistent join code for free practice by language and category, or assign custom texts in Control mode to collect speed (chars/min), accuracy, and live progress per class group.
-- **Custom texts:** `.txt` import, one-click keyboard-layout normalization, folders, and optional keyboard/hand hints.
-
-### Optional LLM Assistance
-- Generate quizzes, parallel variants, and crosswords using any **OpenAI-compatible** Chat Completions API (bring your own endpoint and API key).
-- Attach built-in curriculum packs or your own local folders/text files as source materials searched by the model during generation.
+> Готовые учебные пакеты тестов (`.sidquiz`) и кроссвордов (`.sidcross`) для импорта можно скачать на странице [релизов StepInDevQuizData](https://github.com/step-in-dev/StepInDevQuizData/releases).
 
 ---
 
-## Download & Run
+## Скриншоты
 
-Pre-built self-contained archives for **Linux (`linux-x64`)** and **Windows (`win-x64`)** are published on the [Releases](https://github.com/step-in-dev/StepInDevQuiz/releases) page — no .NET runtime installation required.
+### Редактор тестов и страница ученика
 
-1. Download `StepInDev.Quiz-<version>-linux-x64.zip` or `StepInDev.Quiz-<version>-win-x64.zip` from [Releases](https://github.com/step-in-dev/StepInDevQuiz/releases).
-2. Extract the archive and launch `stepindev-quiz` (Linux) or `stepindev-quiz.exe` (Windows).
-3. Click **Запустить веб-сервер** in the top bar and share the displayed LAN address and join code with students.
+![Редактор тестов учителя](docs/screenshots/desktop-quiz-editor.webp)
+*Редактор тестов с папками, метками вариантов, блоками кода Markdown и настройками режима «Контроль».*
 
----
+![Страница прохождения теста учеником](docs/screenshots/student-quiz-player.webp)
+*Страница теста в браузере ученика по локальной сети класса — подсветка синтаксиса, таймер и автоматическое восстановление ответов.*
 
-## Development
+### Кроссворды и клавиатурный тренажёр
 
-### Prerequisites
+![Библиотека кроссвордов по информатике](docs/screenshots/desktop-crossword.webp)
+*Библиотека кроссвордов с папками, интерактивным предпросмотром сетки и импортом готовых пакетов.*
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Node.js 24+](https://nodejs.org/) with Corepack enabled (`corepack enable`)
+![Клавиатурный тренажёр для учеников](docs/screenshots/student-typing-tutor.webp)
+*Строгий клавиатурный тренажёр со скоростью (`зн/мин`), точностью, подсказкой о неверной раскладке, цветовой схемой клавиш и подсказками для рук.*
 
-### Quick start from source
-
-The helper script builds the student player (if needed) and launches the desktop app:
-
-```bash
-./run.sh
-```
-
-Or run the steps manually. **Build the student player first** — `StepInDev.Quiz.Desktop` copies `dist/player.iife.js`, `dist/player.iife.js.gz`, `dist/shell.css`, and `dist/page-chrome.css` into `wwwroot` during the .NET build:
-
-```bash
-# 1. Build and test the student player
-cd frontend/stepindev-quiz-player
-corepack npm install
-corepack npm run build
-corepack npm test
-corepack npm run typecheck
-corepack npm run lint
-
-# 2. Restore, build, and test the .NET solution (from repo root)
-cd ../..
-dotnet restore StepInDev.Quiz.sln
-dotnet build StepInDev.Quiz.sln
-dotnet test StepInDev.Quiz.sln
-
-# 3. Launch the desktop app
-dotnet run --project desktop/StepInDev.Quiz.Desktop
-```
-
-### Playwright E2E tests
-
-Browser end-to-end tests in `StepInDev.Quiz.Hosting.Tests` (`PlayerTakeE2ETests`, `TypingTakeE2ETests`, `CrosswordTakeE2ETests`, `ReviewE2ETests`) require the student player build and a one-time Chromium install:
-
-```bash
-pwsh tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
-dotnet test tests/StepInDev.Quiz.Hosting.Tests --filter FullyQualifiedName~E2E
-```
-
-### Publishing release archives
-
-Builds the student player and produces trimmed, ReadyToRun self-contained archives for `linux-x64` and `win-x64` under `artifacts/`:
-
-```bash
-./desktop/publish.sh
-```
-
-To smoke-test the trimmed Linux binary under `xvfb`:
-
-```bash
-./desktop/smoke-trimmed.sh
-```
+![Результаты клавиатурного тренажёра в режиме «Контроль»](docs/screenshots/desktop-typing-results.webp)
+*Результаты в режиме «Контроль», сгруппированные по классам, с отображением прогресса учеников в реальном времени, скорости и точности.*
 
 ---
 
-## Architecture
+## Возможности
 
-```text
-Local classroom (single process)
-────────────────────────────────
-Avalonia 12 Desktop App
-  Teacher UI ──► Application services (in-process)
-Kestrel (embedded ASP.NET Core)
-  LAN student API + TypeScript player (quizzes, crosswords, typing)
-  Loopback teacher class-discussion host
-        │
-        ▼
-      SQLite (EF Core 10)
-```
+### Тесты
+- **Пять типов вопросов:** один вариант, несколько вариантов (с целочисленным частичным зачётом баллов в многобалльных вопросах), по порядку, соответствие и открытый вопрос.
+- **Гибкая проверка открытых вопросов:** режимы «Текст», «Число» (с допустимой погрешностью) и «Вывод программы» (многострочный), дополнительные верные ответы, ручная корректировка баллов в отдельной попытке и добавление ответа ученика в ключ теста в один клик с автоматическим пересчётом результатов.
+- **Богатое оформление вопросов:** встроенный код, блоки кода с подсветкой синтаксиса, таблицы Markdown (с визуальным редактором и вставкой из таблиц), прикреплённые изображения и предпросмотр глазами ученика.
+- **Режимы «Практика» и «Контроль»:** свободная повторяемая проверка без ограничения времени либо «Контроль» с таймером, перемешиванием вопросов, настраиваемой шкалой отметок, отслеживанием текущего вопроса в реальном времени, подсчётом уходов со вкладки и автоматическим восстановлением ответов после разрыва связи.
+- **Группы и разбор ошибок:** разделение результатов по классам и подгруппам, статистика правильности по каждому вопросу и экран **«Обсудить с классом»** для показа на проекторе.
+- **Варианты, пакеты и печать:** генерация параллельных вариантов теста, импорт и экспорт пакетов `.sidquiz` без потерь и экспорт печатных бланков в Word (`.docx`) с ключами ответов.
+- **Готовые пакеты:** учебные пакеты `.sidquiz` и `.sidcross` доступны на странице [релизов StepInDevQuizData](https://github.com/step-in-dev/StepInDevQuizData/releases).
 
-| Layer | Stack |
-| --- | --- |
-| Desktop | Avalonia 12 (.NET 10), CommunityToolkit.Mvvm, embedded Kestrel host |
-| Student player | Vanilla TypeScript, 7 Web Components compiled with esbuild to a classic IIFE (`player.iife.js`) |
-| Backend | Shared Domain & Application layers (`.NET 10`), Minimal APIs, OpenXML (`.docx`), OpenAI-compatible LLM client |
-| Persistence | EF Core 10 + SQLite |
-| Testing & hygiene | NUnit 4.6, Avalonia Headless UI tests, Playwright, Vitest 4, Biome, Knip, SonarAnalyzer.CSharp |
+### Кроссворды
+- **Визуальный конструктор:** ввод списка в формате `СЛОВО - описание`, автоматическая сборка компактной сетки и решение учениками в браузере по короткому коду.
+- **Импорт, экспорт и печать:** обмен пакетами `.sidcross` (включая пакеты по информатике для 6–8 классов на [релизах StepInDevQuizData](https://github.com/step-in-dev/StepInDevQuizData/releases)) и экспорт в Word (`.docx`) для печати.
 
-### Repository layout
+### Клавиатурный тренажёр
+- **Встроенные курсы:** 95 текстов на **RU**, **EN** и **BE**, включая пошаговый курс десятипальцевой печати.
+- **Каталог для учеников и режим «Контроль»:** один постоянный код каталога для самостоятельной практики по языкам и разделам либо отдельные свои тексты в режиме «Контроль» со сбором скорости (`зн/мин`), точности и прогресса по группам.
+- **Свои тексты:** импорт из `.txt`, приведение символов к раскладке кнопкой **«Подготовить для клавиатуры»**, папки и настройка подсказок клавиатуры и рук.
 
-```text
-/
-├── backend/
-│   ├── StepInDev.Quiz.Domain/           Entities, domain rules, readiness checks
-│   ├── StepInDev.Quiz.Application/      Use cases, grading, built-in content, .docx & packages, LLM tools
-│   ├── StepInDev.Quiz.Infrastructure/   EF Core DbContext, SQLite migrations, OpenAI client
-│   └── StepInDev.Quiz.Hosting/          Embedded Kestrel student host & loopback review host
-├── desktop/
-│   ├── StepInDev.Quiz.Desktop/          Avalonia teacher app
-│   ├── publish.sh                       Self-contained trimmed release packager (linux-x64, win-x64)
-│   └── smoke-trimmed.sh                 Smoke test for the trimmed Linux build
-├── frontend/
-│   └── stepindev-quiz-player/           Student browser player (TypeScript → IIFE)
-├── materials/                           Built-in curriculum text packs embedded for LLM generation
-├── tests/
-│   ├── StepInDev.Quiz.Application.Tests/    Domain, Application, and architecture/hygiene tests
-│   ├── StepInDev.Quiz.Hosting.Tests/        HTTP integration tests & Playwright browser E2E
-│   ├── StepInDev.Quiz.Desktop.Tests/        Desktop ViewModel and service tests
-│   ├── StepInDev.Quiz.Desktop.TestSupport/  Shared fakes and editor test harness
-│   ├── StepInDev.Quiz.Desktop.UITests/      Avalonia Headless UI & screenshot tests
-│   └── fixtures/
-├── tools/                               Standalone offline author scripts
-├── docs/screenshots/                    README screenshots
-├── run.sh                               Build player (if needed) and launch desktop app
-├── GLOSSARY.md                          Domain vocabulary and Russian UI copy reference
-└── StepInDev.Quiz.sln
-```
-
-For student player internals, see [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
+### Помощь ИИ (по желанию)
+- Генерация тестов, параллельных вариантов и кроссвордов через любой **OpenAI-совместимый** API (свой адрес и API-ключ).
+- Подключение встроенных учебных материалов или собственных локальных папок и текстовых файлов, по которым модель ищет нужные фрагменты во время генерации.
 
 ---
 
-## License
+## Разработка
 
-MIT — see [LICENSE](LICENSE).
+Инструкции по сборке из исходников, запуску тестов (включая Playwright E2E), публикации релизных архивов и описание архитектуры находятся в [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) *(на английском)*.
+
+Документация по устройству браузерного плеера ученика — в [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
+
+---
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
