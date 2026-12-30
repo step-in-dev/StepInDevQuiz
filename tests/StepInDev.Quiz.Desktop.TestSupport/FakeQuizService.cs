@@ -55,6 +55,8 @@ public sealed class FakeQuizService : IQuizService
             await BeforeSaveAsync(cancellationToken);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (FailNextSaveCount > 0)
         {
             FailNextSaveCount--;

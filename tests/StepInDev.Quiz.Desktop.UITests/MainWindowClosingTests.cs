@@ -50,16 +50,15 @@ public sealed class MainWindowClosingTests
             using var host = new EditorTestHost();
             var editor = new QuizEditorViewModel(host.Shell, host.Shell.QuizWorkspace, host.Seed);
             host.Shell.QuizWorkspace.AttachEditorForTests(editor);
-            editor.Title = "Изменённый заголовок";
 
             var saveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var releaseSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var saveEnteredCount = 0;
-            host.QuizService.BeforeSaveAsync = async _ =>
+            host.QuizService.BeforeSaveAsync = async cancellationToken =>
             {
                 Interlocked.Increment(ref saveEnteredCount);
                 saveStarted.TrySetResult();
-                await releaseSave.Task;
+                await releaseSave.Task.WaitAsync(cancellationToken);
             };
 
             var window = new MainWindow(settingsPath)
@@ -73,6 +72,8 @@ public sealed class MainWindowClosingTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
+            // Edit after the window is shown so the 400 ms debounce cannot fire during setup.
+            editor.Title = "Изменённый заголовок";
             window.Close();
             Dispatcher.UIThread.RunJobs();
 
