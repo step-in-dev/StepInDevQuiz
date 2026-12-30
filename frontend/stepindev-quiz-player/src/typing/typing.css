@@ -156,7 +156,18 @@
 }
 
 .hud-stat {
+  display: inline-flex;
+  flex-direction: column;
   white-space: nowrap;
+}
+
+.hud-stat::after {
+  content: attr(data-reserve);
+  height: 0;
+  visibility: hidden;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
 }
 
 .progress {

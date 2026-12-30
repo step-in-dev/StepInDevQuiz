@@ -37,6 +37,34 @@ describe('stepindev-typing', () => {
     expect(hud?.querySelector('.typing-header-sep')).toBeNull();
   });
 
+  it('reserves HUD metric widths without polluting live text', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+
+    const stats = [...(element.shadowRoot?.querySelectorAll('.hud-stat') ?? [])];
+    expect(stats.map((stat) => (stat as HTMLElement).dataset.reserve)).toEqual([
+      'Скорость: 000 зн/мин',
+      'Точность: 99.9%',
+      'Ошибки: 000',
+    ]);
+
+    const hud = element.shadowRoot?.querySelector('.hud');
+    expect(hud?.textContent).toContain('Ошибки: 0');
+    expect(hud?.textContent).not.toContain('Ошибки: 000');
+    expect(hud?.textContent).not.toContain('Скорость: 000 зн/мин');
+    expect(hud?.textContent).not.toContain('Точность: 99.9%');
+
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    typeKey(input, 'к', 'KeyR');
+    typeKey(input, 'и', 'KeyB');
+    expect(hud?.textContent).toContain('Ошибки: 1');
+    expect(hud?.textContent).not.toContain('Ошибки: 0');
+    expect(hud?.textContent).not.toContain('Ошибки: 000');
+  });
+
   it('shows speed in зн/мин without WPM for English texts', async () => {
     const englishSample: StudentTypingTextDocument = {
       ...sample,

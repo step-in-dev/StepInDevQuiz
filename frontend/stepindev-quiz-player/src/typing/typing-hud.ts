@@ -14,6 +14,10 @@ export interface TypingHudNodes {
   handsBtn: HTMLButtonElement;
 }
 
+const SPEED_RESERVE = 'Скорость: 000 зн/мин';
+const ACCURACY_RESERVE = 'Точность: 99.9%';
+const ERRORS_RESERVE = 'Ошибки: 000';
+
 export function buildTypingHud(
   ownerDocument: Document,
   documentModel: StudentTypingTextDocument,
@@ -122,12 +126,9 @@ function buildStats(ownerDocument: Document): {
   root.className = 'hud-stats';
   const metrics = ownerDocument.createElement('div');
   metrics.className = 'hud-metrics';
-  const speed = ownerDocument.createElement('span');
-  speed.className = 'hud-stat';
-  const accuracy = ownerDocument.createElement('span');
-  accuracy.className = 'hud-stat';
-  const errors = ownerDocument.createElement('span');
-  errors.className = 'hud-stat';
+  const speed = createHudStat(ownerDocument, SPEED_RESERVE);
+  const accuracy = createHudStat(ownerDocument, ACCURACY_RESERVE);
+  const errors = createHudStat(ownerDocument, ERRORS_RESERVE);
   metrics.append(speed, accuracy, errors);
 
   const progress = ownerDocument.createElement('div');
@@ -137,6 +138,13 @@ function buildStats(ownerDocument: Document): {
   progress.append(bar);
   root.append(metrics, progress);
   return { root, speed, accuracy, errors, progress: bar };
+}
+
+function createHudStat(ownerDocument: Document, reserve: string): HTMLSpanElement {
+  const stat = ownerDocument.createElement('span');
+  stat.className = 'hud-stat';
+  stat.dataset.reserve = reserve;
+  return stat;
 }
 
 function createToggleButton(
