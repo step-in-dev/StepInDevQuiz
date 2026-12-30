@@ -9,7 +9,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 {
+#pragma warning disable S1075 // Public GitHub releases URL used as a fixed external link and XAML tooltip.
     public const string PacksReleasesUrl = "https://github.com/step-in-dev/StepInDevQuizData/releases";
+#pragma warning restore S1075
 
     private bool _suppressCollapsedFolderSave;
     private bool _suppressSearchProjection;
