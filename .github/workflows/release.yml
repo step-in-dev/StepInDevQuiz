@@ -95,7 +95,7 @@ jobs:
         run: ./tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Run .NET tests
-        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity normal
+        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity minimal
 
       - name: Publish linux-x64 archive
         env:
@@ -138,7 +138,7 @@ jobs:
         run: ./tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
 
       - name: Run .NET tests
-        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity normal
+        run: dotnet test StepInDev.Quiz.sln --no-build -c Debug --verbosity minimal
 
       - name: Publish win-x64 archive
         shell: bash

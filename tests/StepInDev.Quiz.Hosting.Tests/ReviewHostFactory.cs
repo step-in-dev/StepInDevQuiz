@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using StepInDev.Quiz.Hosting;
 
 namespace StepInDev.Quiz.Hosting.Tests;
@@ -33,6 +34,7 @@ public sealed class ReviewHostFactory : IDisposable
             AccessToken,
             builder =>
             {
+                builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.UseTestServer();
                 builder.Services.AddTransient<IStartupFilter>(_ => new AssignRemoteIpStartupFilter(address));
             });

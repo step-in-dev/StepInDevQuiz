@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using StepInDev.Quiz.Hosting;
 
 namespace StepInDev.Quiz.Hosting.Tests;
@@ -29,6 +30,7 @@ public sealed class StudentHostFactory : IDisposable
             _contentRoot,
             builder =>
             {
+                builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.UseTestServer();
                 builder.Services.AddTransient<IStartupFilter, AssignLoopbackRemoteIpStartupFilter>();
                 builder.Services.AddSingleton<ReverseDnsLookup>(static (_, _) => Task.FromResult<string?>(null));
