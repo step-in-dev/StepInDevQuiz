@@ -1,3 +1,4 @@
+using System.Text;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -107,10 +108,52 @@ public sealed class QuizVariantTitleTests
     }
 
     [Test]
+    public void Next_MixedCaseBelarusianSuffix_NormalizesWord()
+    {
+        Assert.That(
+            QuizVariantTitle.Next("6. Функцыі — Варыянт 2", ["6. Функцыі — Варыянт 2"]),
+            Is.EqualTo("6. Функцыі — варыянт 3"));
+    }
+
+    [Test]
+    public void Next_FromNumberOneBelarusianSuffix_KeepsBelarusianWord()
+    {
+        Assert.That(
+            QuizVariantTitle.Next("8. Цыкл for — варыянт 1", []),
+            Is.EqualTo("8. Цыкл for — варыянт 2"));
+    }
+
+    [Test]
+    public void Next_NonLetterTitle_FallsBackToRussianSuffix()
+    {
+        Assert.That(
+            QuizVariantTitle.Next("123", []),
+            Is.EqualTo("123 — вариант 2"));
+    }
+
+    [TestCase("і и и", "і и и — вариант 2")]
+    [TestCase("і и", "і и — варыянт 2")]
+    [TestCase("і ў и", "і ў и — варыянт 2")]
+    public void Next_MixedExclusiveLetters_PrefersBelarusianOnTieOrMajority(
+        string title,
+        string expected)
+    {
+        Assert.That(QuizVariantTitle.Next(title, []), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Next_NfdBelarusianTitle_KeepsBelarusianSuffix()
+    {
+        var title = "Быў жоўты колер".Normalize(NormalizationForm.FormD);
+        Assert.That(QuizVariantTitle.Next(title, []), Is.EqualTo(title + " — варыянт 2"));
+    }
+
+    [Test]
     public void BaseTitle_StripsVariantSuffix()
     {
         Assert.That(QuizVariantTitle.BaseTitle("Дроби — вариант 2"), Is.EqualTo("Дроби"));
         Assert.That(QuizVariantTitle.BaseTitle("Дроби"), Is.EqualTo("Дроби"));
+        Assert.That(QuizVariantTitle.BaseTitle("Дроби — вариант 1"), Is.EqualTo("Дроби"));
         Assert.That(
             QuizVariantTitle.BaseTitle("1. Першыя крокі і рэдагаванне кода — варыянт 2"),
             Is.EqualTo("1. Першыя крокі і рэдагаванне кода"));

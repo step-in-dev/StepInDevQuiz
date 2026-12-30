@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -23,7 +24,7 @@ public static partial class QuizVariantTitle
         IEnumerable<string> titlesInFolder,
         IEnumerable<string>? sampleTexts = null)
     {
-        var baseTitle = BaseTitle(sourceTitle);
+        SplitTitle(sourceTitle, out var baseTitle, out var sourceWord);
         var used = new HashSet<int>();
         string? siblingWord = null;
         foreach (var title in titlesInFolder)
@@ -41,20 +42,18 @@ public static partial class QuizVariantTitle
             next++;
         }
 
-        var variantWord = ResolveVariantWord(sourceTitle, siblingWord, sampleTexts);
+        var variantWord = ResolveVariantWord(sourceWord, siblingWord, sourceTitle, sampleTexts);
         return $"{baseTitle}{VariantDashSeparator}{variantWord} {next}";
     }
 
+    /// <summary>
+    /// Strips a recognized « — вариант/варыянт/variant N» suffix, including N &lt; 2,
+    /// so a following <see cref="Next"/> call does not stack another suffix.
+    /// </summary>
     public static string BaseTitle(string title)
     {
-        var trimmed = (title ?? string.Empty).Trim();
-        if (trimmed.Length == 0)
-        {
-            return "Без названия";
-        }
-
-        var match = VariantSuffixPattern().Match(trimmed);
-        return match.Success ? match.Groups["base"].Value.TrimEnd() : trimmed;
+        SplitTitle(title, out var baseTitle, out _);
+        return baseTitle;
     }
 
     /// <summary>
@@ -69,9 +68,49 @@ public static partial class QuizVariantTitle
         out string variantWord,
         out int variantNumber)
     {
+        variantNumber = 0;
+        if (!TryReadSuffix(title, out baseTitle, out variantWord, out var numberText)
+            || !int.TryParse(numberText, out variantNumber)
+            || variantNumber < 2)
+        {
+            baseTitle = string.Empty;
+            variantWord = string.Empty;
+            variantNumber = 0;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void SplitTitle(string? title, out string baseTitle, out string? suffixWord)
+    {
+        var trimmed = (title ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            baseTitle = "Без названия";
+            suffixWord = null;
+            return;
+        }
+
+        if (TryReadSuffix(trimmed, out baseTitle, out var word, out _))
+        {
+            suffixWord = word;
+            return;
+        }
+
+        baseTitle = trimmed;
+        suffixWord = null;
+    }
+
+    private static bool TryReadSuffix(
+        string? title,
+        out string baseTitle,
+        out string variantWord,
+        out string numberText)
+    {
         baseTitle = string.Empty;
         variantWord = string.Empty;
-        variantNumber = 0;
+        numberText = string.Empty;
 
         var trimmed = (title ?? string.Empty).Trim();
         var match = VariantSuffixPattern().Match(trimmed);
@@ -80,20 +119,14 @@ public static partial class QuizVariantTitle
             return false;
         }
 
-        if (!int.TryParse(match.Groups["n"].Value, out variantNumber) || variantNumber < 2)
-        {
-            variantNumber = 0;
-            return false;
-        }
-
         baseTitle = match.Groups["base"].Value.TrimEnd();
         if (baseTitle.Length == 0)
         {
-            variantNumber = 0;
             return false;
         }
 
         variantWord = NormalizeVariantWord(match.Groups["word"].Value);
+        numberText = match.Groups["n"].Value;
         return true;
     }
 
@@ -115,11 +148,12 @@ public static partial class QuizVariantTitle
     }
 
     private static string ResolveVariantWord(
-        string sourceTitle,
+        string? sourceWord,
         string? siblingWord,
+        string sourceTitle,
         IEnumerable<string>? sampleTexts)
     {
-        if (TryParseVariantCore(sourceTitle, out _, out var sourceWord, out _))
+        if (!string.IsNullOrEmpty(sourceWord))
         {
             return sourceWord;
         }
@@ -161,7 +195,7 @@ public static partial class QuizVariantTitle
             return;
         }
 
-        foreach (var ch in text)
+        foreach (var ch in Compose(text))
         {
             if (IsAsciiLatin(ch))
             {
@@ -181,6 +215,18 @@ public static partial class QuizVariantTitle
             {
                 counts.Cyrillic++;
             }
+        }
+    }
+
+    private static string Compose(string text)
+    {
+        try
+        {
+            return text.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return text;
         }
     }
 
