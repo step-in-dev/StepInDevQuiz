@@ -50,7 +50,7 @@ public static class TypingLanguageDetector
         return HasStrongTargetScript(counts, currentLanguage, detected) ? detected : null;
     }
 
-    private static bool TryDetectLanguage(ScriptCounts counts, out TypingLanguage language)
+    private static bool TryDetectLanguage(ScriptLetterCounts counts, out TypingLanguage language)
     {
         var totalLetters = counts.Latin + counts.Cyrillic;
         if (totalLetters == 0)
@@ -65,7 +65,7 @@ public static class TypingLanguageDetector
             return true;
         }
 
-        if (counts.BeExclusive > 0 && counts.BeExclusive >= counts.RuExclusive)
+        if (counts.PrefersBelarusian)
         {
             language = TypingLanguage.Be;
             return true;
@@ -81,7 +81,7 @@ public static class TypingLanguageDetector
             language).Count;
 
     private static bool HasStrongTargetScript(
-        ScriptCounts counts,
+        ScriptLetterCounts counts,
         TypingLanguage current,
         TypingLanguage target)
     {
@@ -94,53 +94,25 @@ public static class TypingLanguageDetector
                 && targetLetters / (double)total >= MinStrongScriptRatio;
         }
 
-        var exclusiveTotal = counts.BeExclusive + counts.RuExclusive;
+        var exclusiveTotal = counts.BelarusianExclusive + counts.RussianExclusive;
         if (exclusiveTotal == 0)
         {
             return false;
         }
 
-        var targetExclusive = target == TypingLanguage.Be ? counts.BeExclusive : counts.RuExclusive;
+        var targetExclusive = target == TypingLanguage.Be
+            ? counts.BelarusianExclusive
+            : counts.RussianExclusive;
         return targetExclusive / (double)exclusiveTotal >= MinStrongScriptRatio;
     }
 
-    private static ScriptCounts CountScripts(string? text)
+    private static ScriptLetterCounts CountScripts(string? text)
     {
         if (string.IsNullOrEmpty(text))
         {
             return default;
         }
 
-        var composed = TypingTextNormalizer.StripArtifactsAndCompose(text);
-        var latin = 0;
-        var cyrillic = 0;
-        var beExclusive = 0;
-        var ruExclusive = 0;
-
-        foreach (var ch in composed)
-        {
-            if (TypingTextNormalizer.IsAsciiLatinLetter(ch))
-            {
-                latin++;
-            }
-            else if (TypingTextNormalizer.IsBelarusianOnlyLetter(ch))
-            {
-                cyrillic++;
-                beExclusive++;
-            }
-            else if (TypingTextNormalizer.IsRussianOnlyLetter(ch))
-            {
-                cyrillic++;
-                ruExclusive++;
-            }
-            else if (TypingTextNormalizer.IsCyrillicLetter(ch))
-            {
-                cyrillic++;
-            }
-        }
-
-        return new ScriptCounts(latin, cyrillic, beExclusive, ruExclusive);
+        return ScriptLetterCounts.Count(TypingTextNormalizer.StripArtifactsAndCompose(text));
     }
-
-    private readonly record struct ScriptCounts(int Latin, int Cyrillic, int BeExclusive, int RuExclusive);
 }

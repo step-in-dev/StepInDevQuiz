@@ -43,6 +43,14 @@ public sealed class QuizVariantTitleTests
     }
 
     [Test]
+    public void Next_EmptyTitle_IgnoresEnglishSampleTexts()
+    {
+        Assert.That(
+            QuizVariantTitle.Next("  ", [], ["How many times does the loop run?"]),
+            Is.EqualTo("Без названия — вариант 2"));
+    }
+
+    [Test]
     public void Next_BelarusianTitle_UsesBelarusianSuffix()
     {
         Assert.That(
@@ -158,6 +166,7 @@ public sealed class QuizVariantTitleTests
             QuizVariantTitle.BaseTitle("1. Першыя крокі і рэдагаванне кода — варыянт 2"),
             Is.EqualTo("1. Першыя крокі і рэдагаванне кода"));
         Assert.That(QuizVariantTitle.BaseTitle("Loops — variant 2"), Is.EqualTo("Loops"));
+        Assert.That(QuizVariantTitle.BaseTitle("Дроби — вариант ٢"), Is.EqualTo("Дроби — вариант ٢"));
     }
 
     [TestCase("Дроби — вариант 2", "Дроби", 2)]
@@ -184,6 +193,7 @@ public sealed class QuizVariantTitleTests
     [TestCase("6. Функцыі - варыянт 2")]
     [TestCase(" — варыянт 2")]
     [TestCase("Loops — variant 1")]
+    [TestCase("Дроби — вариант ٢")]
     public void TryParseVariant_RejectsNonVariants(string title)
     {
         Assert.That(QuizVariantTitle.TryParseVariant(title, out var baseTitle, out var number), Is.False);

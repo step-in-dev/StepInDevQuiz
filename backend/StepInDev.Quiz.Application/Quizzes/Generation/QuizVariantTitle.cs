@@ -1,5 +1,6 @@
-using System.Text;
+using System.Globalization;
 using System.Text.RegularExpressions;
+using StepInDev.Quiz.Domain;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
@@ -11,7 +12,7 @@ public static partial class QuizVariantTitle
     private const string VariantDashSeparator = " — ";
 
     [GeneratedRegex(
-        @"^(?<base>.+?) — (?<word>вариант|варыянт|variant) (?<n>\d+)$",
+        @"^(?<base>.+?) — (?<word>вариант|варыянт|variant) (?<n>[0-9]+)$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex VariantSuffixPattern();
 
@@ -42,7 +43,7 @@ public static partial class QuizVariantTitle
             next++;
         }
 
-        var variantWord = ResolveVariantWord(sourceWord, siblingWord, sourceTitle, sampleTexts);
+        var variantWord = sourceWord ?? siblingWord ?? DetectVariantWord(baseTitle, sampleTexts);
         return $"{baseTitle}{VariantDashSeparator}{variantWord} {next}";
     }
 
@@ -59,27 +60,16 @@ public static partial class QuizVariantTitle
     /// <summary>
     /// Splits «X — вариант N» / «X — варыянт N» / «X — variant N» (N ≥ 2) into its base title and number.
     /// </summary>
-    public static bool TryParseVariant(string title, out string baseTitle, out int variantNumber) =>
-        TryParseVariantCore(title, out baseTitle, out _, out variantNumber);
-
-    private static bool TryParseVariantCore(
-        string? title,
-        out string baseTitle,
-        out string variantWord,
-        out int variantNumber)
+    public static bool TryParseVariant(string title, out string baseTitle, out int variantNumber)
     {
-        variantNumber = 0;
-        if (!TryReadSuffix(title, out baseTitle, out variantWord, out var numberText)
-            || !int.TryParse(numberText, out variantNumber)
-            || variantNumber < 2)
+        if (TryReadSuffix(title, out baseTitle, out _, out variantNumber) && variantNumber >= 2)
         {
-            baseTitle = string.Empty;
-            variantWord = string.Empty;
-            variantNumber = 0;
-            return false;
+            return true;
         }
 
-        return true;
+        baseTitle = string.Empty;
+        variantNumber = 0;
+        return false;
     }
 
     private static void SplitTitle(string? title, out string baseTitle, out string? suffixWord)
@@ -106,11 +96,11 @@ public static partial class QuizVariantTitle
         string? title,
         out string baseTitle,
         out string variantWord,
-        out string numberText)
+        out int variantNumber)
     {
         baseTitle = string.Empty;
         variantWord = string.Empty;
-        numberText = string.Empty;
+        variantNumber = 0;
 
         var trimmed = (title ?? string.Empty).Trim();
         var match = VariantSuffixPattern().Match(trimmed);
@@ -126,7 +116,15 @@ public static partial class QuizVariantTitle
         }
 
         variantWord = NormalizeVariantWord(match.Groups["word"].Value);
-        numberText = match.Groups["n"].Value;
+        if (!int.TryParse(
+                match.Groups["n"].Value,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out variantNumber))
+        {
+            variantNumber = 0;
+        }
+
         return true;
     }
 
@@ -136,7 +134,8 @@ public static partial class QuizVariantTitle
         out string variantWord,
         out int number)
     {
-        if (TryParseVariantCore(title, out var parsedBase, out variantWord, out number)
+        if (TryReadSuffix(title, out var parsedBase, out variantWord, out number)
+            && number >= 2
             && StringComparer.CurrentCultureIgnoreCase.Equals(parsedBase, baseTitle))
         {
             return true;
@@ -147,87 +146,23 @@ public static partial class QuizVariantTitle
         return false;
     }
 
-    private static string ResolveVariantWord(
-        string? sourceWord,
-        string? siblingWord,
-        string sourceTitle,
-        IEnumerable<string>? sampleTexts)
+    private static string DetectVariantWord(string baseTitle, IEnumerable<string>? sampleTexts)
     {
-        if (!string.IsNullOrEmpty(sourceWord))
-        {
-            return sourceWord;
-        }
-
-        if (!string.IsNullOrEmpty(siblingWord))
-        {
-            return siblingWord;
-        }
-
-        return DetectVariantWord(sourceTitle, sampleTexts);
-    }
-
-    private static string DetectVariantWord(string? sourceTitle, IEnumerable<string>? sampleTexts)
-    {
-        var counts = new ScriptCounts();
-        AccumulateScriptCounts(sourceTitle, ref counts);
+        var counts = ScriptLetterCounts.Count(baseTitle);
         if (sampleTexts is not null)
         {
             foreach (var sample in sampleTexts)
             {
-                AccumulateScriptCounts(sample, ref counts);
+                counts = counts.Add(sample);
             }
         }
 
         if (counts.Cyrillic > 0)
         {
-            return counts.BeExclusive > 0 && counts.BeExclusive >= counts.RuExclusive
-                ? BelarusianVariantWord
-                : RussianVariantWord;
+            return counts.PrefersBelarusian ? BelarusianVariantWord : RussianVariantWord;
         }
 
         return counts.Latin > 0 ? EnglishVariantWord : RussianVariantWord;
-    }
-
-    private static void AccumulateScriptCounts(string? text, ref ScriptCounts counts)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return;
-        }
-
-        foreach (var ch in Compose(text))
-        {
-            if (IsAsciiLatin(ch))
-            {
-                counts.Latin++;
-            }
-            else if (IsBelarusianOnly(ch))
-            {
-                counts.Cyrillic++;
-                counts.BeExclusive++;
-            }
-            else if (IsRussianOnly(ch))
-            {
-                counts.Cyrillic++;
-                counts.RuExclusive++;
-            }
-            else if (IsRussianLetter(ch))
-            {
-                counts.Cyrillic++;
-            }
-        }
-    }
-
-    private static string Compose(string text)
-    {
-        try
-        {
-            return text.Normalize(NormalizationForm.FormC);
-        }
-        catch (ArgumentException)
-        {
-            return text;
-        }
     }
 
     private static string NormalizeVariantWord(string word)
@@ -243,29 +178,5 @@ public static partial class QuizVariantTitle
         }
 
         return RussianVariantWord;
-    }
-
-    private static bool IsAsciiLatin(char ch) => ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
-
-    private static bool IsBelarusianOnly(char ch) => ch is 'І' or 'і' or 'Ў' or 'ў';
-
-    private static bool IsRussianOnly(char ch)
-    {
-        if (ch is 'И' or 'и')
-        {
-            return true;
-        }
-
-        return ch is 'Щ' or 'щ' or 'Ъ' or 'ъ';
-    }
-
-    private static bool IsRussianLetter(char ch) => ch is (>= 'А' and <= 'я') or 'Ё' or 'ё';
-
-    private struct ScriptCounts
-    {
-        public int Latin;
-        public int Cyrillic;
-        public int BeExclusive;
-        public int RuExclusive;
     }
 }
