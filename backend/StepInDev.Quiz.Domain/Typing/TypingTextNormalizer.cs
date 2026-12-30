@@ -8,7 +8,6 @@ public static partial class TypingTextNormalizer
     private const string RuPunctuation = "!\"№;%:?*()_+-=.,/\\";
     private const string BePunctuation = "!\"№;%:?*()_+-=.,/'\\";
     private const string TypographicDashes = "—–−‑\u2010\u2012\u2015";
-    private const string RussianOnlyLetters = "ИиЩщЪъ";
 
     public static string NormalizeSpaces(string? text)
     {
@@ -251,35 +250,28 @@ public static partial class TypingTextNormalizer
 
     private static bool IsRuChar(char ch) =>
         ch is ' ' or (>= '0' and <= '9')
-        || IsRussianLetter(ch)
+        || ScriptLetterCounts.IsRussianLetter(ch)
         || RuPunctuation.Contains(ch);
 
     private static bool IsBeChar(char ch)
     {
-        if (IsRussianOnlyLetter(ch))
+        if (ScriptLetterCounts.IsRussianOnlyLetter(ch))
         {
             return false;
         }
 
         return ch is ' ' or (>= '0' and <= '9')
-            || IsCyrillicLetter(ch)
+            || ScriptLetterCounts.IsCyrillicLetter(ch)
             || BePunctuation.Contains(ch);
     }
 
-    internal static bool IsAsciiLatinLetter(char ch) =>
-        ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
+    internal static bool IsAsciiLatinLetter(char ch) => ScriptLetterCounts.IsAsciiLatinLetter(ch);
 
-    internal static bool IsRussianOnlyLetter(char ch) =>
-        RussianOnlyLetters.Contains(ch);
+    internal static bool IsRussianOnlyLetter(char ch) => ScriptLetterCounts.IsRussianOnlyLetter(ch);
 
-    internal static bool IsBelarusianOnlyLetter(char ch) =>
-        ch is 'І' or 'і' or 'Ў' or 'ў';
+    internal static bool IsBelarusianOnlyLetter(char ch) => ScriptLetterCounts.IsBelarusianOnlyLetter(ch);
 
-    internal static bool IsCyrillicLetter(char ch) =>
-        IsRussianLetter(ch) || IsBelarusianOnlyLetter(ch);
-
-    private static bool IsRussianLetter(char ch) =>
-        ch is (>= 'А' and <= 'я') or 'Ё' or 'ё';
+    internal static bool IsCyrillicLetter(char ch) => ScriptLetterCounts.IsCyrillicLetter(ch);
 
     private static int CountWords(string text)
     {

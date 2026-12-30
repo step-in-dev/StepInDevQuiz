@@ -23,22 +23,27 @@ public readonly record struct ScriptLetterCounts(
             return default;
         }
 
+        return CountNormalized(UnicodeFormC.Normalize(text));
+    }
+
+    internal static ScriptLetterCounts CountNormalized(string text)
+    {
         var latin = 0;
         var cyrillic = 0;
         var belarusianExclusive = 0;
         var russianExclusive = 0;
-        foreach (var ch in UnicodeFormC.Normalize(text))
+        foreach (var ch in text)
         {
-            if (IsAsciiLatin(ch))
+            if (IsAsciiLatinLetter(ch))
             {
                 latin++;
             }
-            else if (IsBelarusianOnly(ch))
+            else if (IsBelarusianOnlyLetter(ch))
             {
                 cyrillic++;
                 belarusianExclusive++;
             }
-            else if (IsRussianOnly(ch))
+            else if (IsRussianOnlyLetter(ch))
             {
                 cyrillic++;
                 russianExclusive++;
@@ -62,11 +67,13 @@ public readonly record struct ScriptLetterCounts(
             RussianExclusive + other.RussianExclusive);
     }
 
-    private static bool IsAsciiLatin(char ch) => ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
+    internal static bool IsAsciiLatinLetter(char ch) => ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
 
-    private static bool IsBelarusianOnly(char ch) => ch is 'І' or 'і' or 'Ў' or 'ў';
+    internal static bool IsBelarusianOnlyLetter(char ch) => ch is 'І' or 'і' or 'Ў' or 'ў';
 
-    private static bool IsRussianOnly(char ch) => RussianOnlyLetters.Contains(ch);
+    internal static bool IsRussianOnlyLetter(char ch) => RussianOnlyLetters.Contains(ch);
 
-    private static bool IsRussianLetter(char ch) => ch is (>= 'А' and <= 'я') or 'Ё' or 'ё';
+    internal static bool IsRussianLetter(char ch) => ch is (>= 'А' and <= 'я') or 'Ё' or 'ё';
+
+    internal static bool IsCyrillicLetter(char ch) => IsRussianLetter(ch) || IsBelarusianOnlyLetter(ch);
 }

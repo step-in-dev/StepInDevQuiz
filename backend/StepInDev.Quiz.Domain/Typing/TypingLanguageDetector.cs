@@ -113,6 +113,6 @@ public static class TypingLanguageDetector
             return default;
         }
 
-        return ScriptLetterCounts.Count(TypingTextNormalizer.StripArtifactsAndCompose(text));
+        return ScriptLetterCounts.CountNormalized(TypingTextNormalizer.StripArtifactsAndCompose(text));
     }
 }

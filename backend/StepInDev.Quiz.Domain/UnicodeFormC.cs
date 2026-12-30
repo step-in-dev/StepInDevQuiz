@@ -6,12 +6,7 @@ internal static class UnicodeFormC
 {
     public static string Normalize(string text)
     {
-        if (!HasUnpairedSurrogate(text))
-        {
-            return text.Normalize(NormalizationForm.FormC);
-        }
-
-        var result = new StringBuilder(text.Length);
+        StringBuilder? result = null;
         var chunkStart = 0;
         var i = 0;
         while (i < text.Length)
@@ -28,10 +23,16 @@ internal static class UnicodeFormC
                 continue;
             }
 
+            result ??= new StringBuilder(text.Length);
             AppendNormalizedChunk(result, text, chunkStart, i);
             result.Append(text[i]);
             i++;
             chunkStart = i;
+        }
+
+        if (result is null)
+        {
+            return text.Normalize(NormalizationForm.FormC);
         }
 
         AppendNormalizedChunk(result, text, chunkStart, text.Length);
@@ -44,27 +45,5 @@ internal static class UnicodeFormC
         {
             target.Append(source.Substring(start, end - start).Normalize(NormalizationForm.FormC));
         }
-    }
-
-    private static bool HasUnpairedSurrogate(string text)
-    {
-        var i = 0;
-        while (i < text.Length)
-        {
-            if (char.IsSurrogatePair(text, i))
-            {
-                i += 2;
-                continue;
-            }
-
-            if (char.IsSurrogate(text[i]))
-            {
-                return true;
-            }
-
-            i++;
-        }
-
-        return false;
     }
 }

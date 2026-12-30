@@ -42,12 +42,21 @@ public sealed class QuizVariantTitleTests
             Is.EqualTo("Без названия — вариант 2"));
     }
 
-    [Test]
-    public void Next_EmptyTitle_IgnoresEnglishSampleTexts()
+    [TestCase("How many times does the loop run?")]
+    [TestCase("Колькі разоў выканаецца цыкл?")]
+    public void Next_EmptyTitle_IgnoresSampleTexts(string sample)
     {
         Assert.That(
-            QuizVariantTitle.Next("  ", [], ["How many times does the loop run?"]),
+            QuizVariantTitle.Next("  ", [], [sample]),
             Is.EqualTo("Без названия — вариант 2"));
+    }
+
+    [Test]
+    public void Next_EmptyTitle_ReusesSiblingSuffix()
+    {
+        Assert.That(
+            QuizVariantTitle.Next("  ", ["Без названия — варыянт 2"]),
+            Is.EqualTo("Без названия — варыянт 3"));
     }
 
     [Test]

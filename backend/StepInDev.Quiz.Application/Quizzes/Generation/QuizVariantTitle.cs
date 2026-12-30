@@ -43,7 +43,9 @@ public static partial class QuizVariantTitle
             next++;
         }
 
-        var variantWord = sourceWord ?? siblingWord ?? DetectVariantWord(baseTitle, sampleTexts);
+        var variantWord = sourceWord
+            ?? siblingWord
+            ?? DetectVariantWord(sourceTitle, baseTitle, sampleTexts);
         return $"{baseTitle}{VariantDashSeparator}{variantWord} {next}";
     }
 
@@ -146,10 +148,13 @@ public static partial class QuizVariantTitle
         return false;
     }
 
-    private static string DetectVariantWord(string baseTitle, IEnumerable<string>? sampleTexts)
+    private static string DetectVariantWord(
+        string? sourceTitle,
+        string baseTitle,
+        IEnumerable<string>? sampleTexts)
     {
         var counts = ScriptLetterCounts.Count(baseTitle);
-        if (sampleTexts is not null)
+        if (!string.IsNullOrWhiteSpace(sourceTitle) && sampleTexts is not null)
         {
             foreach (var sample in sampleTexts)
             {
