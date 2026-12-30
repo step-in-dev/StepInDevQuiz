@@ -248,7 +248,7 @@
                                               HorizontalAlignment="Center" />
                                     <StackPanel Spacing="0"
                                                 HorizontalAlignment="Center">
-                                        <TextBlock Text="Клавиат-ый"
+                                        <TextBlock Text="Клавиат."
                                                    HorizontalAlignment="Center"
                                                    TextWrapping="NoWrap"
                                                    TextAlignment="Center"

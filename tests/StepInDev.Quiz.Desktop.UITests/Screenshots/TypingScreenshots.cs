@@ -42,7 +42,7 @@ public sealed class TypingScreenshots
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
         var labels = window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
-        Assert.That(labels, Does.Contain("Клавиат-ый"));
+        Assert.That(labels, Does.Contain("Клавиат."));
         Assert.That(labels, Does.Contain("тренажёр"));
         Assert.That(host.Shell.IsTypingSection, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-typing-section-tab"));
