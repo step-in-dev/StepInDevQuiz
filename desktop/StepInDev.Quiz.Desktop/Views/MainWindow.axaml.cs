@@ -61,6 +61,8 @@ public partial class MainWindow : Window
     {
         _settingsPath = settingsPath;
         InitializeComponent();
+        Background = MainWindowAssets.CreateBackgroundBrush();
+        AppBrandBadge.Source = MainWindowAssets.AppIconBitmap;
         _isComponentInitialized = true;
         ConfigureTitleBarInteraction();
         UpdateChromeLayout();

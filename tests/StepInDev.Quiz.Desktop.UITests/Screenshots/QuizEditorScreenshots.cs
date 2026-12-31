@@ -511,13 +511,16 @@ public sealed class QuizEditorScreenshots
     [AvaloniaTest]
     public void Editor_QuestionRemovalMidFade()
     {
+        using var _ = QuestionRemovalAnimator.OverrideDurationsForTests(
+            fadeOut: TimeSpan.FromMilliseconds(42),
+            collapse: TimeSpan.FromMilliseconds(24));
         using var host = new EditorTestHost(ScreenshotHosts.RemovalScreenshotQuiz());
         var (window, questionsList) = ScreenshotHosts.ShowEditorWithList(host);
 
         QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        UiPump.For(TimeSpan.FromMilliseconds(60));
+        UiPump.For(TimeSpan.FromMilliseconds(18));
 
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2), "Still animating — not removed yet");
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-removal-mid-fade"));
@@ -528,6 +531,9 @@ public sealed class QuizEditorScreenshots
     [AvaloniaTest]
     public void Editor_QuestionRestoredAfterUndo()
     {
+        using var _ = QuestionRemovalAnimator.OverrideDurationsForTests(
+            fadeOut: TimeSpan.FromMilliseconds(24),
+            collapse: TimeSpan.FromMilliseconds(24));
         using var host = new EditorTestHost(ScreenshotHosts.RemovalScreenshotQuiz());
         var (window, questionsList) = ScreenshotHosts.ShowEditorWithList(host);
         var removedId = host.Editor.Questions[0].Id;

@@ -12,10 +12,26 @@ namespace StepInDev.Quiz.Desktop.Views;
 /// </summary>
 internal sealed class QuestionRemovalAnimator
 {
-    private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan DefaultFadeOutDuration = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan DefaultCollapseDuration = TimeSpan.FromMilliseconds(150);
+    private static TimeSpan s_fadeOutDuration = DefaultFadeOutDuration;
+    private static TimeSpan s_collapseDuration = DefaultCollapseDuration;
     private const int FadeSteps = 6;
     private const int CollapseSteps = 8;
+
+    internal static IDisposable OverrideDurationsForTests(TimeSpan fadeOut, TimeSpan collapse)
+    {
+        var previousFade = s_fadeOutDuration;
+        var previousCollapse = s_collapseDuration;
+        SetDurations(fadeOut, collapse);
+        return new DurationRestore(previousFade, previousCollapse);
+    }
+
+    private static void SetDurations(TimeSpan fadeOut, TimeSpan collapse)
+    {
+        s_fadeOutDuration = fadeOut;
+        s_collapseDuration = collapse;
+    }
 
     private readonly Action _requestFocus;
     private readonly Func<object?> _getDataContext;
@@ -115,7 +131,7 @@ internal sealed class QuestionRemovalAnimator
 
     private static async Task FadeOutAsync(Control card, CancellationToken cancellationToken)
     {
-        var stepDelay = FadeOutDuration / FadeSteps;
+        var stepDelay = s_fadeOutDuration / FadeSteps;
         for (var step = 1; step <= FadeSteps; step++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -130,7 +146,7 @@ internal sealed class QuestionRemovalAnimator
         CancellationToken cancellationToken)
     {
         container.ClipToBounds = true;
-        var stepDelay = CollapseDuration / CollapseSteps;
+        var stepDelay = s_collapseDuration / CollapseSteps;
         for (var step = 1; step <= CollapseSteps; step++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -157,5 +173,10 @@ internal sealed class QuestionRemovalAnimator
             container.ClearValue(Layoutable.MaxHeightProperty);
             container.ClearValue(Visual.ClipToBoundsProperty);
         }
+    }
+
+    private sealed class DurationRestore(TimeSpan fadeOut, TimeSpan collapse) : IDisposable
+    {
+        public void Dispose() => SetDurations(fadeOut, collapse);
     }
 }

@@ -25,16 +25,11 @@ public partial class MainViewModel : ViewModelBase
     private readonly LayoutWidthsController _layoutWidths;
 
     public MainViewModel()
-        : this(null)
+        : this(null, null)
     {
     }
 
-    public MainViewModel(DesktopWebServer? webServer)
-        : this(webServer, null)
-    {
-    }
-
-    public MainViewModel(DesktopWebServer? webServer, DesktopReviewServer? reviewServer)
+    public MainViewModel(DesktopWebServer? webServer, DesktopReviewServer? reviewServer = null)
     {
         _web = new WebServerController(this, webServer);
         _reviewServer = reviewServer;
@@ -47,8 +42,9 @@ public partial class MainViewModel : ViewModelBase
         CrosswordWorkspace = new CrosswordWorkspaceViewModel(this);
         TypingWorkspace = new TypingWorkspaceViewModel(this);
         CurrentPage = QuizWorkspace;
-        _web.RebuildUrls();
     }
+
+    internal TimeSpan? SaveDebounceOverride { get; set; }
 
     internal DesktopReviewServer? ReviewServer => _reviewServer;
 

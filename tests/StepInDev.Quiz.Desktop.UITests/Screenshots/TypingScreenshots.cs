@@ -222,6 +222,7 @@ public sealed class TypingScreenshots
     public async Task TypingWorkspace_AfterRapidTitleAutosave()
     {
         using var host = new EditorTestHost();
+        host.Shell.SaveDebounceOverride = TimeSpan.FromMilliseconds(30);
         var folderId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
         host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
@@ -242,12 +243,12 @@ public sealed class TypingScreenshots
         {
             editor.Title += "a";
             Dispatcher.UIThread.RunJobs();
-            await Task.Delay(30);
+            await Task.Delay(5);
         }
 
-        for (var i = 0; i < 100 && (host.Shell.SaveState != SaveState.Saved || host.TypingTexts.UpdateCallCount == 0); i++)
+        for (var i = 0; i < 200 && (host.Shell.SaveState != SaveState.Saved || host.TypingTexts.UpdateCallCount == 0); i++)
         {
-            await Task.Delay(15);
+            await Task.Delay(5);
             Dispatcher.UIThread.RunJobs();
         }
 
@@ -265,6 +266,7 @@ public sealed class TypingScreenshots
     public async Task TypingWorkspace_BodyOverLimit()
     {
         using var host = new EditorTestHost();
+        host.Shell.SaveDebounceOverride = TimeSpan.FromMilliseconds(15);
         var details = new TypingTextDetails(
             Guid.NewGuid(),
             "Длинный",
@@ -283,8 +285,12 @@ public sealed class TypingScreenshots
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
-        Dispatcher.UIThread.RunJobs();
-        await Task.Delay(350);
+        for (var i = 0; i < 200 && host.Shell.SaveState != SaveState.Failed; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(5);
+        }
+
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(editor.IsBodyOverLimit, Is.True);

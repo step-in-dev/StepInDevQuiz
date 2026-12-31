@@ -204,6 +204,11 @@ internal sealed class WebServerController
 
     public void RebuildUrls()
     {
+        if (!HasServer)
+        {
+            return;
+        }
+
         var port = NormalizePort(_owner.Port);
         var previous = _owner.SelectedUrl;
         var urls = HostListenUrls.Build(

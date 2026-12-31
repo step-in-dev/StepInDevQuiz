@@ -30,7 +30,7 @@ internal sealed class DebouncedSaveController
             _shell.BeginSaving();
             await _gate.RunAsync(async cancellationToken =>
             {
-                await Task.Delay(_debounceDelay, cancellationToken);
+                await Task.Delay(_shell.SaveDebounceOverride ?? _debounceDelay, cancellationToken);
                 await persistAsync(cancellationToken);
                 _failureNotified = false;
             });

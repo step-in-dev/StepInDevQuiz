@@ -3,6 +3,7 @@ using Avalonia.Controls.Notifications;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Typing;
@@ -21,6 +22,7 @@ public sealed class TypingWorkspaceAutosaveTests
     public async Task RapidTitleEdits_DoNotDuplicateTreeViewItems()
     {
         using var host = new EditorTestHost();
+        host.Shell.SaveDebounceOverride = TimeSpan.FromMilliseconds(30);
         var folderId = Guid.NewGuid();
         var nestedId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
@@ -64,6 +66,7 @@ public sealed class TypingWorkspaceAutosaveTests
     public async Task RapidTitleEditsWhileSearching_RebuildOnlyCustomTreeOnUiThread()
     {
         using var host = new EditorTestHost();
+        host.Shell.SaveDebounceOverride = TimeSpan.FromMilliseconds(30);
         var folderId = Guid.NewGuid();
         var nestedId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
@@ -116,6 +119,7 @@ public sealed class TypingWorkspaceAutosaveTests
     public async Task RapidTitleEditsWhileSearching_HidesCustomRowWhenTitleStopsMatching()
     {
         using var host = new EditorTestHost();
+        host.Shell.SaveDebounceOverride = TimeSpan.FromMilliseconds(30);
         var rootId = Guid.NewGuid();
         host.TypingTexts.Seed(Details(rootId, "Морж", folderId: null));
         await host.Shell.TypingWorkspace.LoadAsync();
@@ -183,8 +187,19 @@ public sealed class TypingWorkspaceAutosaveTests
     [AvaloniaTest]
     public async Task WindowUserNotifier_DeduplicatesActiveErrorsAndAllowsReShowAfterClose()
     {
-        using var host = new EditorTestHost();
-        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 640, 480);
+        var window = new Window
+        {
+            Width = 640,
+            Height = 480,
+        };
+        // Skip FluentTheme's multi-hundred-millisecond close fade animation so notification eviction completes immediately.
+        window.Styles.Add(new Style(selector =>
+            selector.OfType<NotificationCard>().PropertyEquals(NotificationCard.IsClosingProperty, true))
+        {
+            Setters = { new Setter(NotificationCard.IsClosedProperty, true) }
+        });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
         var notifier = new WindowUserNotifier(window);
 
         notifier.Show("Ошибка", NotificationType.Error);
@@ -308,13 +323,13 @@ public sealed class TypingWorkspaceAutosaveTests
         {
             editor.Title += suffix;
             Dispatcher.UIThread.RunJobs();
-            await Task.Delay(30);
+            await Task.Delay(5);
         }
     }
 
     private static async Task WaitForSaved(EditorTestHost host)
     {
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 200; i++)
         {
             Dispatcher.UIThread.RunJobs();
             if (host.Shell.SaveState == SaveState.Saved && host.TypingTexts.UpdateCallCount > 0)
@@ -322,7 +337,7 @@ public sealed class TypingWorkspaceAutosaveTests
                 return;
             }
 
-            await Task.Delay(15);
+            await Task.Delay(5);
         }
 
         Assert.Fail("Автосохранение не завершилось.");

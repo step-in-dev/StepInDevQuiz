@@ -40,13 +40,6 @@
         </ControlTheme>
     </Window.WindowDecorationsTheme>
 
-    <Window.Background>
-        <ImageBrush Source="/Assets/window-background.webp"
-                    Stretch="UniformToFill"
-                    AlignmentX="Center"
-                    AlignmentY="Center" />
-    </Window.Background>
-
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
@@ -74,7 +67,6 @@
 
                     <Image x:Name="AppBrandBadge"
                            Grid.Column="0"
-                           Source="/Assets/app-icon.png"
                            Width="30"
                            Height="30"
                            Margin="0,0,8,0"

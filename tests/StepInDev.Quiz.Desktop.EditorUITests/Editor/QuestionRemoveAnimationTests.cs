@@ -14,6 +14,20 @@ namespace StepInDev.Quiz.Desktop.UITests;
 [TestFixture]
 public sealed class QuestionRemoveAnimationTests
 {
+    private IDisposable? _fastAnimation;
+
+    [SetUp]
+    public void SpeedUpRemovalAnimation() =>
+        _fastAnimation = QuestionRemovalAnimator.OverrideDurationsForTests(
+            fadeOut: TimeSpan.FromMilliseconds(24),
+            collapse: TimeSpan.FromMilliseconds(24));
+
+    [TearDown]
+    public void RestoreRemovalAnimation()
+    {
+        _fastAnimation?.Dispose();
+        _fastAnimation = null;
+    }
     [AvaloniaTest]
     public void DeleteClick_RemovesQuestionAfterAnimationAndResetsContainer()
     {
@@ -52,7 +66,7 @@ public sealed class QuestionRemoveAnimationTests
         var deleteButton = QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0);
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        UiPump.For(TimeSpan.FromMilliseconds(40));
+        UiPump.For(TimeSpan.FromMilliseconds(12));
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         UiPump.Until(() => host.Editor.Questions.Count == 1, TimeSpan.FromSeconds(2));
@@ -99,7 +113,7 @@ public sealed class QuestionRemoveAnimationTests
 
         host.Editor.UndoCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        UiPump.For(TimeSpan.FromMilliseconds(400));
+        UiPump.For(TimeSpan.FromMilliseconds(100));
 
         Assert.That(host.Editor.Title, Is.EqualTo("Original"));
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
@@ -125,7 +139,7 @@ public sealed class QuestionRemoveAnimationTests
         var replacement = new QuizEditorViewModel(host.Shell, host.Workspace, host.Seed);
         editorView.DataContext = replacement;
         Dispatcher.UIThread.RunJobs();
-        UiPump.For(TimeSpan.FromMilliseconds(400));
+        UiPump.For(TimeSpan.FromMilliseconds(100));
 
         Assert.That(oldEditor.Questions, Has.Count.EqualTo(2));
         Assert.That(host.Notifier.Successes, Is.Empty);

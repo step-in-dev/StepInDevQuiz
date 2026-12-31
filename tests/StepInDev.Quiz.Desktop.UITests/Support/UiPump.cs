@@ -35,7 +35,7 @@ internal static class UiPump
         var deadline = DateTime.UtcNow + duration;
         while (DateTime.UtcNow < deadline)
         {
-            Thread.Sleep(16);
+            Thread.Sleep(8);
             Dispatcher.UIThread.RunJobs();
         }
     }

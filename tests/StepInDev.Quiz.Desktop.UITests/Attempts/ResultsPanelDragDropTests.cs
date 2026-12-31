@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -89,6 +90,9 @@ public sealed class ResultsPanelDragDropTests
         var (view, window) = ShowPanel(panel);
         var handler = view.DragDropHandler;
         handler.BeginActiveDrag([ivanov]);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
 
         var dropHost = view.FindControl<Border>("DropHost")
             ?? throw new AssertionException("DropHost should exist.");
