@@ -242,7 +242,7 @@ public sealed class CrosswordScreenshots
     public void CrosswordWorkspace_TreeLongNamesEllipsis()
     {
         using var host = new EditorTestHost();
-        CrosswordTreeTrimmedToolTipTests.SeedTree(host.Shell.CrosswordWorkspace);
+        CrosswordTreeSeed.SeedTree(host.Shell.CrosswordWorkspace);
 
         var window = new Window
         {

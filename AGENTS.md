@@ -125,8 +125,8 @@ Prefer fixing warnings in files you changed or that your change caused. If a pre
 End with evidence a reviewer can't get from the diff alone. Keep it short; name what you couldn't verify.
 
 - UI (desktop, player): screenshot(s) embedded in the reply; before/after for visual bugs.
-  - Desktop: add or adjust a scenario in `tests/StepInDev.Quiz.Desktop.UITests/Screenshots/` (it uses `Support/Screenshot.cs`), then run
-    `STEPINDEV_SCREENSHOT_DIR=/tmp/stepindev-shots dotnet test tests/StepInDev.Quiz.Desktop.UITests --filter "FullyQualifiedName~Screenshots"`.
+  - Desktop: add or adjust a scenario in `tests/StepInDev.Quiz.Desktop.ScreenshotUITests/Screenshots/` (it uses `Support/Screenshot.cs`), then run
+    `STEPINDEV_SCREENSHOT_DIR=/tmp/stepindev-shots dotnet test tests/StepInDev.Quiz.Desktop.ScreenshotUITests`.
   - Player: open the classroom Take page and capture via the browser tool.
 - Bug fix: a regression test that failed before and passes after — name it.
 - Domain rules: tests for accepted and rejected cases; quote the user-facing message.

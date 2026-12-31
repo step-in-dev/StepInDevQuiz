@@ -170,7 +170,7 @@ public sealed class PromptEditorToolbarTests
     public void CtrlE_InChoiceTextBox_WrapsSelectionInBackticks()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        var (window, _) = Show(host);
+        var (window, _) = TableDialogHarness.ShowQuizEditor(host);
         var choice = host.Editor.Questions[0].Choices[0];
         choice.Text = "x = 1";
         Dispatcher.UIThread.RunJobs();
@@ -189,7 +189,7 @@ public sealed class PromptEditorToolbarTests
     public void ChoiceTextBox_ContextMenu_OffersCodeFormatting()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        var (window, _) = Show(host);
+        var (window, _) = TableDialogHarness.ShowQuizEditor(host);
         var choice = host.Editor.Questions[0].Choices[0];
         var box = window.GetVisualDescendants().OfType<TextBox>()
             .First(candidate => ReferenceEquals(candidate.DataContext, choice));
@@ -369,7 +369,7 @@ public sealed class PromptEditorToolbarTests
     public void ContextMenu_IsSharedAndActsOnTheBoxItWasOpenedFor()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        var (window, _) = Show(host);
+        var (window, _) = TableDialogHarness.ShowQuizEditor(host);
         var choices = host.Editor.Questions[0].Choices;
         choices[1].Text = "y = 2";
         Dispatcher.UIThread.RunJobs();
@@ -418,7 +418,7 @@ public sealed class PromptEditorToolbarTests
     public void CodeBlockMenu_IsSharedAcrossCardsAndActsOnOpenedCard()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(2));
-        var window = TableDialogHarness.ShowEditor(host).Window;
+        var window = TableDialogHarness.ShowQuizEditor(host).Window;
         var editors = window.GetVisualDescendants().OfType<PromptEditorControl>().ToList();
         Assert.That(editors, Has.Count.EqualTo(2));
         Assert.That(editors.Select(static editor => editor.CodeBlockButton.Flyout), Is.All.Null);
@@ -455,7 +455,7 @@ public sealed class PromptEditorToolbarTests
     public void PromptEditorFrame_RendersStrokeOverlayAboveClippedContent()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
-        var (_, editor) = Show(host);
+        var (_, editor) = TableDialogHarness.ShowQuizEditor(host);
 
         var frame = editor.GetVisualDescendants().OfType<Border>()
             .Single(border => border.Classes.Contains("prompt-editor-frame"));

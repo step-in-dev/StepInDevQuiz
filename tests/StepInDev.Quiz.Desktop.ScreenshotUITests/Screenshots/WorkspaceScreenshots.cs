@@ -150,7 +150,7 @@ public sealed class WorkspaceScreenshots
     public void Workspace_TreeLongNamesEllipsis()
     {
         using var host = new EditorTestHost();
-        QuizTreeTrimmedToolTipTests.SeedTree(host.Workspace);
+        QuizTreeSeed.SeedTree(host.Workspace);
 
         var window = new Window
         {

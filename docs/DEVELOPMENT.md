@@ -109,9 +109,10 @@ Kestrel (embedded ASP.NET Core)
 │   ├── StepInDev.Quiz.Hosting.Tests/        HTTP integration tests & Playwright browser E2E
 │   ├── StepInDev.Quiz.Desktop.Tests/        Desktop ViewModel and service tests
 │   ├── StepInDev.Quiz.Desktop.TestSupport/  Shared fakes and editor test harness
-│   ├── StepInDev.Quiz.Desktop.UITests/          Avalonia Headless UI, attempts, generation & screenshot tests
-│   ├── StepInDev.Quiz.Desktop.EditorUITests/    Avalonia Headless quiz editor UI tests
-│   ├── StepInDev.Quiz.Desktop.WorkspaceUITests/ Avalonia Headless shell, library & typing workspace UI tests
+│   ├── StepInDev.Quiz.Desktop.UITests/            Avalonia Headless attempts, generation & library tooltip UI tests
+│   ├── StepInDev.Quiz.Desktop.EditorUITests/      Avalonia Headless quiz editor UI tests
+│   ├── StepInDev.Quiz.Desktop.WorkspaceUITests/   Avalonia Headless shell, library & typing workspace UI tests
+│   ├── StepInDev.Quiz.Desktop.ScreenshotUITests/  Avalonia Headless screenshot & visual evidence tests
 │   └── fixtures/
 ├── tools/                               Standalone offline author scripts
 ├── docs/

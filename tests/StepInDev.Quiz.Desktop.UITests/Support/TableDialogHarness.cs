@@ -14,7 +14,24 @@ namespace StepInDev.Quiz.Desktop.UITests.Support;
 /// <summary>Opens the prompt editor's modal table dialog and drives it like a teacher would.</summary>
 internal static class TableDialogHarness
 {
+    /// <summary>
+    /// Hosts <see cref="PromptEditorControl"/> directly without constructing a full <see cref="QuizEditorView"/>.
+    /// </summary>
     public static (Window Window, PromptEditorControl Editor) ShowEditor(EditorTestHost host)
+    {
+        var editor = new PromptEditorControl { DataContext = host.Editor.Questions[0] };
+        var window = new Window
+        {
+            Width = 640,
+            Height = 400,
+            Content = editor,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, editor);
+    }
+
+    public static (Window Window, PromptEditorControl Editor) ShowQuizEditor(EditorTestHost host)
     {
         var window = new Window
         {

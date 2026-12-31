@@ -101,6 +101,7 @@
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.UITests" />
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.EditorUITests" />
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.WorkspaceUITests" />
+    <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.ScreenshotUITests" />
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.TestSupport" />
   </ItemGroup>
 

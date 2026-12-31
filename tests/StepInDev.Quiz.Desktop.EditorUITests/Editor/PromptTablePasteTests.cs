@@ -2,10 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
-using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.UITests;
 
@@ -123,24 +121,8 @@ public sealed class PromptTablePasteTests
         Assert.That(question.Prompt, Does.Not.Contain("| --- |"));
     }
 
-    private static TextBox ShowPromptBox(EditorTestHost host)
-    {
-        var editor = new QuizEditorView { DataContext = host.Editor };
-        var window = new Window
-        {
-            Width = 960,
-            Height = 720,
-            Content = editor,
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        var prompt = editor.GetVisualDescendants()
-            .OfType<TextBox>()
-            .FirstOrDefault(box => box.Name == "PromptBox");
-        Assert.That(prompt, Is.Not.Null, "PromptBox should be materialized after Show()");
-        return prompt!;
-    }
+    private static TextBox ShowPromptBox(EditorTestHost host) =>
+        TableDialogHarness.ShowEditor(host).Editor.PromptBox;
 
     private static void SetClipboardText(TextBox prompt, string text)
     {
