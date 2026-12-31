@@ -3,17 +3,29 @@ using Microsoft.Playwright;
 namespace StepInDev.Quiz.Hosting.Tests.E2E;
 
 [TestFixture]
-[NonParallelizable]
 public sealed class PlaywrightPageDiagnosticsTests
 {
+    private PlaywrightBrowserSession _browser = null!;
     private IBrowserContext _context = null!;
     private IPage _page = null!;
     private PlaywrightPageDiagnostics? _diagnostics;
 
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp() => _browser = await PlaywrightBrowserSession.LaunchAsync();
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        if (_browser is not null)
+        {
+            await _browser.DisposeAsync();
+        }
+    }
+
     [SetUp]
     public async Task SetUp()
     {
-        _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
+        _context = await _browser.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
         _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
     }
@@ -71,8 +83,9 @@ public sealed class PlaywrightPageDiagnosticsTests
             }
             """);
 
-        // Give any (wrongly) recorded event time to arrive before asserting.
-        await Task.Delay(500);
+        // Flush macrotasks in the browser and allow any (wrongly) recorded event to arrive.
+        await _page.EvaluateAsync("() => new Promise(resolve => setTimeout(resolve, 20))");
+        await Task.Delay(50);
 
         var report = _diagnostics.BuildReport();
         Assert.That(report, Does.Contain("before dispose"));
@@ -138,7 +151,7 @@ public sealed class PlaywrightPageDiagnosticsTests
                 return report;
             }
 
-            await Task.Delay(50);
+            await Task.Delay(15);
         }
 
         var finalReport = _diagnostics!.BuildReport();

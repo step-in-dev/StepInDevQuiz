@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { StudentTypingTextDocument } from './typing-document';
 import { applyKeyInput, computeMetrics, createTypingState } from './typing-engine';

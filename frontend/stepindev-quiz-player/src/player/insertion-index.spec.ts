@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { type GapHold, gapIndex, type RowRect, resolveGap } from './insertion-index';
 

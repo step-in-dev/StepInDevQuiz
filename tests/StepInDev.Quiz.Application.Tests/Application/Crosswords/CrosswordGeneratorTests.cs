@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
@@ -9,6 +10,16 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 [TestFixture]
 public sealed class CrosswordGeneratorTests
 {
+    private readonly ConcurrentDictionary<(string Key, int Seed), CrosswordGenerationResult> _seedCache = new();
+
+    private CrosswordGenerationResult[] GenerateSeeds(string cacheKey, IReadOnlyList<CrosswordEntry> entries, int seedCount)
+    {
+        var results = new CrosswordGenerationResult[seedCount];
+        Parallel.For(0, seedCount, seed =>
+            results[seed] = _seedCache.GetOrAdd((cacheKey, seed), key => CrosswordGenerator.Generate(entries, new Random(key.Seed))));
+        return results;
+    }
+
     [Test]
     public void Generate_PlacesCrossingWordsAndReadsThemBack()
     {
@@ -45,10 +56,10 @@ public sealed class CrosswordGeneratorTests
             new CrosswordEntry("FFF6", "dddd")
         };
 
-        for (var seed = 0; seed < 40; seed++)
+        var results = GenerateSeeds("shared-prefix", entries, seedCount: 40);
+        for (var seed = 0; seed < results.Length; seed++)
         {
-            CrosswordGenerationResult generated = null!;
-            Assert.DoesNotThrow(() => generated = CrosswordGenerator.Generate(entries, new Random(seed)));
+            var generated = results[seed];
             Assert.That(generated.Layout.PlacedCount, Is.GreaterThan(0), $"seed {seed}");
             foreach (var placement in generated.Layout.Placements)
             {
@@ -262,19 +273,25 @@ public sealed class CrosswordGeneratorTests
         var itWords = ItVocabulary();
         var denseWords = DenseShortVocabulary();
 
-        AssertInvariantsAcrossSeeds(itWords, seedCount: 25, requireCycle: false);
-        AssertInvariantsAcrossSeeds(denseWords, seedCount: 25, requireCycle: true);
+        AssertInvariantsAcrossSeeds("it", itWords, seedCount: 25, requireCycle: false);
+        AssertInvariantsAcrossSeeds("dense", denseWords, seedCount: 25, requireCycle: true);
     }
 
     [Test]
-    public void Generate_DenseWordList_FindsMultipleExtraCrossings()
-    {
-        var entries = DenseShortVocabulary();
+    public void Generate_DenseWordList_FindsMultipleExtraCrossings() =>
+        AssertExtraCrossings("dense", DenseShortVocabulary(), seedCount: 20, minAverage: 3.0);
 
-        var extras = new int[20];
+    [Test]
+    public void Generate_ItVocabulary_FindsExtraCrossings() =>
+        AssertExtraCrossings("it", ItVocabulary(), seedCount: 20, minAverage: 2.0);
+
+    private void AssertExtraCrossings(string cacheKey, CrosswordEntry[] entries, int seedCount, double minAverage)
+    {
+        var results = GenerateSeeds(cacheKey, entries, seedCount);
+        var extras = new int[results.Length];
         for (var seed = 0; seed < extras.Length; seed++)
         {
-            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var generated = results[seed];
             var layout = generated.Layout;
             Assert.That(layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
             Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
@@ -285,39 +302,19 @@ public sealed class CrosswordGeneratorTests
             AssertNoSideBySideAdjacency(layout);
         }
 
-        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(3.0));
-    }
-
-    [Test]
-    public void Generate_ItVocabulary_FindsExtraCrossings()
-    {
-        var entries = ItVocabulary();
-        var extras = new int[20];
-        for (var seed = 0; seed < extras.Length; seed++)
-        {
-            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
-            var layout = generated.Layout;
-            Assert.That(layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
-            Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
-            var extra = CountCrossings(layout) - (layout.PlacedCount - 1);
-            extras[seed] = extra;
-            Assert.That(extra, Is.GreaterThan(0), $"seed {seed} should form at least one cycle");
-            AssertConnected(layout);
-            AssertNoSideBySideAdjacency(layout);
-        }
-
-        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(2.0));
+        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(minAverage));
     }
 
     [Test]
     public void Generate_MixedLongWordList_PlacesMostWordsWithExtraCrossings()
     {
         var entries = MixedLongVocabulary();
-        var placed = new int[20];
-        var extras = new int[20];
+        var results = GenerateSeeds("mixed-long", entries, seedCount: 20);
+        var placed = new int[results.Length];
+        var extras = new int[results.Length];
         for (var seed = 0; seed < placed.Length; seed++)
         {
-            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var generated = results[seed];
             var layout = generated.Layout;
             Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
             Assert.That(layout.Columns, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
@@ -346,10 +343,11 @@ public sealed class CrosswordGeneratorTests
     public void Generate_LongRareWordAmongShortWords_PlacesTheLongWord()
     {
         var entries = LongRareVocabulary();
+        var results = GenerateSeeds("long-rare", entries, seedCount: 20);
 
-        for (var seed = 0; seed < 20; seed++)
+        for (var seed = 0; seed < results.Length; seed++)
         {
-            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var generated = results[seed];
             Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
             Assert.That(generated.Layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
             Assert.That(
@@ -362,6 +360,7 @@ public sealed class CrosswordGeneratorTests
     }
 
     [Test]
+    [NonParallelizable]
     public void Generate_ThirtyMixedWords_CompletesPromptly()
     {
         var entries = MixedLongVocabulary();
@@ -423,15 +422,16 @@ public sealed class CrosswordGeneratorTests
         Assert.That(generated.Layout.Placements.Select(p => p.Answer), Is.EquivalentTo(ExpectedSpanishAnswers));
     }
 
-    private static void AssertInvariantsAcrossSeeds(
+    private void AssertInvariantsAcrossSeeds(
+        string cacheKey,
         IReadOnlyList<CrosswordEntry> entries,
         int seedCount,
         bool requireCycle)
     {
-        for (var seed = 0; seed < seedCount; seed++)
+        var results = GenerateSeeds(cacheKey, entries, seedCount);
+        for (var seed = 0; seed < results.Length; seed++)
         {
-            CrosswordGenerationResult generated = null!;
-            Assert.DoesNotThrow(() => generated = CrosswordGenerator.Generate(entries, new Random(seed)));
+            var generated = results[seed];
             var layout = generated.Layout;
             Assert.That(layout.PlacedCount, Is.GreaterThan(0), $"seed {seed}");
             Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");

@@ -23,7 +23,8 @@ public sealed class KestrelStudentHostFactory : IDisposable
                 builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
                 builder.Services.AddSingleton<ReverseDnsLookup>(static (_, _) => Task.FromResult<string?>(null));
-            });
+            },
+            migrateDatabase: false);
         _app.StartAsync().GetAwaiter().GetResult();
         BaseAddress = KestrelHostEnvironment.ResolveBaseAddress(_app);
     }

@@ -6,16 +6,16 @@ namespace StepInDev.Quiz.Application.Typing;
 
 public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
 {
-    private readonly Lazy<Catalog> _catalog = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
+    private static readonly Lazy<Catalog> SharedCatalog = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    public IReadOnlyList<BuiltInTypingText> All => _catalog.Value.Items;
+    public IReadOnlyList<BuiltInTypingText> All => SharedCatalog.Value.Items;
 
     public IReadOnlyList<BuiltInTypingText> ByLanguage(TypingLanguage language) =>
-        _catalog.Value.Items.Where(item => item.Language == language).ToList();
+        SharedCatalog.Value.Items.Where(item => item.Language == language).ToList();
 
     public bool TryGetById(string id, out BuiltInTypingText text)
     {
-        if (!string.IsNullOrWhiteSpace(id) && _catalog.Value.ById.TryGetValue(id, out var found))
+        if (!string.IsNullOrWhiteSpace(id) && SharedCatalog.Value.ById.TryGetValue(id, out var found))
         {
             text = found;
             return true;
@@ -28,7 +28,7 @@ public sealed class BuiltInTypingTexts : IBuiltInTypingTexts
     public bool TryGetByCode(string code, out BuiltInTypingText text)
     {
         var normalized = JoinCode.TryNormalizeBuiltInCode(code);
-        if (normalized is not null && _catalog.Value.ByCode.TryGetValue(normalized, out var found))
+        if (normalized is not null && SharedCatalog.Value.ByCode.TryGetValue(normalized, out var found))
         {
             text = found;
             return true;

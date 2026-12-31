@@ -57,6 +57,13 @@ export function clearPlayerDom(): void {
 }
 
 export async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void> {
+  for (let tick = 0; tick < 8; tick += 1) {
+    if (predicate()) {
+      return;
+    }
+    await Promise.resolve();
+  }
+
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (predicate()) {

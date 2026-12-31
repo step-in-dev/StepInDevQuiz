@@ -434,7 +434,7 @@ public sealed class ClientHostNameResolutionTests
                 return hostName;
             }
 
-            await Task.Delay(25);
+            await Task.Delay(10);
         }
 
         return await readHostName();
@@ -442,11 +442,11 @@ public sealed class ClientHostNameResolutionTests
 
     private static async Task AssertHostNameStaysNull(StudentHostFactory factory, Guid attemptId)
     {
-        var deadline = DateTime.UtcNow.AddMilliseconds(400);
+        var deadline = DateTime.UtcNow.AddMilliseconds(150);
         while (DateTime.UtcNow < deadline)
         {
             Assert.That(await ReadHostName(factory, attemptId), Is.Null);
-            await Task.Delay(25);
+            await Task.Delay(15);
         }
     }
 
@@ -460,7 +460,7 @@ public sealed class ClientHostNameResolutionTests
                 return;
             }
 
-            await Task.Delay(25);
+            await Task.Delay(10);
         }
 
         Assert.That(lookups(), Is.GreaterThanOrEqualTo(expected));

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Headless.NUnit" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.6.1" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\StepInDev.Quiz.Desktop.UITests\TestAppBuilder.cs" Link="TestAppBuilder.cs" />
+    <Compile Include="..\StepInDev.Quiz.Desktop.UITests\Support\MainWindowTestHelpers.cs" Link="Support\MainWindowTestHelpers.cs" />
+    <Compile Include="..\StepInDev.Quiz.Desktop.UITests\Support\QuizTreeSeed.cs" Link="Support\QuizTreeSeed.cs" />
+    <Compile Include="..\StepInDev.Quiz.Desktop.UITests\Support\Screenshot.cs" Link="Support\Screenshot.cs" />
+    <Compile Include="..\StepInDev.Quiz.Desktop.UITests\Support\UiPump.cs" Link="Support\UiPump.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StepInDev.Quiz.Desktop.TestSupport\StepInDev.Quiz.Desktop.TestSupport.csproj" />
+    <ProjectReference Include="..\..\desktop\StepInDev.Quiz.Desktop\StepInDev.Quiz.Desktop.csproj" />
+  </ItemGroup>
+
+</Project>

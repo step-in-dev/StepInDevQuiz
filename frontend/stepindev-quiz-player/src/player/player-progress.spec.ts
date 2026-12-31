@@ -204,12 +204,15 @@ describe('stepindev-player progress', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
+      vi.useFakeTimers();
       const firstChoice = player.shadowRoot?.querySelector(
         `input[value="${firstSampleChoice.id}"]`,
       ) as HTMLInputElement;
       firstChoice.checked = true;
       firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
 
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+      vi.useRealTimers();
       await waitFor(() => posts.some((post) => post.url.endsWith('/progress')));
       expect(posts.map((post) => post.url)).toEqual(['/api/quizzes/sample/progress']);
       expect(posts[0]?.body.attemptId).toBe(attemptId);
@@ -256,20 +259,22 @@ describe('stepindev-player progress', () => {
       practice.setAttribute('attempt-id', attemptId);
       document.body.append(practice);
       await waitFor(() => practice.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
-      checkFirstChoice(practice);
 
       const untracked = document.createElement(PLAYER_TAG);
       untracked.setAttribute('src', '/api/quizzes/sample');
       document.body.append(untracked);
       await waitFor(() => untracked.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
-      checkFirstChoice(untracked);
 
       seedOrder(sample);
       const embedded = mountEmbedded(sample);
       await waitFor(() => embedded.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      vi.useFakeTimers();
+      checkFirstChoice(practice);
+      checkFirstChoice(untracked);
       checkFirstChoice(embedded);
 
-      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS + 50);
       expect(posts).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
@@ -314,12 +319,16 @@ describe('stepindev-player progress', () => {
     try {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      vi.useFakeTimers();
       checkFirstChoice(player);
+      vi.useRealTimers();
       await confirmAndSubmit(player);
       await waitFor(
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
-      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      vi.useFakeTimers();
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS + 50);
       expect(posts.filter((url) => url.endsWith('/progress'))).toEqual([]);
       expect(posts).toEqual(['/api/quizzes/sample/submit']);
     } finally {
@@ -352,15 +361,19 @@ describe('stepindev-player progress', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
+      vi.useFakeTimers();
       checkFirstChoice(player);
-      await waitFor(() => posts === 1);
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+      await vi.waitFor(() => {
+        expect(posts).toBe(1);
+      });
 
       const other = player.shadowRoot?.querySelector(
         `input[value="${sample.questions[0]!.choices[0]!.id}"]`,
       ) as HTMLInputElement;
       other.checked = true;
       other.dispatchEvent(new Event('change', { bubbles: true }));
-      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS + 50);
       expect(posts).toBe(1);
     } finally {
       globalThis.fetch = originalFetch;
@@ -374,12 +387,6 @@ function checkFirstChoice(player: HTMLElement): void {
   ) as HTMLInputElement;
   firstChoice.checked = true;
   firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 describe('stepindev-player question progress', () => {
@@ -409,7 +416,8 @@ describe('stepindev-player question progress', () => {
     try {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
-      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      vi.useFakeTimers();
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS + 50);
       expect(posts).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
@@ -441,8 +449,11 @@ describe('stepindev-player question progress', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
+      vi.useFakeTimers();
       const next = player.shadowRoot?.querySelector('button.next') as HTMLButtonElement;
       next.click();
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+      vi.useRealTimers();
       await waitFor(() => posts.some((post) => post.url.endsWith('/progress')));
       expect(posts).toHaveLength(1);
       expect(posts[0]?.body.currentQuestion).toBe(2);
@@ -540,17 +551,24 @@ describe('stepindev-player question progress', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
+      vi.useFakeTimers();
       const presentedChoice = player.shadowRoot?.querySelector(
         `input[value="${firstPresented.choices[0]!.id}"]`,
       ) as HTMLInputElement;
       presentedChoice.checked = true;
       presentedChoice.dispatchEvent(new Event('change', { bubbles: true }));
-      await waitFor(() => posts.some((post) => post.url.endsWith('/progress')));
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+      await vi.waitFor(() => {
+        expect(posts.some((post) => post.url.endsWith('/progress'))).toBe(true);
+      });
       expect(posts[0]?.body.currentQuestion).toBe(1);
 
       const next = player.shadowRoot?.querySelector('button.next') as HTMLButtonElement;
       next.click();
-      await waitFor(() => posts.some((post) => post.body.currentQuestion === 2));
+      await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+      await vi.waitFor(() => {
+        expect(posts.some((post) => post.body.currentQuestion === 2)).toBe(true);
+      });
       expect(posts.at(-1)?.body.currentQuestion).toBe(2);
     } finally {
       globalThis.fetch = originalFetch;

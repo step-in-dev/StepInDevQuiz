@@ -7,22 +7,39 @@ using StepInDev.Quiz.Domain.Quizzes;
 namespace StepInDev.Quiz.Hosting.Tests.E2E;
 
 [TestFixture]
-[NonParallelizable]
 public sealed class PlayerTakeE2ETests
 {
     private const string StudentName = "Иван Иванов";
 
+    private PlaywrightBrowserSession _browser = null!;
     private KestrelStudentHostFactory _factory = null!;
     private IBrowserContext _context = null!;
     private IPage _page = null!;
     private ArithmeticQuizSeed.SeededQuiz _seeded = null!;
     private PlaywrightPageDiagnostics? _diagnostics;
 
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        _factory = new KestrelStudentHostFactory();
+        _browser = await PlaywrightBrowserSession.LaunchAsync();
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        if (_browser is not null)
+        {
+            await _browser.DisposeAsync();
+        }
+
+        _factory?.Dispose();
+    }
+
     [SetUp]
     public async Task SetUp()
     {
-        _factory = new KestrelStudentHostFactory();
-        _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
+        _context = await _browser.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
         _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
     }
@@ -38,8 +55,6 @@ public sealed class PlayerTakeE2ETests
         {
             await _context.DisposeAsync();
         }
-
-        _factory?.Dispose();
     }
 
     [Test]

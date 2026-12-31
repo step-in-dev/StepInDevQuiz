@@ -8,19 +8,36 @@ using StepInDev.Quiz.Domain.Typing;
 namespace StepInDev.Quiz.Hosting.Tests.E2E;
 
 [TestFixture]
-[NonParallelizable]
 public sealed class TypingTakeE2ETests
 {
+    private PlaywrightBrowserSession _browser = null!;
     private KestrelStudentHostFactory _factory = null!;
     private IBrowserContext _context = null!;
     private IPage _page = null!;
     private PlaywrightPageDiagnostics? _diagnostics;
 
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        _factory = new KestrelStudentHostFactory();
+        _browser = await PlaywrightBrowserSession.LaunchAsync();
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        if (_browser is not null)
+        {
+            await _browser.DisposeAsync();
+        }
+
+        _factory?.Dispose();
+    }
+
     [SetUp]
     public async Task SetUp()
     {
-        _factory = new KestrelStudentHostFactory();
-        _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
+        _context = await _browser.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
         _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
     }
@@ -36,8 +53,6 @@ public sealed class TypingTakeE2ETests
         {
             await _context.DisposeAsync();
         }
-
-        _factory?.Dispose();
     }
 
     [Test]
@@ -116,6 +131,7 @@ public sealed class TypingTakeE2ETests
     public async Task CustomText_KeepsHudMetricAndProgressBarGeometryStableWhileTyping()
     {
         var seeded = await SeedReadyText("кот сидит дома.");
+        await _page.Clock.InstallAsync();
         await _page.SetViewportSizeAsync(1280, 800);
         await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
 
@@ -143,6 +159,7 @@ public sealed class TypingTakeE2ETests
         await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Точность: 16.7%");
         await AssertHudGeometryStable(typing, baseline);
 
+        await _page.Clock.FastForwardAsync(1000);
         await TypeKey(_page, "т");
         await Assertions.Expect(typing.Locator(".hud-stat").First)
             .ToHaveTextAsync(new Regex(@"^Скорость: [1-9]\d* зн/мин$"));
@@ -327,34 +344,28 @@ public sealed class TypingTakeE2ETests
         return await service.GetById(id);
     }
 
-    private static async Task TypeBody(IPage page, string body)
-    {
-        foreach (var ch in body)
-        {
-            await TypeKey(page, ch.ToString());
-        }
-    }
-
-    private static async Task TypeKey(IPage page, string key)
-    {
+    private static async Task TypeBody(IPage page, string body) =>
         await page.EvaluateAsync(
-            @"key => {
-                let target = document.activeElement;
-                while (target?.shadowRoot?.activeElement) {
-                    target = target.shadowRoot.activeElement;
+            @"text => {
+                for (const key of text) {
+                    let target = document.activeElement;
+                    while (target?.shadowRoot?.activeElement) {
+                        target = target.shadowRoot.activeElement;
+                    }
+                    if (!target || target === document.body) {
+                        target = document;
+                    }
+                    target.dispatchEvent(new KeyboardEvent('keydown', {
+                        key,
+                        bubbles: true,
+                        cancelable: true,
+                        composed: true
+                    }));
                 }
-                if (!target || target === document.body) {
-                    target = document;
-                }
-                target.dispatchEvent(new KeyboardEvent('keydown', {
-                    key,
-                    bubbles: true,
-                    cancelable: true,
-                    composed: true
-                }));
             }",
-            key);
-    }
+            body);
+
+    private static Task TypeKey(IPage page, string key) => TypeBody(page, key);
 
     private async Task<TypingTextDetails> SeedReadyText(string body)
     {

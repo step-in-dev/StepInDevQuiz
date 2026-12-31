@@ -21,6 +21,7 @@ public sealed class ReviewHostFactory : IDisposable
     {
         var id = Guid.NewGuid().ToString("N");
         _dbPath = Path.Combine(Path.GetTempPath(), $"quiz-review-tests-{id}.db");
+        TestDatabaseTemplate.CopyTo(_dbPath);
         _contentRoot = Path.Combine(Path.GetTempPath(), $"quiz-review-tests-{id}");
         Directory.CreateDirectory(Path.Combine(_contentRoot, "wwwroot"));
         File.WriteAllText(
@@ -37,7 +38,8 @@ public sealed class ReviewHostFactory : IDisposable
                 builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.UseTestServer();
                 builder.Services.AddTransient<IStartupFilter>(_ => new AssignRemoteIpStartupFilter(address));
-            });
+            },
+            migrateDatabase: false);
         _app.StartAsync().GetAwaiter().GetResult();
     }
 

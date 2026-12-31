@@ -19,6 +19,7 @@ public sealed class StudentHostFactory : IDisposable
     {
         var id = Guid.NewGuid().ToString("N");
         _dbPath = Path.Combine(Path.GetTempPath(), $"quiz-host-tests-{id}.db");
+        TestDatabaseTemplate.CopyTo(_dbPath);
         _contentRoot = Path.Combine(Path.GetTempPath(), $"quiz-host-tests-{id}");
         Directory.CreateDirectory(Path.Combine(_contentRoot, "wwwroot"));
         File.WriteAllText(
@@ -35,7 +36,8 @@ public sealed class StudentHostFactory : IDisposable
                 builder.Services.AddTransient<IStartupFilter, AssignLoopbackRemoteIpStartupFilter>();
                 builder.Services.AddSingleton<ReverseDnsLookup>(static (_, _) => Task.FromResult<string?>(null));
                 configureBuilder?.Invoke(builder);
-            });
+            },
+            migrateDatabase: false);
         _app.StartAsync().GetAwaiter().GetResult();
     }
 

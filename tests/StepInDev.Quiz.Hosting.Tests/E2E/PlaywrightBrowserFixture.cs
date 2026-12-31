@@ -2,33 +2,47 @@ using Microsoft.Playwright;
 
 namespace StepInDev.Quiz.Hosting.Tests.E2E;
 
-[SetUpFixture]
-public sealed class PlaywrightBrowserFixture
+/// <summary>
+/// Owns a dedicated Playwright + Chromium browser instance for a single E2E fixture so
+/// fixtures can run in parallel without sharing Playwright's non-thread-safe connection.
+/// </summary>
+internal sealed class PlaywrightBrowserSession : IAsyncDisposable
 {
     private const string ChromiumInstallHint =
         "pwsh bin/Debug/net10.0/playwright.ps1 install chromium";
 
-    private static IPlaywright? _playwright;
-    private static IBrowser? _browser;
+    private readonly IPlaywright _playwright;
 
-    internal static IBrowser Browser =>
-        _browser ?? throw new InvalidOperationException("Playwright browser was not started.");
+    private PlaywrightBrowserSession(IPlaywright playwright, IBrowser browser)
+    {
+        _playwright = playwright;
+        Browser = browser;
+    }
 
-    [OneTimeSetUp]
-    public async Task OneTimeSetUp()
+    public IBrowser Browser { get; }
+
+    public static async Task<PlaywrightBrowserSession> LaunchAsync()
     {
         KestrelHostEnvironment.EnsurePlayerDist();
+        IPlaywright? playwright = null;
         try
         {
-            _playwright = await Playwright.CreateAsync();
-            _browser = await _playwright.Chromium.LaunchAsync(new() { Headless = true });
+            playwright = await Playwright.CreateAsync();
+            var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
+            return new PlaywrightBrowserSession(playwright, browser);
         }
         catch (Exception ex)
         {
-            _playwright?.Dispose();
-            _playwright = null;
+            playwright?.Dispose();
             Assert.Fail(FormatChromiumLaunchFailure(ex.Message));
+            throw;
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Browser.DisposeAsync();
+        _playwright.Dispose();
     }
 
     private static string FormatChromiumLaunchFailure(string playwrightMessage)
@@ -48,18 +62,5 @@ public sealed class PlaywrightBrowserFixture
             "Playwright failed to launch Chromium. A sandbox blocking ~/.cache/ms-playwright or Chromium launch can cause this. " +
             $"Re-run outside the sandbox before installing Chromium with `{ChromiumInstallHint}`. " +
             $"({playwrightMessage})";
-    }
-
-    [OneTimeTearDown]
-    public async Task OneTimeTearDown()
-    {
-        if (_browser is not null)
-        {
-            await _browser.DisposeAsync();
-            _browser = null;
-        }
-
-        _playwright?.Dispose();
-        _playwright = null;
     }
 }

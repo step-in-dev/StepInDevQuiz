@@ -105,14 +105,7 @@ public sealed class ImageNormalizerTests
     public void Normalize_FallsBackToJpegWhenOpaquePngExceedsMaxBytes()
     {
         var noisy = CreateNoisyOpaquePng(1600, 1200);
-
-        using (var sourceBitmap = SKBitmap.Decode(noisy))
-        using (var image = SKImage.FromBitmap(sourceBitmap))
-        using (var pngData = image.Encode(SKEncodedImageFormat.Png, 100))
-        {
-            Assert.That(pngData, Is.Not.Null);
-            Assert.That(pngData!.Size, Is.GreaterThan(QuizLimits.MaxImageBytes));
-        }
+        Assert.That(noisy.Length, Is.GreaterThan(QuizLimits.MaxImageBytes));
 
         var normalized = ImageNormalizer.Normalize(noisy);
 
@@ -125,14 +118,7 @@ public sealed class ImageNormalizerTests
     public void Normalize_RejectsTransparentPngThatExceedsMaxBytes_WithoutJpegFallback()
     {
         var noisy = CreateNoisyTransparentPng(1600, 1200);
-
-        using (var sourceBitmap = SKBitmap.Decode(noisy))
-        using (var image = SKImage.FromBitmap(sourceBitmap))
-        using (var pngData = image.Encode(SKEncodedImageFormat.Png, 100))
-        {
-            Assert.That(pngData, Is.Not.Null);
-            Assert.That(pngData!.Size, Is.GreaterThan(QuizLimits.MaxImageBytes));
-        }
+        Assert.That(noisy.Length, Is.GreaterThan(QuizLimits.MaxImageBytes));
 
         var ex = Assert.Throws<InvalidQuizException>(() => ImageNormalizer.Normalize(noisy));
         Assert.That(ex!.Message, Does.Contain("2 МБ"));

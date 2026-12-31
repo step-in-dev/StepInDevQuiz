@@ -235,7 +235,7 @@ public sealed class TypingWorkspaceAutosaveTests
 
     private static async Task WaitForCards(Window window, int count)
     {
-        for (var i = 0; i < 80; i++)
+        for (var i = 0; i < 200; i++)
         {
             PumpHeadlessFrames();
             if (Cards(window).Count == count)
@@ -243,7 +243,7 @@ public sealed class TypingWorkspaceAutosaveTests
                 return;
             }
 
-            await Task.Delay(25);
+            await Task.Delay(10);
         }
 
         Assert.Fail($"Ожидалось {count} карточек уведомлений, сейчас {Cards(window).Count}.");
@@ -251,7 +251,7 @@ public sealed class TypingWorkspaceAutosaveTests
 
     private static async Task WaitUntilClosedCardsLeave(Window window)
     {
-        for (var i = 0; i < 80; i++)
+        for (var i = 0; i < 200; i++)
         {
             PumpHeadlessFrames();
             if (!window.GetVisualDescendants().OfType<NotificationCard>().Any(card => card.IsClosing || card.IsClosed))
@@ -259,7 +259,7 @@ public sealed class TypingWorkspaceAutosaveTests
                 return;
             }
 
-            await Task.Delay(25);
+            await Task.Delay(10);
         }
 
         Assert.Fail("Закрывающаяся карточка уведомления не исчезла.");
@@ -314,18 +314,15 @@ public sealed class TypingWorkspaceAutosaveTests
 
     private static async Task WaitForSaved(EditorTestHost host)
     {
-        await Task.Delay(500);
-        Dispatcher.UIThread.RunJobs();
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 100; i++)
         {
+            Dispatcher.UIThread.RunJobs();
             if (host.Shell.SaveState == SaveState.Saved && host.TypingTexts.UpdateCallCount > 0)
             {
-                Dispatcher.UIThread.RunJobs();
                 return;
             }
 
-            await Task.Delay(25);
-            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(15);
         }
 
         Assert.Fail("Автосохранение не завершилось.");

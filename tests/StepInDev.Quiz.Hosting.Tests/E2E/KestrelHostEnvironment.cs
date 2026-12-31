@@ -22,6 +22,7 @@ internal sealed class KestrelHostEnvironment : IDisposable
         var dist = RequirePlayerDist();
         var id = Guid.NewGuid().ToString("N");
         DbPath = Path.Combine(Path.GetTempPath(), $"{prefix}-{id}.db");
+        TestDatabaseTemplate.CopyTo(DbPath);
         ContentRoot = Path.Combine(Path.GetTempPath(), $"{prefix}-{id}");
         var wwwroot = Path.Combine(ContentRoot, "wwwroot");
         Directory.CreateDirectory(wwwroot);

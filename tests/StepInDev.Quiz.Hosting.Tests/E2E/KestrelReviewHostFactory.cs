@@ -24,7 +24,8 @@ public sealed class KestrelReviewHostFactory : IDisposable
             {
                 builder.Logging.SetMinimumLevel(LogLevel.Warning);
                 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
-            });
+            },
+            migrateDatabase: false);
         _app.StartAsync().GetAwaiter().GetResult();
         BaseAddress = KestrelHostEnvironment.ResolveBaseAddress(_app);
     }

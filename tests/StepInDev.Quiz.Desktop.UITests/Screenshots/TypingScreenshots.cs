@@ -245,11 +245,9 @@ public sealed class TypingScreenshots
             await Task.Delay(30);
         }
 
-        await Task.Delay(500);
-        Dispatcher.UIThread.RunJobs();
-        for (var i = 0; i < 40 && (host.Shell.SaveState != SaveState.Saved || host.TypingTexts.UpdateCallCount == 0); i++)
+        for (var i = 0; i < 100 && (host.Shell.SaveState != SaveState.Saved || host.TypingTexts.UpdateCallCount == 0); i++)
         {
-            await Task.Delay(25);
+            await Task.Delay(15);
             Dispatcher.UIThread.RunJobs();
         }
 

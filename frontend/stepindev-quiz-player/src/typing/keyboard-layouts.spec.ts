@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { findKeyForChar, KEYBOARD_LAYOUTS } from './keyboard-layouts';
 import type { TypingLanguage } from './typing-document';

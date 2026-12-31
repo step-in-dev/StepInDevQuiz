@@ -203,7 +203,7 @@ public sealed class LibraryTreeFolderDoubleClickTests
     private static (Window Window, LibraryFolderNodeViewModel Folder, Border LayoutRoot, TextBlock Label)
         ShowTree(EditorTestHost host)
     {
-        QuizTreeTrimmedToolTipTests.SeedTree(host.Workspace);
+        QuizTreeSeed.SeedTree(host.Workspace);
         var folder = host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         Assert.That(folder.IsExpanded, Is.True);
 

@@ -17,14 +17,15 @@ internal static class Screenshot
     public static string? Capture(TopLevel window, string name)
     {
         Dispatcher.UIThread.RunJobs();
-        using var frame = window.CaptureRenderedFrame()
-            ?? throw new InvalidOperationException("Window produced no frame; call Show() before capturing.");
-
         var directory = Environment.GetEnvironmentVariable(DirectoryVariable);
         if (string.IsNullOrWhiteSpace(directory))
         {
+            window.UpdateLayout();
             return null;
         }
+
+        using var frame = window.CaptureRenderedFrame()
+            ?? throw new InvalidOperationException("Window produced no frame; call Show() before capturing.");
 
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, name + ".png");

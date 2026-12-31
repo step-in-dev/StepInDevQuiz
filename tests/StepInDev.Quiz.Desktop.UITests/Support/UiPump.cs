@@ -15,10 +15,11 @@ internal static class UiPump
         Justification = "AvaloniaTest is UI-thread-bound; Sleep+RunJobs is the safe way to let Task.Delay animation steps complete.")]
     public static void Until(Func<bool> condition, TimeSpan timeout)
     {
+        Dispatcher.UIThread.RunJobs();
         var deadline = DateTime.UtcNow + timeout;
         while (!condition() && DateTime.UtcNow < deadline)
         {
-            Thread.Sleep(16);
+            Thread.Sleep(4);
             Dispatcher.UIThread.RunJobs();
         }
 

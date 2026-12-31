@@ -40,7 +40,8 @@ public static class QuizWebHost
     public static WebApplication CreateForTests(
         string sqliteConnectionString,
         string contentRootPath,
-        Action<WebApplicationBuilder>? configureBuilder = null)
+        Action<WebApplicationBuilder>? configureBuilder = null,
+        bool migrateDatabase = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sqliteConnectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
@@ -56,7 +57,7 @@ public static class QuizWebHost
         builder.Services.AddQuizCoreServices();
         configureBuilder?.Invoke(builder);
 
-        return Build(builder);
+        return Build(builder, migrateDatabase);
     }
 
     public static IReadOnlyCollection<string> GetListenAddresses(WebApplication app)
@@ -79,11 +80,15 @@ public static class QuizWebHost
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ClientHostNameResolver>());
     }
 
-    private static WebApplication Build(WebApplicationBuilder builder)
+    private static WebApplication Build(WebApplicationBuilder builder, bool migrateDatabase = true)
     {
         var app = builder.Build();
         ConfigurePipeline(app);
-        MigrateDatabase(app);
+        if (migrateDatabase)
+        {
+            MigrateDatabase(app);
+        }
+
         return app;
     }
 

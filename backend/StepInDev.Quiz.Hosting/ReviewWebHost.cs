@@ -35,7 +35,8 @@ public static class ReviewWebHost
         string sqliteConnectionString,
         string contentRootPath,
         string accessToken,
-        Action<WebApplicationBuilder>? configureBuilder = null)
+        Action<WebApplicationBuilder>? configureBuilder = null,
+        bool migrateDatabase = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sqliteConnectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
@@ -52,7 +53,7 @@ public static class ReviewWebHost
         builder.Services.AddQuizCoreServices();
         configureBuilder?.Invoke(builder);
 
-        return Build(builder, migrateDatabase: true);
+        return Build(builder, migrateDatabase);
     }
 
     private static void ConfigureServices(WebApplicationBuilder builder, string accessToken)
